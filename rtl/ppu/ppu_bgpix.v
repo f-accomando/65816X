@@ -1,25 +1,29 @@
 // ppu_bgpix.v - the pixels of one background, in the PPU1: three tile columns (the one that the
-// sequencer fetched, the next one, and the current one) and the choice of the bit of this dot.
+// sequencer fetched, the next one, and the current one) and the choice of the bits of this dot.
 // A fine scroll takes the first pixels from the current column and the rest from the next one.
 // Pixels of the screen start at dot 22, thus the dot in a slot gives the pixel in the column.
+// In the 512 modes (hires) a column holds 16 pixels of two tiles; each dot gives two of them: the
+// even one for the sub screen and the odd one for the main screen. Else both screens get the same.
 module ppu_bgpix (
   input clk,
   input slot_start,             // first clk of a slot: the columns move on
   input load,                   // the tile of this layer is on the inputs
   input [4:0] attr,             // horizontal mirror, priority, palette (3 bits)
-  input [15:0] planes01,
-  input [15:0] planes23,
+  input [63:0] planes,
+  input hires,
   input [8:0] hdot,
   input [2:0] fine,             // low 3 bits of the horizontal scroll
-  output opaque,
+  output opaque_main,
+  output opaque_sub,
   output priority_bit,
   output [2:0] palette,
-  output [3:0] number           // colour number in the tile; 0 is transparent
+  output [7:0] number_main,     // colour number in the tile; 0 is transparent
+  output [7:0] number_sub
 );
-  reg [36:0] fetched, ahead, current;       // {attr, planes23, planes01}
+  reg [68:0] fetched, ahead, current;       // {attr, planes}
 
   always @(posedge clk) begin
-    if (load) fetched <= {attr, planes23, planes01};
+    if (load) fetched <= {attr, planes};
     if (slot_start) begin
       current <= ahead;
       ahead <= fetched;
@@ -27,18 +31,38 @@ module ppu_bgpix (
   end
 
   // in the first clk of a slot the columns have not moved yet: look at the new ones
-  wire [36:0] now = slot_start ? ahead : current;
-  wire [36:0] then_ = slot_start ? fetched : ahead;
+  wire [68:0] now = slot_start ? ahead : current;
+  wire [68:0] then_ = slot_start ? fetched : ahead;
   wire [2:0] in_slot = hdot[2:0] - 3'd6;
   wire [3:0] sum = {1'b0, in_slot} + {1'b0, fine};
-  wire [36:0] column = sum[3] ? then_ : now;
-  wire [4:0] column_attr = column[36:32];
-  wire [2:0] which = column_attr[4] ? sum[2:0] : (3'd7 - sum[2:0]);
-  wire [15:0] s01 = column[15:0] >> which;
-  wire [15:0] s23 = column[31:16] >> which;
+  wire [68:0] column = sum[3] ? then_ : now;
+  wire [4:0] column_attr = column[68:64];
+  wire mirror = column_attr[4];
+  wire [63:0] bits = column[63:0];
 
-  assign number = {s23[8], s23[0], s01[8], s01[0]};
-  assign opaque = (number != 4'd0);
+  // 256 modes: one bit of each of the 8 planes
+  wire [2:0] which = mirror ? sum[2:0] : (3'd7 - sum[2:0]);
+  wire [63:0] s = bits >> which;
+  wire [7:0] plain = {s[56], s[48], s[40], s[32], s[24], s[16], s[8], s[0]};
+
+  // 512 modes: pixel 0 to 15 of the column; the first tile holds 0 to 7
+  wire [3:0] even_at = {sum[2:0], 1'b0};
+  wire [3:0] odd_at = {sum[2:0], 1'b1};
+  wire [3:0] even_f = mirror ? (4'd15 - even_at) : even_at;
+  wire [3:0] odd_f = mirror ? (4'd15 - odd_at) : odd_at;
+  wire [31:0] even_tile = even_f[3] ? bits[63:32] : bits[31:0];
+  wire [31:0] odd_tile = odd_f[3] ? bits[63:32] : bits[31:0];
+  wire [2:0] even_bit = 3'd7 - even_f[2:0];
+  wire [2:0] odd_bit = 3'd7 - odd_f[2:0];
+  wire [31:0] se = even_tile >> even_bit;
+  wire [31:0] so = odd_tile >> odd_bit;
+  wire [7:0] even_number = {4'd0, se[24], se[16], se[8], se[0]};
+  wire [7:0] odd_number = {4'd0, so[24], so[16], so[8], so[0]};
+
+  assign number_main = hires ? odd_number : plain;
+  assign number_sub = hires ? even_number : plain;
+  assign opaque_main = (number_main != 8'd0);
+  assign opaque_sub = (number_sub != 8'd0);
   assign priority_bit = column_attr[3];
   assign palette = column_attr[2:0];
 endmodule

@@ -6,7 +6,7 @@ difference, find which of the two is wrong (the rule of sim/cpu_ref.py). The sou
 where they differ are in docs/design/ppu-plan.md, section 1.5.
 
 Two uses:
-  ppu_ref.py <scene.scn> <dump.out>         the picture of a scene: backgrounds of modes 0 and 1
+  ppu_ref.py <scene.scn> <dump.out>         the picture of a scene: backgrounds of modes 0 to 6
   ppu_ref.py --regs <seed> <count> <file>   random register accesses with the expected results,
                                             for tb/tb_ppu_regs.v
 
@@ -14,19 +14,24 @@ Timing rules of the scene player: the colour of a dot uses the registers as they
 writes of that dot. A write during dot H acts from dot H + 1. The background registers (mode, maps,
 tiles, scroll) are read while a line is fetched: the scenes change them only outside dots 6 to 277.
 Dump: one line for each screen line, 512 values "bbbbbgggggrrrrr:bright:main:sub". In a 256-wide
-mode each pixel appears twice. main and sub: the layer of each screen: 0 backdrop, 1 to 4 a
+mode each pixel appears twice. In the modes 5 and 6, the first value of a pair is the sub screen
+and the second one the main screen. main and sub: the layer of each screen: 0 backdrop, 1 to 4 a
 background, 7 forced blank."""
 import os, random, sys
 import ppu_scenes
 
 FIRST_DOT, WIDTH = 22, 256
 LAYER_BACKDROP, LAYER_BLANK = 0, 7
-# bits for each pixel of the backgrounds 1 to 4 (the modes 2 to 7 come later)
-DEPTHS = {0: (2, 2, 2, 2), 1: (4, 4, 2)}
+# bits for each pixel of the backgrounds of each mode (mode 7 comes later)
+DEPTHS = {0: (2, 2, 2, 2), 1: (4, 4, 2), 2: (4, 4), 3: (8, 4), 4: (8, 2), 5: (4, 2), 6: (4,)}
+OFFSET_MODES = (2, 4, 6)                      # the map of background 3 gives scrolls for each column
+HIRES_MODES = (5, 6)                          # 512 pixels in a line
 # (background, priority bit), from the front to the back
 ORDER_MODE0 = ((0, 1), (1, 1), (0, 0), (1, 0), (2, 1), (3, 1), (2, 0), (3, 0))
 ORDER_MODE1 = ((0, 1), (1, 1), (0, 0), (1, 0), (2, 1), (2, 0))
 ORDER_MODE1_BG3 = ((2, 1), (0, 1), (1, 1), (0, 0), (1, 0), (2, 0))
+ORDER_TWO = ((0, 1), (1, 1), (0, 0), (1, 0))  # modes 2 to 5
+ORDER_ONE = ((0, 1), (0, 0))                  # mode 6
 PPU1_VERSION, PPU2_VERSION = 1, 3
 # write-only addresses that read back the data latch of the PPU1
 READ_MDR1 = {0x2100 + x * 0x10 + n for x in range(3) for n in (4, 5, 6, 8, 9, 10)}
@@ -240,35 +245,73 @@ class Ppu:
         return self.mdr1 if addr in READ_MDR1 else 0
 
     # ---- picture ----
-    def background(self, n, x, line):
-        """The pixel of background n (0 to 3): (colour number, priority bit), or None if transparent."""
-        mode = self.bgmode & 7
-        depth = DEPTHS[mode][n]
+    def map_word(self, n, px, py):
+        """The map word of background n for the position (px, py) in its own pixels (256 wide)."""
         big = (self.bgmode >> (4 + n)) & 1
-        px = (x + (self.bg1hofs, self.bg2hofs, self.bg3hofs, self.bg4hofs)[n]) & 0x3FF
-        py = (line + (self.bg1vofs, self.bg2vofs, self.bg3vofs, self.bg4vofs)[n]) & 0x3FF
+        wide = 0 if (self.bgmode & 7) in HIRES_MODES else big      # 512 modes: 8 columns of 256
         sc = (self.bg1sc, self.bg2sc, self.bg3sc, self.bg4sc)[n]
-        tx, ty = px >> (3 + big), py >> (3 + big)
+        tx, ty = px >> (3 + wide), py >> (3 + big)
         where = ((sc >> 2) << 10) + (ty % 32) * 32 + tx % 32
         right, below = sc & 1 and (tx >> 5) & 1, sc & 2 and (ty >> 5) & 1
         if right:
             where += 0x400
         if below:
             where += 0x800 if sc & 1 else 0x400
-        entry = self.vram[where & 0x7FFF]
+        return self.vram[where & 0x7FFF]
+
+    def scrolls(self, n, x):
+        """The scroll of background n for screen pixel x, with the offset of its column."""
+        hofs = (self.bg1hofs, self.bg2hofs, self.bg3hofs, self.bg4hofs)[n]
+        vofs = (self.bg1vofs, self.bg2vofs, self.bg3vofs, self.bg4vofs)[n]
+        mode = self.bgmode & 7
+        column = (x + (hofs & 7)) >> 3
+        if mode not in OFFSET_MODES or n > 1 or column == 0:      # the first column keeps its scroll
+            return hofs, vofs
+        at_x = ((column - 1) * 8 + (self.bg3hofs & ~7)) & 0x3FF
+        first = self.map_word(2, at_x, self.bg3vofs)
+        if mode == 4:                          # one word: bit 15 says which scroll it replaces
+            across, down = (0, first) if first & 0x8000 else (first, 0)
+        else:
+            across, down = first, self.map_word(2, at_x, (self.bg3vofs + 8) & 0x3FF)
+        valid = 0x2000 << n
+        if across & valid:
+            hofs = (hofs & 7) | (across & 0x3F8)
+        if down & valid:
+            vofs = down & 0x3FF
+        return hofs, vofs
+
+    def background(self, n, x, line, half):
+        """The pixel of background n (0 to 3) at screen pixel x: (colour number, priority bit,
+        palette), or None if transparent. half: the pixel of the pair in a 512 mode (0 or 1)."""
+        mode = self.bgmode & 7
+        depth = DEPTHS[mode][n]
+        hires = mode in HIRES_MODES
+        big = (self.bgmode >> (4 + n)) & 1
+        hofs, vofs = self.scrolls(n, x)
+        px = (x + hofs) & 0x3FF
+        py = (line + vofs) & 0x3FF
+        entry = self.map_word(n, px, py)
         tile, palette, priority = entry & 0x3FF, (entry >> 10) & 7, (entry >> 13) & 1
         mirror_x, mirror_y = (entry >> 14) & 1, entry >> 15
-        fx, fy = px & 7, py & 7
-        if big:                                # a 16 x 16 tile: four tiles n, n+1, n+16, n+17
-            right_half = ((px >> 3) & 1) ^ mirror_x
-            lower_half = ((py >> 3) & 1) ^ mirror_y
-            tile = (tile + right_half + 16 * lower_half) & 0x3FF
-        if mirror_x:
-            fx = 7 - fx
+        fy = py & 7
+        if big:                                # the lower half of a high tile: tile n + 16
+            tile += 16 * (((py >> 3) & 1) ^ mirror_y)
+        if hires:                              # 16 pixels of 512: tiles n and n + 1
+            fine = (px & 7) * 2 + half
+            if mirror_x:
+                fine = 15 - fine
+            tile += fine >> 3
+            fx = fine & 7
+        else:
+            fx = px & 7
+            if big:
+                tile += ((px >> 3) & 1) ^ mirror_x
+            if mirror_x:
+                fx = 7 - fx
         if mirror_y:
             fy = 7 - fy
         base = (self.bg12nba, self.bg12nba >> 4, self.bg34nba, self.bg34nba >> 4)[n] & 15
-        start = (base << 12) + tile * depth * 4 + fy
+        start = (base << 12) + (tile & 0x3FF) * depth * 4 + fy
         number = 0
         for pair in range(depth // 2):         # two bit planes in each word
             word = self.vram[(start + 8 * pair) & 0x7FFF]
@@ -276,36 +319,56 @@ class Ppu:
             number |= ((word >> (15 - fx)) & 1) << (2 * pair + 1)
         if not number:
             return None
-        if mode == 0:
-            return (n * 32 + palette * 4 + number, priority)
-        return (palette * (1 << depth) + number, priority)
+        return (number, priority, palette)
 
-    def screens(self, x, line):
-        """((colour number, layer) of the main screen, the same of the sub screen)."""
+    def colour_number(self, n, number, palette):
         mode = self.bgmode & 7
-        if mode not in DEPTHS:
-            return ((0, LAYER_BACKDROP),) * 2
-        order = ORDER_MODE0 if mode == 0 else (ORDER_MODE1_BG3 if self.bgmode & 8 else ORDER_MODE1)
-        pixels = [None] * 4
-        for n in range(len(DEPTHS[mode])):
-            if (self.tm | self.ts) & (1 << n):
-                pixels[n] = self.background(n, x, line)
-        result = []
-        for enabled in (self.tm, self.ts):
-            for n, priority in order:
-                if enabled & (1 << n) and pixels[n] and pixels[n][1] == priority:
-                    result.append((pixels[n][0], n + 1))
-                    break
-            else:
-                result.append((0, LAYER_BACKDROP))
-        return tuple(result)
+        depth = DEPTHS[mode][n]
+        if depth == 8:
+            return number
+        if mode == 0:
+            return n * 32 + palette * 4 + number
+        return palette * (1 << depth) + number
+
+    def screen(self, x, line, enabled, half):
+        """(colour, layer) of one screen: enabled is $212C or $212D."""
+        mode = self.bgmode & 7
+        if mode == 0:
+            order = ORDER_MODE0
+        elif mode == 1:
+            order = ORDER_MODE1_BG3 if self.bgmode & 8 else ORDER_MODE1
+        elif mode in (2, 3, 4, 5):
+            order = ORDER_TWO
+        elif mode == 6:
+            order = ORDER_ONE
+        else:
+            order = ()
+        pixels = {}
+        for n, priority in order:
+            if not enabled & (1 << n):
+                continue
+            if n not in pixels:
+                pixels[n] = self.background(n, x, line, half)
+            found = pixels[n]
+            if found and found[1] == priority:
+                number, _, palette = found
+                if n == 0 and mode in (3, 4) and self.cgwsel & 1:        # direct colour
+                    red = ((number & 7) << 2) | ((palette & 1) << 1)
+                    green = (((number >> 3) & 7) << 2) | (palette & 2)
+                    blue = (((number >> 6) & 3) << 3) | (palette & 4)
+                    return red | (green << 5) | (blue << 10), n + 1
+                return self.cgram[self.colour_number(n, number, palette)], n + 1
+        return self.cgram[0], LAYER_BACKDROP
 
     def pixel(self, x, line):
-        """(colour, brightness, layer of the main screen, layer of the sub screen)."""
+        """(left colour, right colour, brightness, main layer, sub layer) of a screen pixel."""
+        bright = self.inidisp & 15
         if self.inidisp & 0x80:
-            return (0, self.inidisp & 15, LAYER_BLANK, LAYER_BLANK)
-        (number, main), (_, sub) = self.screens(x, line)
-        return (self.cgram[number], self.inidisp & 15, main, sub)
+            return (0, 0, bright, LAYER_BLANK, LAYER_BLANK)
+        hires = (self.bgmode & 7) in HIRES_MODES
+        main, main_layer = self.screen(x, line, self.tm, 1)
+        sub, sub_layer = self.screen(x, line, self.ts, 0)
+        return (sub if hires else main, main, bright, main_layer, sub_layer)
 
 
 def render(scene, root=ppu_scenes.ROOT):
@@ -328,9 +391,8 @@ def render(scene, root=ppu_scenes.ROOT):
             row = []
             for h in range(ppu_scenes.DOTS):
                 if 1 <= v <= last_visible and FIRST_DOT <= h < FIRST_DOT + WIDTH:
-                    colour, bright, main, sub = ppu.pixel(h - FIRST_DOT, v)
-                    text = "%s:%x:%d:%d" % (format(colour, '015b'), bright, main, sub)
-                    row += [text, text]
+                    left, right, bright, main, sub = ppu.pixel(h - FIRST_DOT, v)
+                    row += ["%s:%x:%d:%d" % (format(colour, '015b'), bright, main, sub) for colour in (left, right)]
                 for a, d in at.get((v, h), []):
                     ppu.write(a, d)
             if row and frame == scene['compare']:

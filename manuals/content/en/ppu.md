@@ -23,12 +23,13 @@ footer: 65816X PPU manual
 | Video memory, colour memory, sprite memory | works |
 | Counter latch, product `$2134-$2136` | works |
 | Picture: backdrop colour, brightness, black screen | works |
-| Backgrounds, modes 0 and 1 | works |
-| Backgrounds, modes 2 to 6 | **[to be developed]** |
+| Backgrounds, modes 0 to 6 | works |
+| Scroll for each column, direct colour | works |
+| 512 pixels in a line, modes 5 and 6 | works |
 | Mode 7 picture | **[to be developed]** |
 | Sprites | **[to be developed]** |
 | Windows, colour math, mosaic | **[to be developed]** |
-| High resolution, interlace, overscan picture | **[to be developed]** |
+| Interlace, overscan picture, 512 pixels in other modes | **[to be developed]** |
 | Video output on a screen (HDMI) | **[to be developed]** |
 | Enhanced 3D video (PPU+) | **[to be developed]** |
 
@@ -36,8 +37,8 @@ footer: 65816X PPU manual
 
 | Item | Value |
 |---|---|
-| Picture | 256 x 224 pixels; 239 lines with overscan |
-| Colours | 256 colours from 32,768 (15 bits) |
+| Picture | 256 x 224 pixels; 512 pixels in a line in modes 5 and 6; 239 lines with overscan |
+| Colours | 256 colours from 32,768 (15 bits); direct colour for one layer of modes 3 and 4 |
 | Video memory | 64 KB, as 32,768 words |
 | Colour memory | 256 words of 15 bits |
 | Sprite memory | 544 bytes: 512 and 32 |
@@ -190,7 +191,7 @@ The first 512 bytes take one word at a time: the second byte stores both. The la
 | `$2101` | OBJSEL | sprite size and tiles | stored |
 | `$2102-$2103` | OAMADD | sprite memory address | works |
 | `$2104` | OAMDATA | sprite memory write | works |
-| `$2105` | BGMODE | background mode | works: modes 0 and 1 |
+| `$2105` | BGMODE | background mode | works: modes 0 to 6 |
 | `$2106` | MOSAIC | mosaic | stored |
 | `$2107-$210A` | BG1SC-BG4SC | background maps | works |
 | `$210B-$210C` | BG12NBA, BG34NBA | background tiles | works |
@@ -205,9 +206,9 @@ The first 512 bytes take one word at a time: the second byte stores both. The la
 | `$2123-$2125` | W12SEL, W34SEL, WOBJSEL | window selection | stored |
 | `$2126-$2129` | WH0-WH3 | window edges | stored |
 | `$212A-$212B` | WBGLOG, WOBJLOG | window logic | stored |
-| `$212C-$212D` | TM, TS | main and sub screen | works; the sub screen colour is used from step P7 |
+| `$212C-$212D` | TM, TS | main and sub screen | works; the sub screen is visible in modes 5 and 6 |
 | `$212E-$212F` | TMW, TSW | window masks | stored |
-| `$2130-$2132` | CGWSEL, CGADSUB, COLDATA | colour math | stored |
+| `$2130-$2132` | CGWSEL, CGADSUB, COLDATA | colour math | stored; `$2130` bit 0 works |
 | `$2133` | SETINI | screen settings | stored |
 | `$2134-$2136` | MPY | product | works |
 | `$2137` | SLHV | latch the counters | works |
@@ -414,7 +415,7 @@ Some bits that no register drives keep the last value that the chip put on the b
 
 # The picture
 
-- The video part sends one pixel for each visible dot.
+- The video part sends one pixel for each visible dot. In modes 5 and 6 the pixel has two colours: the left one and the right one.
 - A register write during a dot acts from the next dot. The background registers are read while the tiles are fetched: change them in the horizontal blank or the vertical blank.
 - The pixel carries the colour and the brightness. The video output will scale the colour.
 - The test pictures scale a colour by brightness / 15. No document gives the formula.
@@ -425,10 +426,21 @@ Some bits that no register drives keep the last value that the chip put on the b
 
 ## Backgrounds
 
-| Mode | Layers | Colours of a tile |
-|---|---|---|
-| 0 | 4 | 4 for each layer; layer n uses the colours from (n - 1) x 32 |
-| 1 | 3 | 16 for layers 1 and 2; 4 for layer 3 |
+| Mode | Layers | Colours of a tile, layers 1 to 4 | Special |
+|---|---|---|---|
+| 0 | 4 | 4, 4, 4, 4 | colour groups apart for each layer |
+| 1 | 3 | 16, 16, 4 | layer 3 can go to the front |
+| 2 | 2 | 16, 16 | scroll for each column |
+| 3 | 2 | 256, 16 | direct colour |
+| 4 | 2 | 256, 4 | scroll for each column, direct colour |
+| 5 | 2 | 16, 4 | 512 pixels |
+| 6 | 1 | 16 | 512 pixels, scroll for each column |
+
+| Colours of a tile | Colour of the colour memory |
+|---|---|
+| 4 | colour group x 4 + number; in mode 0 add (layer - 1) x 32 |
+| 16 | colour group x 16 + number |
+| 256 | the number; the colour group has no effect |
 
 A map word gives one tile:
 
@@ -441,19 +453,73 @@ A map word gives one tile:
 | 9-0 | tile number |
 
 - A map has 32 x 32 words. `$2107-$210A` select one, two, or four maps.
-- A tile of 4 colours takes 8 words; a tile of 16 colours takes 16 words. Each word holds one row of two bit planes. The left pixel is bit 7.
+- A tile of 4 colours takes 8 words; 16 colours take 16 words; 256 colours take 32 words. Each word holds one row of two bit planes. The left pixel is bit 7.
 - With a size of 16 x 16 (`$2105`), a tile uses the numbers n, n + 1, n + 16, and n + 17.
 - Colour number 0 of a tile is transparent.
 - Line 1 is the first line of the picture. It shows the map row 1 + vertical scroll.
 
-| Place, front first | Mode 0 | Mode 1 |
-|---|---|---|
-| 1 | layers 1, 2 with priority | layers 1, 2 with priority |
-| 2 | layers 1, 2 without | layers 1, 2 without |
-| 3 | layers 3, 4 with priority | layer 3 with priority |
-| 4 | layers 3, 4 without | layer 3 without |
+| Place, front first | Mode 0 | Mode 1 | Modes 2 to 5 | Mode 6 |
+|---|---|---|---|---|
+| 1 | layers 1, 2 with priority | layers 1, 2 with priority | layers 1, 2 with priority | layer 1 with priority |
+| 2 | layers 1, 2 without | layers 1, 2 without | layers 1, 2 without | layer 1 without |
+| 3 | layers 3, 4 with priority | layer 3 with priority | none | none |
+| 4 | layers 3, 4 without | layer 3 without | none | none |
 
 In a place, the lower layer number is in front. In mode 1, bit 3 of `$2105` moves layer 3 with priority to the front.
+
+## Scroll for each column
+
+In modes 2, 4, and 6, layer 3 is not drawn. Its map is a table of scroll values. The picture is cut in columns of 8 dots, and each column can have its own scroll.
+
+- The first column at the left edge always uses the scroll of the layer.
+- The second column uses the table entry at the horizontal scroll of layer 3. Each next column uses the entry 8 pixels to the right.
+- In modes 2 and 6, one table row gives the horizontal values. The row 8 pixels below it gives the vertical values.
+- In mode 4, one row serves both. Bit 15 of a word selects the direction.
+- The vertical scroll of layer 3 selects the first row. Bit 6 of `$2105` gives the table the tile size 16 x 16, as for a layer.
+
+| Bits of a table word | Meaning |
+|---|---|
+| 15 | mode 4 only: 0 horizontal, 1 vertical |
+| 14 | the value counts for layer 2 |
+| 13 | the value counts for layer 1 |
+| 9-0 | scroll value |
+
+A horizontal value replaces bits 9-3 of the scroll of the layer. The bits 2-0 stay those of the layer. A vertical value replaces all 10 bits.
+
+## Direct colour
+
+In modes 3 and 4, set bit 0 of `$2130`. Then layer 1 does not use the colour memory. The 8 bits of a tile pixel and the 3 bits of the colour group give the colour. The number 0 stays transparent.
+
+| Colour part | Bits, high first |
+|---|---|
+| red | tile bits 2, 1, 0; group bit 0; 0 |
+| green | tile bits 5, 4, 3; group bit 1; 0 |
+| blue | tile bits 7, 6; group bit 2; 0; 0 |
+
+::: copy
+        SEP #$20
+        LDA #$03
+        STA $2105           ; mode 3
+        LDA #$01
+        STA $2130           ; direct colour for layer 1
+:::
+
+## 512 pixels
+
+In modes 5 and 6, a line has 512 pixels. The sub screen gives the left pixel of each pair. The main screen gives the right pixel.
+
+- Write the same layers to `$212C` and `$212D` to get a full picture.
+- A tile is 16 pixels wide: the numbers n and n + 1. The bits 4 to 7 of `$2105` change only the height.
+- One step of the horizontal scroll moves 2 of the 512 pixels.
+
+::: copy
+        SEP #$20
+        LDA #$05
+        STA $2105           ; mode 5
+        LDA #$03
+        STA $212C           ; layers 1 and 2 on the main screen
+        STA $212D           ; and on the sub screen
+:::
 
 ## A first background
 
@@ -551,13 +617,16 @@ This code shows one tile: a white frame at the top left on a dark blue screen. R
 
 ![Mode 0: mirrored tiles and priorities.](shots/ppu-mirror.png)
 
-# Sprites, other modes, and effects
+![Mode 2: a scroll for each column.](shots/ppu-offset.png)
+
+![Mode 5: 512 pixels in a line.](shots/ppu-mode5.png)
+
+# Sprites, Mode 7, and effects
 
 All these parts are **[to be developed]**. Their registers already keep the values.
 
 | Step | Content |
 |---|---|
-| P5 | background modes 2 to 6 |
 | P6 | sprites |
 | P7, P8 | windows, colour math, mosaic |
 | P9 | Mode 7 |
@@ -584,14 +653,14 @@ The enhanced video acts only in extended mode. It is **[to be developed]** and a
 
 | Command | What it checks |
 |---|---|
-| `make ppu` | 57 test pictures against a reference model; pictures in `build/ppu/` |
+| `make ppu` | 97 test pictures against a reference model; pictures in `build/ppu/` |
 | `make ppu-unit` | the timing, and 30,000 random register accesses against the model |
 | `make ppu-mutation` | that these tests find faults that a script puts into the design |
 | `make synth-ppu` | the FPGA resources of the video part |
 
 | Resource, video part alone | Measured on 2026-11-28 |
 |---|---|
-| Logic (equivalent LUT4), yosys 0.52 | 1,838 |
+| Logic (equivalent LUT4), yosys 0.52 | 2,716 |
 | Block RAM | 34 |
 | Multipliers | 1 |
 
@@ -603,6 +672,8 @@ The video part with all original functions needs about 9,000 to 11,000 LUT4 (est
 - The sources differ about the long dots of a line. The design uses two dots of 6 master clocks.
 - The horizontal scroll uses two latches. One source describes one latch.
 - A change of `$2100` inside a line acts at the next dot. The real chip can lag or fade.
+- In modes 5 and 6, the sources differ about the screen of the left pixel. The design takes the sub screen.
+- In modes 5 and 6, a left pixel without a layer shows colour 0. This was not checked on a chip.
 - The accesses outside a blank period are simpler: see the chapter "Memories".
 - The tiles are fetched in another order than on the real chip. A change of a background register inside a line can act differently.
 - No chip was measured, and no picture was compared with a console or an emulator.

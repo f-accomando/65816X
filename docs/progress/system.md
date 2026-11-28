@@ -5,9 +5,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 
 ## Open work
 
-- **CI times**: after the next run on GitHub, record the time of each job in
-  [VERIFICATION.md](../VERIFICATION.md), section 5. The one test `tb_ppu_timing` is now the longest part
-  of `make unit` and `make ppu-mutation`.
+- **CI duration**: the job `ppu-mutation` is the longest one (about 5 minutes). The one test
+  `tb_ppu_timing` sets its time. Split the job, or make the bench faster.
 - **CI**: GitHub warns that `actions/checkout@v4` and `actions/upload-artifact@v4` use Node.js 20,
   which is deprecated. Move to versions that use Node.js 24.
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52
@@ -16,8 +15,11 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Assembler**: `sim/asm.py` knows only part of the instructions and addressing modes of the core.
 - **IRQ timers**: the H and V timers of the 5A22 (`$4207-$420A`) and their IRQ.
 - **F1b**: minimal board top, pins, nextpnr in the CI. It depends on the choice of the board.
-- **PPU**: do step P5 of [ppu-plan.md](../design/ppu-plan.md): modes 2 to 6, offset per tile, high
-  resolution. The owner answered Q1. Q2-Q10 are open.
+- **PPU**: do step P6 of [ppu-plan.md](../design/ppu-plan.md): sprites. The plan gives it to the
+  expensive model (N=4). The owner answered Q1. Q2-Q10 are open.
+- **High resolution** (step P7): find the screen of the left pixel on a chip or in one more source.
+  Find also the colour of a left pixel without a layer.
+- **Offset per tile**: check that the bits 13 and 14 of an entry also count in mode 4.
 - **Backgrounds**: model a change of the background registers inside a line (step P16).
 - **Brightness**: find the formula of the output for each value. Today the pictures use N / 15.
 - **Video timing**: check the long dots, the NMI position, and the field value after reset. Use a

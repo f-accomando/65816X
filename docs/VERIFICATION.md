@@ -97,7 +97,7 @@ Check the device numbers in the script against the Lattice datasheet.
 
 ## 5. Results measured on 2026-11-28
 
-In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52, after step P4 of the PPU.
+In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52, after step P5 of the PPU.
 Older results are in the git history of this file.
 
 | Check | Result |
@@ -109,11 +109,11 @@ Older results are in the git history of this file.
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
 | `make cpu-int` | the core test and the system NMI test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the NMI after 306,962 clocks |
 | `make cpu-mutation` | 32 of 32 faults found |
-| `make ppu` | 57 scenes (5 of the backdrop, 12 directed and 40 random of the backgrounds), 0 pixel differences; 2 scenes also with 2 other patterns of `mce` |
-| `make ppu-mutation` | 30 of 30 faults found |
-| `make synth-ppu` | PPU alone: 1838 equivalent LUT4, 34 `DP16KD`, 1 multiplier |
+| `make ppu` | 97 scenes (5 of the backdrop, 22 directed and 70 random of the backgrounds), 0 pixel differences; 2 scenes also with 2 other patterns of `mce` |
+| `make ppu-mutation` | 39 of 39 faults found |
+| `make synth-ppu` | PPU alone: 2716 equivalent LUT4, 34 `DP16KD`, 1 multiplier |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 | 5658 (7% of the 85F); the system does not use the pixel outputs yet |
+| equivalent LUT4 | 5662 (7% of the 85F); the system does not use the pixel outputs yet |
 | `DP16KD` | 128 (62% of the 85F); yosys puts the decode table in one block |
 | `MULT18X18D` | 2 |
 | `TRELLIS_FF` | 909 |
@@ -152,7 +152,16 @@ The comparisons found three errors during the development. All are fixed.
 
 Before the parallel jobs, one job took 17 minutes (run 46172598056). The longest steps were
 `ppu-mutation` (6 min 15 s), `mutation` (4 min 7 s), `unit` (2 min 7 s), and `cpu-mutation` (1 min 47 s).
-With the parallel jobs, a run takes about 5 to 6 minutes (estimate; not measured).
+With the parallel jobs, a run takes 5 min 22 s (run 46189606461) and 5 min 19 s (run 46190108908),
+before step P5. The time of each job in these two runs:
+
+| Job | Seconds |
+|---|---|
+| `ppu-mutation` | 317 and 316 |
+| `system` | 216 and 174 |
+| `unit` | 182 and 189 |
+| `ppu` | 122 and 157 |
+| `cpu` | 129 and 101 |
 
 The CI runs on `ubuntu-24.04` with Icarus Verilog 12.0 and Yosys 0.33. The simulation and CPU
 results are equal to the local results. The synthesis counts differ: after step C6, Yosys 0.33

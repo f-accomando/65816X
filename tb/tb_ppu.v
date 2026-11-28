@@ -5,7 +5,9 @@
 // +out=<file>     the pixels of the compared frame, in the format of sim/ppu_ref.py
 // +mce=0|1|2      master clock enable: each clk, each second clk, pseudo-random
 // +pal=0|1 +frames=n +compare=k
-// A write of (line, dot) goes on the bus after the first clk of that dot, in each frame.
+// A write of (line, dot) goes on the bus in the third clk of that dot (the second one in the
+// fourth), in each frame: the video part reads its registers in the first clk, and the colour
+// memory in the first two.
 `timescale 1ns/1ns
 module tb_ppu;
   reg clk = 1'b0;
@@ -63,25 +65,31 @@ module tb_ppu;
     end
   end
 
-  // all writes of the position (line, dot): two writes of one dot take two clk in a row
-  task play_dot;
-    input integer line, dot;
-    integer n;
-    begin
-      while (next < nw && (wv[next] < line || (wv[next] == line && wh[next] < dot))) next = next + 1;
-      n = 0;
-      while (next < nw && wv[next] == line && wh[next] == dot) begin
-        if (n == 0) @(negedge clk);          // now the first clk of the dot is over
+  // The player: it counts the clk of the current dot and writes in the clk 2 and 3.
+  integer line_now, dot_now, phase;
+  reg running = 1'b0;
+
+  always @(negedge clk) begin
+    wr = 1'b0;
+    if (running) begin
+      if (dut.u_timing.dot_en) begin
+        phase = 0;
+        line_now = dut.u_timing.vcnt;
+        dot_now = dut.u_timing.hdot;
+        if (line_now == 0 && dot_now == 0) begin
+          frame = frame + 1;
+          next = 0;
+        end
+      end else phase = phase + 1;
+      while (next < nw && (wv[next] < line_now || (wv[next] == line_now && wh[next] < dot_now))) next = next + 1;
+      if (frame < frames && (phase == 2 || phase == 3) && next < nw && wv[next] == line_now && wh[next] == dot_now) begin
         addr = wa[next];
         wdata = wd[next];
         wr = 1'b1;
         next = next + 1;
-        n = n + 1;
-        @(negedge clk);
       end
-      wr = 1'b0;
     end
-  endtask
+  end
 
   initial begin
     mode = 0; seed = 340; frames = 2; compare = 1; count = 0; frame = 0; nw = 0; next = 0;
@@ -115,22 +123,15 @@ module tb_ppu;
     if ($value$plusargs("vraml=%s", vraml_file)) $readmemh(vraml_file, dut.u_regs.u_vram.vram_l);
     if ($value$plusargs("vramh=%s", vramh_file)) $readmemh(vramh_file, dut.u_regs.u_vram.vram_h);
     repeat (4) @(negedge clk);
-    rst = 1'b0;
     // after the reset the position is line 0, dot 0, without a dot_en pulse
-    play_dot(0, 0);
+    line_now = 0;
+    dot_now = 0;
+    phase = 0;
+    rst = 1'b0;
+    running = 1'b1;
     // the compared frame ends the run as soon as its last visible line is over
-    while (frame < frames && !(frame == compare && dut.u_timing.vcnt > 224)) begin
-      @(negedge clk);
-      if (dut.u_timing.dot_en) begin
-        v = dut.u_timing.vcnt;
-        h = dut.u_timing.hdot;
-        if (v == 0 && h == 0) begin
-          frame = frame + 1;
-          next = 0;
-        end
-        if (frame < frames) play_dot(v, h);
-      end
-    end
+    while (frame < frames && !(frame == compare && line_now > 224)) @(negedge clk);
+    running = 1'b0;
     if (count != 256 * 224) begin
       $display("FAIL: %0d pixels in the compared frame, expected %0d", count, 256 * 224);
       $fatal(1);

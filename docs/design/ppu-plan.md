@@ -1,7 +1,7 @@
 # PPU development plan
 
 Status: proposal. Date: 2026-11-28. This document plans the original PPU (part 1) and the enhanced PPU+ (part 2).
-It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P4 are done. The other steps have not started.
+It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P5 are done. The other steps have not started.
 The open work of the whole system is in [progress/system.md](../progress/system.md).
 
 ## 0. How to read this document
@@ -202,6 +202,16 @@ Check of 2026-11-28 for step P3 (registers):
 - `$213B`: F and W advance the address after the high byte. The design does the same.
 - Sprite memory address after `$3FF`: no source. The design goes back to 0.
 
+Check of 2026-11-28 for step P5 (background modes 2 to 6):
+
+- Sources: <https://snes.nesdev.org/wiki/Backgrounds>, <https://snes.nesdev.org/wiki/Offset-per-tile>,
+  <https://snes.nesdev.org/wiki/Tiles>, <https://snes.nesdev.org/wiki/Tilemaps>, and
+  <https://wiki.superfamicom.org/backgrounds>.
+- High resolution: the sources differ about the screen of the left pixel. The design follows this plan
+  and the second site: the left pixel is the sub screen.
+- Offset per tile in mode 4: the sources do not say clearly whether bits 13 and 14 count. The design
+  uses them, as in the modes 2 and 6.
+
 Documents to read for these checks (read only, do not copy text): fullsnes by Martin Korth, anomie's register and timing documents, the SNESdev wiki. Their licenses: to check.
 
 ## 1.6 BRAM and fit
@@ -250,7 +260,10 @@ Each step closes with `make check` passing. Each step adds its mutants to the li
 - The background registers change only outside dots 6 to 277 in the scenes (see step P16).
 - One agent wrote the model first and then the Verilog.
 
-### P5. Modes 2-6
+### P5. Modes 2-6 (done)
+- Result: the modules of P4 draw the modes 0 to 6. 10 directed and 30 random new scenes give equal dumps.
+- Mutants: 9 new ones. The plan asked for 3.
+- One agent wrote the model first and then the Verilog.
 - Content: 8 bpp, direct color (`$2130` bit 0), offset-per-tile in modes 2, 4, 6. Then hi-res modes 5 and 6 (even pixel sub, odd pixel main [C]).
 - Done when: directed scenes `m2`-`m6` (OPT with column 0 rule [C], mode 4 single OPT, direct color) and 30 random scenes give equal 512-wide dumps.
 - Mutants: OPT ignores the valid bits; direct color palette bits wrong; hi-res pixel order swapped.

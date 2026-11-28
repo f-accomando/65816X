@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""ppu_bgscenes.py - the background scenes of the PPU (step P4): 12 directed scenes and 40 random
-ones, with a fixed seed. sim/ppu_run.py writes them in build/ppu/gen/ at each run; only their CRC
+"""ppu_bgscenes.py - the background scenes of the PPU: step P4 (modes 0 and 1: 12 directed scenes
+and 40 random ones) and step P5 (modes 2 to 6: 10 directed and 30 random), with fixed seeds. sim/ppu_run.py writes them in build/ppu/gen/ at each run; only their CRC
 lists (tests/ppu/<name>.expect) are in the repository."""
 import os, random
 
 DOTS = 340
 RANDOM_SCENES = 40
+RANDOM_MODES = 30
+# bits for each pixel of the backgrounds of each mode, as the scene data need them
+BITS = {0: (2, 2, 2, 2), 1: (4, 4, 2), 2: (4, 4), 3: (8, 4), 4: (8, 2), 5: (4, 2), 6: (4,)}
 
 
 class Scene:
@@ -103,11 +106,12 @@ def directed(name, mode, entry=None, maps=(0, 0, 0, 0), bgmode=None):
     """A scene with the same shapes in each layer; entry(n, tx, ty) gives a map entry."""
     s = Scene(name)
     s.cgram = colours()
-    layers = 4 if mode == 0 else 3
+    layers = len(BITS[mode])
     for n in range(layers):
-        depth = 2 if mode == 0 or n == 2 else 4
+        depth = BITS[mode][n]
         for t in range(64):                    # 64 tiles: the shapes repeat; 16 x 16 tiles use n+16
-            words = tile_words(SHAPES[t % len(SHAPES)], depth, 4 * (t % 3) if depth == 4 else 0)
+            shift = {2: 0, 4: 4 * (t % 3), 8: 28 * (t % 9)}[depth]
+            words = tile_words(SHAPES[t % len(SHAPES)], depth, shift)
             for i, w in enumerate(words):
                 s.vram[TILE_BASE[n] + t * depth * 4 + i] = w
         size = maps[n]
@@ -219,13 +223,75 @@ def directed_scenes():
     return out
 
 
-def random_scene(k):
-    rng = random.Random(40000 + k)
-    s = Scene('bg_random%02d' % (k + 1))
+def offset_table(s, entry):
+    """The map of background 3 as the offset table: entry(column, row) for the rows 0 and 1."""
+    for row in range(2):
+        for column in range(32):
+            s.vram[MAP_BASE[2] + 32 * row + column] = entry(column, row)
+
+
+def mode_scenes():
+    """Step P5: offset per tile, 8-bit colours, direct colour, and the 512 modes."""
+    def offsets(column, row):              # a wave: both layers in turn, some entries not valid
+        valid = (0x2000, 0x4000, 0x6000, 0x0000)[column % 4]
+        return valid | ((8 * column + 3) & 0x3FF if row == 0 else (5 * (column % 7) + 1))
+
+    def one_word(column, row):             # mode 4: bit 15 chooses the direction
+        vertical = 0x8000 if column % 3 == 0 else 0
+        return vertical | (0x2000, 0x4000, 0x6000)[column % 3 if column % 5 else 2] | ((11 * column) & 0x3FF)
+
+    out = [directed('m2_basic', 2)]
+    s = directed('m2_opt', 2)
+    offset_table(s, offsets)
+    s.scroll(0x210D, 5)
+    s.scroll(0x210F, 0x3FE)
+    s.scroll(0x2111, 19)                   # low bits of the scroll of background 3 do not count
+    out.append(s)
+    out.append(directed('m3_basic', 3, flip_entry))
+    s = directed('m3_direct', 3, flip_entry)
+    for line in range(15, 224, 16):
+        s.at(line, 100 + line // 2, 0x2130, (line // 16) & 1)
+    s.set(0x2130, 1)
+    out.append(s)
+    s = directed('m4_opt', 4)
+    offset_table(s, one_word)
+    s.scroll(0x210D, 3)
+    s.scroll(0x2110, 9)
+    out.append(s)
+    s = directed('m4_direct', 4, flip_entry, bgmode=0x34)
+    s.set(0x2130, 1)
+    offset_table(s, one_word)
+    out.append(s)
+    s = directed('m5_hires', 5, flip_entry)
+    s.set(0x212D, 3)                       # both screens: all 512 pixels
+    out.append(s)
+    s = directed('m5_tile16', 5, flip_entry, bgmode=0x35)
+    s.set(0x212C, 1)                       # main screen: layer 1; sub screen: layer 2
+    s.set(0x212D, 2)
+    s.scroll(0x210D, 7)
+    s.scroll(0x2110, 250)
+    out.append(s)
+    s = directed('m6_hires_opt', 6, flip_entry, bgmode=0x46)
+    offset_table(s, offsets)
+    s.set(0x212D, 1)
+    s.scroll(0x210D, 2)
+    out.append(s)
+    s = directed('mx_switch', 3)           # a new mode in each band of lines
+    offset_table(s, offsets)
+    s.set(0x212D, 3)
+    for k, line in enumerate(range(15, 224, 16)):
+        s.at(line, 290, 0x2105, (2, 3, 4, 5, 6, 1, 0)[k % 7])
+    out.append(s)
+    return out
+
+
+def random_scene(k, modes=(0, 1), name='bg_random', seed=40000):
+    rng = random.Random(seed + k)
+    s = Scene('%s%02d' % (name, k + 1))
     for a in range(0x8000):
         s.vram[a] = 0 if rng.random() < 0.2 else rng.getrandbits(16)
     s.cgram = [rng.getrandbits(15) for _ in range(256)]
-    mode = k & 1
+    mode = modes[k % len(modes)]
 
     def fetch_value(register):
         if register == 0x2105:
@@ -240,6 +306,8 @@ def random_scene(k):
         s.scroll(0x210E + 2 * n, rng.getrandbits(10))
     s.set(0x212C, rng.randrange(1, 16))
     s.set(0x212D, rng.randrange(16))
+    if mode > 1:
+        s.set(0x2130, rng.randrange(2))
     for _ in range(120):                     # registers that the fetch reads: outside dots 6 to 277
         line, dot = rng.randrange(0, 224), rng.choice((rng.randrange(280, 336), rng.randrange(0, 3)))
         if rng.random() < 0.6:
@@ -250,7 +318,9 @@ def random_scene(k):
     for _ in range(150):                     # registers that each dot reads: anywhere
         line, dot = rng.randrange(1, 225), rng.randrange(0, 330)
         x = rng.random()
-        if x < 0.35:
+        if mode > 1 and x < 0.08:
+            s.at(line, dot, 0x2130, rng.randrange(2))
+        elif x < 0.35:
             s.at(line, dot, rng.choice((0x212C, 0x212D)), rng.randrange(32))
         elif x < 0.55:
             s.at(line, dot, 0x2100, rng.randrange(16) | (0x80 if rng.random() < 0.1 else 0))
@@ -267,4 +337,5 @@ def generate(directory, root):
     """Write all scenes; the paths of the .scn files, the directed ones first."""
     os.makedirs(directory, exist_ok=True)
     scenes = directed_scenes() + [random_scene(k) for k in range(RANDOM_SCENES)]
+    scenes += mode_scenes() + [random_scene(k, (2, 3, 4, 5, 6), 'bg5_random', 50000) for k in range(RANDOM_MODES)]
     return [s.save(directory, root) for s in scenes]

@@ -33,6 +33,7 @@ module ppu_regs (
   output reg [9:0] bg1vofs, output reg [9:0] bg2vofs, output reg [9:0] bg3vofs, output reg [9:0] bg4vofs,
   output reg [7:0] tm,
   output reg [7:0] ts,
+  output reg [7:0] cgwsel,
   input [14:0] bg_vaddr,     // render port of the video memory
   output [15:0] bg_vdata,
   input [7:0] cg_raddr,
@@ -47,7 +48,7 @@ module ppu_regs (
   // ---- registers ----
   reg [7:0] obsel, mosaic, m7sel, vmain;
   reg [7:0] w12sel, w34sel, wobjsel, wh0, wh1, wh2, wh3, wbglog, wobjlog, tmw, tsw;
-  reg [7:0] cgwsel, cgadsub, setini;
+  reg [7:0] cgadsub, setini;
   reg [4:0] col_r, col_g, col_b;
   reg [12:0] m7hofs, m7vofs, m7x, m7y;
   reg [15:0] m7a, m7b, m7c, m7d;

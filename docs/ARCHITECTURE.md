@@ -190,6 +190,19 @@ The PPU draws the backgrounds of the modes 0 to 6. Sprites, Mode 7, and the effe
   will scale the colour.
 - `sim/ppu_cmp.py` scales a colour by N / 15 for the pictures. No document gives the formula.
 
+## Run a ROM in the simulation
+
+`make run ROM=<file>` runs a small program on the full system (`sim/snes_run.py`, Icarus Verilog).
+
+- `sim/rom_load.py` makes `rom.hex` for `cart_rom.v`. It accepts a LoROM file of up to 64 KB.
+  A file of 32 KB or less appears in both banks. A copier header of 512 bytes is removed.
+- `tb/tb_snes_run.v` keeps one picture from the pixel stream of `ppu_top`. The stream is inside the
+  system: no top level output has it yet. `FRAMES=<n>` selects the picture.
+- `make demo` builds a ROM from `tests/demo.asm` and `sim/demo_rom.py`. The picture of the system
+  must equal the picture that `sim/demo_rom.py` computes.
+- A program does not go on if it waits for a part that does not exist: see "Known limits". Examples
+  are the sprite flags, an H or V interrupt, the controller registers, and the sound program.
+
 ## Known limits
 
 - No `ABORT`. No IRQ from the system: the H and V timers of the 5A22 do not exist.
@@ -199,6 +212,8 @@ The PPU draws the backgrounds of the modes 0 to 6. Sprites, Mode 7, and the effe
 - The multiplier and the divider of the 5A22 stop while the DMA holds the CPU. Their partial
   values were not compared with the real chip.
 - DMA: no HDMA. The DMA moves 1 byte every 2 cycles.
+- The cartridge holds 64 KB of LoROM. It has no save memory and no extra chip.
+- The 5A22 has no automatic controller read (`$4218-$421F`).
 - Here, a DMA from WRAM to `$2180` copies the data. On the real SNES it does not work (fix in phase F7).
 - The PPU draws only the backgrounds of the modes 0 to 6: no sprites, no Mode 7, no effects.
   The APU is a placeholder.

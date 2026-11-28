@@ -36,6 +36,7 @@ The Verilog skeleton follows the **multi-chip structure of the original SNES** (
 Verification done (measured, `make check`):
 - `make test` and `make iverilog`: 106 checks.
 - `make mutation`: 19 of 19 faults found.
+- `make demo`: a ROM of the project runs on the full system and shows the expected picture. `make run` runs a small LoROM.
 - `make unit`: no differences.
 - `make cpu`: all 256 opcodes, cycle by cycle. `make cpu-int`: the interrupt tests pass. The public vectors run locally with `make cpu-public`.
 - `make cpu-mutation`: 32 of 32 faults found.

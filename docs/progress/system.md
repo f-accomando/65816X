@@ -5,14 +5,17 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 
 ## Open work
 
-- **CI duration**: the job `ppu-mutation` is the longest one (about 5 minutes). The one test
-  `tb_ppu_timing` sets its time. Split the job, or make the bench faster.
+- **CI duration**: the job `ppu-mutation` takes 23 minutes since step P5; the other jobs take at most
+  4 minutes. A fault runs its scenes one at a time. Find the cause, then run the scenes of one fault
+  in parallel, or run the scenes of its mode first. Its time limit is 45 minutes.
 - **CI**: GitHub warns that `actions/checkout@v4` and `actions/upload-artifact@v4` use Node.js 20,
   which is deprecated. Move to versions that use Node.js 24.
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52
   (7277 against 5411 after step C6)
   (see [VERIFICATION.md](../VERIFICATION.md), section 5).
 - **Assembler**: `sim/asm.py` knows only part of the instructions and addressing modes of the core.
+- **Test programs**: try free test ROMs with `make run` (ask the owner before a download). Record
+  what stops each one. The loader accepts only LoROM files of up to 64 KB.
 - **IRQ timers**: the H and V timers of the 5A22 (`$4207-$420A`) and their IRQ.
 - **F1b**: minimal board top, pins, nextpnr in the CI. It depends on the choice of the board.
 - **PPU**: do step P6 of [ppu-plan.md](../design/ppu-plan.md): sprites. The plan gives it to the

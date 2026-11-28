@@ -3,13 +3,13 @@
 nell'RTL (in memoria) e controlla che run_tests.py fallisca per ognuno.
 Esce con errore se anche un solo guasto non viene rilevato o se un modello non si trova.
 The faults run in parallel (run_tests.jobs(): SIM_JOBS, or one for each processor). Each fault of
---cpu and --ppu has its own folder build/mut/<cpu|ppu>/<number>. The lines come out in the order
+--cpu, --ppu, and --demo has its own folder build/mut/<cpu|ppu|demo>/<number>. The lines come out in the order
 of the lists."""
 import os, sys, io, contextlib, shutil, subprocess
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import ppu_regs_run, ppu_run, run_tests, vsim
+import demo_check, ppu_regs_run, ppu_run, run_tests, vsim
 
 # (modulo, testo originale, testo guasto, descrizione)
 MUTANTS = [
@@ -159,6 +159,13 @@ PPU_MUTANTS = [
      "{s[24], s[16], s[8], s[0], s[56], s[48], s[40], s[32]}", "8-bit tiles: plane pairs swapped"),
 ]
 PPU_BENCHES = ['tb_ppu_timing']
+
+# faults that the demo ROM on the full system must find (make demo-mutation, needs iverilog)
+DEMO_MUTANTS = [
+    ('cart_rom', "{addr[16], addr[14:0]}", "{1'b0, addr[14:0]}", "the second ROM bank is not reached"),
+    ('s_cpu_5a22', "wire [23:0] a_addr = {d_ab[dch], d_ah[dch], d_al[dch]};",
+     "wire [23:0] a_addr = {8'h00, d_ah[dch], d_al[dch]};", "the DMA ignores the source bank"),
+]
 
 
 def in_parallel(pool_class, work, items):
@@ -357,6 +364,28 @@ def run(mutated):
     return rc, buf.getvalue()
 
 
+def run_demo():
+    root = run_tests.ROOT
+    work = os.path.join(root, 'build', 'mut', 'demo')
+    sources = [os.path.join(root, p) for p in run_tests.RTL]
+    faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(DEMO_MUTANTS)]
+    clean = demo_check.picture_problem(sources, os.path.join(work, 'clean'), quiet=True)
+    if clean:
+        print("ERROR: the demo fails without any fault: " + clean)
+        return 1
+
+    def check(fault):
+        return demo_check.picture_problem(fault[0], fault[1], quiet=True) is not None
+
+    missed = 0
+    # threads: the work is mostly in the processes of iverilog and vvp
+    for m, found in zip(DEMO_MUTANTS, in_parallel(ThreadPoolExecutor, check, faults)):
+        missed += not found
+        print("%-8s %s" % ('FOUND' if found else 'MISSED', m[3]), flush=True)
+    print("demo: %d faults of %d missed" % (missed, len(DEMO_MUTANTS)))
+    return 1 if missed else 0
+
+
 def run_system():
     for m in MUTANTS:
         mutated_sources(m)                     # stop at once if a pattern is not there
@@ -376,4 +405,6 @@ if __name__ == '__main__':
         sys.exit(run_cpu())
     if sys.argv[1:] == ['--ppu']:
         sys.exit(run_ppu())
+    if sys.argv[1:] == ['--demo']:
+        sys.exit(run_demo())
     sys.exit(run_system())

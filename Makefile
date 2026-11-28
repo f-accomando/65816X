@@ -6,7 +6,7 @@ YOSYS ?= yosys
 
 RTL := $(filter %.v,$(shell cat rtl/files.f))
 
-.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation synth-ppu cpu cpu-run cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
+.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation synth-ppu demo demo-mutation run cpu cpu-run cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
 
 # Collaudo con il mini simulatore Python (nessuna dipendenza esterna)
 test:
@@ -69,6 +69,20 @@ ppu-update:
 # Faults in the PPU: its benches must find each one (needs iverilog)
 ppu-mutation:
 	$(PY) sim/mutation_check.py --ppu
+
+# The demo ROM on the full system: the picture must equal the expected one (needs iverilog)
+demo:
+	$(PY) sim/demo_check.py
+
+# Faults that the demo must find
+demo-mutation:
+	$(PY) sim/mutation_check.py --demo
+
+# Run a small LoROM (up to 64 KB) on the full system and draw one picture (needs iverilog)
+FRAMES ?= 3
+run:
+	@test -n "$(ROM)" || { echo "use: make run ROM=<file.sfc> [FRAMES=<n>]"; exit 2; }
+	$(PY) sim/snes_run.py "$(ROM)" --frames $(FRAMES)
 
 # Banco di prova della sola CPU: pagella in build/cpu_score.txt (vedi docs/VERIFICATION.md)
 build/cpu_vectors.txt: sim/cpu_vectors.py sim/cpu_ref.py
@@ -136,7 +150,7 @@ manual-check:
 
 # Tutto quello che esegue la CI. The CI runs these targets in parallel jobs (.github/workflows/ci.yml).
 # The test runners start one test for each processor; SIM_JOBS=<n> sets another number.
-check: tables-check test mutation iverilog unit cpu cpu-int cpu-mutation ppu ppu-mutation synth manual-check
+check: tables-check test mutation iverilog unit cpu cpu-int cpu-mutation ppu ppu-mutation demo demo-mutation synth manual-check
 
 clean:
 	rm -rf build rom.hex

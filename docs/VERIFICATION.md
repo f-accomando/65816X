@@ -20,10 +20,13 @@
 | `make ppu-update` | same as above, and writes the CRC lists of the scenes from the model | iverilog |
 | `make ppu-mutation` | inserts faults in the PPU; fails if its benches miss even one | iverilog |
 | `make synth-ppu` | synthesis of the PPU alone, for information; not part of `make check` | yosys |
+| `make demo` | the rules of the ROM loader, and a ROM of the project on the full system: each pixel equals the expected picture; picture in `build/demo/` | iverilog |
+| `make demo-mutation` | inserts faults in the cartridge and in the DMA; fails if the demo misses one | iverilog |
+| `make run ROM=<file>` | one picture of a small LoROM in `build/run/`, for information; not part of `make check` | iverilog |
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
 | `make tables` | writes the generated tables of the new CPU core | Python 3 |
 | `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt` | Python 3 |
-| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `synth`, `manual-check` | iverilog, yosys |
+| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `demo`, `demo-mutation`, `synth`, `manual-check` | iverilog, yosys |
 
 Keep `sim/vsim.py` while the RTL needs no parameters, `generate`, or `function`.
 Do not shape the RTL for the mini simulator: the design would get worse.
@@ -34,7 +37,7 @@ Do not shape the RTL for the mini simulator: the design would get worse.
 The default is one test for each processor. `SIM_JOBS=<n>` sets another number.
 The result lines keep the order of the lists.
 
-- Each CPU fault and each PPU fault has its own folder, `build/mut/<cpu|ppu>/<number>/`. The system faults stay in memory.
+- Each fault of the CPU, the PPU, and the demo has its own folder, `build/mut/<cpu|ppu|demo>/<number>/`. The system faults stay in memory.
 - The tests without a fault must pass before a runner prints a result. In `make ppu-mutation`, they run beside the faults.
 - A PPU fault that no test finds takes longest: all PPU tests run for it, one at a time.
 
@@ -45,7 +48,7 @@ Its jobs run at the same time.
 
 | Job | Targets | Artifacts |
 |---|---|---|
-| `system` | `tables-check`, `test`, `mutation`, `iverilog`, `manual-check`, `synth` | `manual`, `sintesi` |
+| `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `manual-check`, `synth` | `demo-picture`, `manual`, `sintesi` |
 | `cpu` | `cpu`, `cpu-int`, `cpu-mutation` | `pagella-cpu` |
 | `unit` | `unit` | none |
 | `ppu` | `ppu` | `ppu-pictures` |
@@ -63,7 +66,7 @@ Put each target of `check` in exactly one job. All jobs are in one run:
   and their places. `tests/ppu/<name>.expect` holds one CRC32 for each line of the model picture.
 - `sim/cpu_ref.py`: reference model of the CPU. `sim/cpu_vectors.py` makes the vectors from it
   (fixed seed). `tests/cpu_pass.txt`: opcodes and modes that must continue to pass.
-- New check: add one line to the `.expect` file. New mutant: add one line to `MUTANTS`, `CPU_MUTANTS`, or `PPU_MUTANTS` in `sim/mutation_check.py`.
+- New check: add one line to the `.expect` file. New mutant: add one line to `MUTANTS`, `CPU_MUTANTS`, `PPU_MUTANTS`, or `DEMO_MUTANTS` in `sim/mutation_check.py`.
 
 ### Public vectors
 
@@ -111,6 +114,8 @@ Older results are in the git history of this file.
 | `make cpu-mutation` | 32 of 32 faults found |
 | `make ppu` | 97 scenes (5 of the backdrop, 22 directed and 70 random of the backgrounds), 0 pixel differences; 2 scenes also with 2 other patterns of `mce` |
 | `make ppu-mutation` | 39 of 39 faults found |
+| `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
+| `make demo-mutation` | 2 of 2 faults found |
 | `make synth-ppu` | PPU alone: 2716 equivalent LUT4, 34 `DP16KD`, 1 multiplier |
 | `$div` and `$mod` cells before mapping | none |
 | equivalent LUT4 | 5662 (7% of the 85F); the system does not use the pixel outputs yet |
@@ -162,6 +167,9 @@ before step P5. The time of each job in these two runs:
 | `unit` | 182 and 189 |
 | `ppu` | 122 and 157 |
 | `cpu` | 129 and 101 |
+
+Step P5 added 40 scenes and 9 faults. A run then takes 23 min (runs 46193751427 and 46195754700).
+The job `ppu-mutation` takes 1391 and 1375 seconds. The other jobs take at most 246 seconds.
 
 The CI runs on `ubuntu-24.04` with Icarus Verilog 12.0 and Yosys 0.33. The simulation and CPU
 results are equal to the local results. The synthesis counts differ: after step C6, Yosys 0.33

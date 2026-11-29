@@ -20,7 +20,7 @@ Read the files in `rtl/` if you need them. Report a fault of the hardware. Leave
 
 - Measure first. Give the time of each step before and after a change.
 - Keep every check and every fault of the fault lists. A faster CI runs the same tests.
-- Keep `make check` as the one local command. The CI runs the same targets.
+- Keep `make check` as the one command for the full check. The CI runs the same targets.
 - Show that the fault tests still find every fault after a change of a runner.
 - Prefer a change that also makes the local run faster.
 - Commit on the branch that the caller names. The caller pushes and merges.

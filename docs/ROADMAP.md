@@ -1,7 +1,7 @@
 # Roadmap
 
 Each phase depends on the previous one, unless the table says otherwise. To close a phase, verify its
-criterion and make `make check` pass.
+criterion and get a green CI.
 
 | Phase | Content | Verifiable completion | Risks |
 |---|---|---|---|

@@ -32,7 +32,7 @@ The list of what must continue to pass is in `tests/cpu_pass.txt`.
 
 ## Open work
 
-To close a step, make `make check` pass.
+To close a step, get a green CI.
 
 - **Maximum frequency**: not measured. It needs nextpnr, which is not installed (F1b).
 - **C7b** more extensions: R0-R7, DOT3, CROSS3, then MUL32 and DIV32. The owner approves the

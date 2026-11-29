@@ -29,9 +29,9 @@ Read files in small slices (`grep`, or `offset` and `limit`). The current state 
 - When: Open a branch only when the user asks for development work (feature, fix, or refactor). For questions, analysis, research, and reads, stay on the current branch.
 - Name: Use `claude/<descriptive-name>`. If the purpose, area, or name is not clear, ask the user before you create the branch or change files. If the session names a branch, use only that branch.
 - Base: Start from an up-to-date `main`.
-- Integrate: Wait until `make check` passes and the CI of the branch is green. Then merge the branch into `main` with a fast-forward. Push `main`. Do not open a pull request. Then delete the branch (remote and local) and its worktree, each by name.
+- Integrate: Push the branch. Wait until all jobs of its CI are green. Then merge the branch into `main` with a fast-forward. Push `main`. Do not open a pull request. Then delete the branch (remote and local) and its worktree, each by name.
 
-**Tests.** During the work, run only the targets that the change affects: `make cpu` (CPU), `make test` (system), `make unit` (one module), `make synth` (resources). On Windows, run the targets in WSL.
+**Tests.** On your computer, run only the targets that the change affects: `make cpu` (CPU), `make test` (system), `make unit` (one module), `make ppu` (PPU scenes), `make synth` (resources). They must pass before you push. For a new fault, run the tests that must find it. Leave the full check to the CI: it runs all the targets of `make check`. On Windows, run the targets in WSL.
 
 **Estimates and facts.** Write "estimate" next to a number that no tool measured. State what is not verified.
 
@@ -60,7 +60,7 @@ Before you declare a task complete, do these steps:
 1. Update the status. Remove the completed items and update the partial items in `## Open work` of the area file `docs/progress/<area>.md`.
 2. Update the rules. If you add or change an architectural constraint, record it in `## Rules (do not break)` of the same file.
 3. Update the manual. Run `make manual-check`. Read each changed source, correct the text, and run `make manual`.
-4. Run `make check`. All targets must pass.
+4. Run the targets that the change affects. Push the branch. All jobs of its CI must pass.
 5. Check consistency. Find changes to the bus, the memory map, a register, an opcode, an extension, or a `make` target. Update the related documents of section 1.
 6. Check CI. If you change `.github/workflows/` or the `check` target, make the CI run the same targets as `make check`.
 

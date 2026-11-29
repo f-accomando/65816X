@@ -241,6 +241,6 @@ The work rules are in `CLAUDE.md`, and the open work is in `docs/progress/`. The
 `docs/design/cpu-extensions.md`. Steps P1 to P7 of the PPU plan (`docs/design/ppu-plan.md`) are done.
 The next step of the PPU is P8.
 Criteria for each step:
-- `make check` passes.
+- The affected targets pass, and the CI of the branch is green.
 - Each new function has a check and at least one fault in `sim/mutation_check.py`.
 - The documents in `docs/` are up to date.

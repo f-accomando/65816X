@@ -274,7 +274,7 @@ The target `make synth-ppu` synthesizes `ppu_top` alone. It prints its blocks, L
 
 ## 1.7 Steps
 
-Each step closes with `make check` passing. Each step adds its mutants to the list `PPU_MUTANTS` in `sim/mutation_check.py`. `make ppu-mutation` runs them (iverilog). `make ppu-unit` is part of `make unit`. `make ppu` runs the scenes and is part of `make check`. Add each new PPU bench to `PPU_BENCHES`.
+Each step closes with a green CI. Each step adds its mutants to the list `PPU_MUTANTS` in `sim/mutation_check.py`. `make ppu-mutation` runs them (iverilog). `make ppu-unit` is part of `make unit`. `make ppu` runs the scenes and is part of `make check`. Add each new PPU bench to `PPU_BENCHES`.
 
 ### P1. Timing generator (done)
 - Result: `rtl/ppu/ppu_timing.v` and `rtl/ppu/ppu_top.v` replace the stub. `make ppu-unit` checks the timing.

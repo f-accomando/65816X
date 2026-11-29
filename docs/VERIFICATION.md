@@ -109,7 +109,8 @@ and the expected results follow the chip. `--page1` changes the start value, for
 
 ## 3. Rule for each change
 
-Give each new function a check and at least one mutant. Before you close a task, run `make check`.
+Give each new function a check and at least one mutant. Run the targets that the change affects.
+Before you close a task, get a green CI. The CI runs all the targets of `make check`.
 Update the documents in `docs/`.
 
 Trap: with `iverilog -g2012`, the word `ref` is reserved. Do not use it as an instance name.

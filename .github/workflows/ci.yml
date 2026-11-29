@@ -35,6 +35,13 @@ jobs:
         run: make demo
       - name: make demo-mutation
         run: make demo-mutation
+      - name: make ppu-sys (one picture of the system, with DMA and HDMA)
+        run: make ppu-sys
+      - name: Keep the picture of the system
+        uses: actions/upload-artifact@v4
+        with:
+          name: system-picture
+          path: build/ppu-sys/picture.png
       - name: make hdma-mutation (faults in the HDMA, part 1 of 2)
         run: make hdma-mutation HDMA_SHARD=1/2
       - name: Keep the picture of the demo

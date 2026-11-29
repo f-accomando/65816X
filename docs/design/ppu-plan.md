@@ -1,7 +1,7 @@
 # PPU development plan
 
 Status: proposal. Date: 2026-11-28. This document plans the original PPU (part 1) and the enhanced PPU+ (part 2).
-It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P12 are done. The other steps have not started.
+It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P12 and P15 are done. The other steps have not started.
 The open work of the whole system is in [progress/system.md](../progress/system.md).
 
 ## 0. How to read this document
@@ -527,7 +527,14 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - Mutants: no inversion of the 8-bit word; control tokens swapped.
 - Depends on: P13, F1b, HANDOFF question 8. Risk: medium (board). Agent: standard, N=3.
 
-### P15. System image test
+### P15. System image test (done)
+- Result: `tests/ppu_demo.asm`, `sim/ppu_sys.py`, and `make ppu-sys`. The script makes the
+  graphics. It runs on the bench of the HDMA (`tb/tb_hdma.v`).
+- The picture of frame 2 equals the model fed with the recorded writes. The HDMA writes and
+  registers equal `sim/hdma_ref.py`. The DMA moves 33,824 bytes.
+- The PPU faults, run once on this test (2026-11-30): 24 of 114 change the picture. One picture in
+  mode 1 cannot reach the other modes. The scenes of `make ppu` find all the faults.
+- The first plan of this step:
 - Content: `tests/ppu_demo.asm` loads VRAM, CGRAM, and OAM with DMA. It uses mode 1, sprites, windows, and HDMA. The test bench records all `$21xx` writes with (V, H).
 - Done when: `make ppu-sys` gives a frame equal to the model fed with the recorded writes. All checks of `make test` still pass.
 - Mutants: the existing PPU mutants, run once on this test.

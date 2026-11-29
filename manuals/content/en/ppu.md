@@ -991,6 +991,7 @@ The enhanced video acts only in extended mode. It is **[to be developed]** and a
 | Command | What it checks |
 |---|---|
 | `make ppu` | 373 test pictures against a reference model; pictures in `build/ppu/` |
+| `make ppu-sys` | one picture of the full system against the model; in `build/ppu-sys/` |
 | `make ppu-unit` | the timing, and 30,000 random register accesses against the model |
 | `make ppu-mutation` | that these tests find faults that a script puts into the design |
 | `make synth-ppu` | the FPGA resources of the video part |

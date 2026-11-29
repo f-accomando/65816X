@@ -26,7 +26,7 @@ clock cycles) stays in F3. The measurement of the maximum frequency waits for F1
 ## Next steps
 
 1. Owner decisions on the extensions (C7b) and on the PPU plan.
-2. PPU, step P15 of [design/ppu-plan.md](design/ppu-plan.md): the system image test.
+2. Phase F1b: the top of the board, the pins, and nextpnr.
 
 ## To decide: host port
 

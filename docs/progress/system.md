@@ -5,9 +5,9 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 
 ## Open work
 
-- **CI duration**: after the run of step P9, record the time of each job in
-  [VERIFICATION.md](../VERIFICATION.md), section 5. The target is a run of 8 minutes or less. The run
-  has 20 jobs: 4 of `ppu` and 13 of `ppu-mutation`. Move parts to the job type with the longest jobs.
+- **CI duration**: the target is a run of 8 minutes or less. The run after step P12 took 12 min 53 s.
+  The longest job was `unit`, with 768 s ([VERIFICATION.md](../VERIFICATION.md), section 5). The
+  run has 20 jobs, the limit of GitHub. Move work from `unit` to shorter jobs.
 - **CI**: GitHub warns that `actions/checkout@v4` and `actions/upload-artifact@v4` use Node.js 20,
   which is deprecated. Move to versions that use Node.js 24.
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52
@@ -22,7 +22,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
   IRQ. Check there also a read of `$4210` in the clock of the NMI flag
   ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **F1b**: minimal board top, pins, nextpnr in the CI. It depends on the choice of the board.
-- **PPU**: do step P15 of [ppu-plan.md](../design/ppu-plan.md): the system image test. The owner answered Q1. Q2-Q10 are open.
+- **Board**: do phase F1b of [ROADMAP.md](../ROADMAP.md): the top of the board, the pins, and
+  nextpnr. The owner answered Q1. Q2-Q10 are open.
 - **HDMA**: add the extra cycles of the real chip with the SNES timing (phase F3). Check on a chip
   the rules with one source ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Mode 7**: find on a chip the field with `$211A` bit 7 clear, and the product during the picture

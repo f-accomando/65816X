@@ -11,7 +11,7 @@ criterion and get a green CI.
 | F4 | Real memory: `mp_*` port, SDRAM controller and arbiter, ROM from SD or UART, boot ROM | `make check` with an SDRAM model; memory test on the board | SDRAM timing, license of the model |
 | F5 | PPU modes 0-7, OAM, CGRAM, HDMI output | simulation images equal to the expected images | LUT budget, VRAM bandwidth |
 | F6 | SPC700 and S-DSP | SPC700 vectors; audio compared with the expected audio | boot handshake of the games |
-| F7 | Compatibility: HDMA, cycle-correct DMA, LoROM/HiROM/ExHiROM mappers | public test ROMs with the expected result | edge cases (DMA WRAM -> `$2180`) |
+| F7 | Compatibility: cycle-correct DMA and HDMA, LoROM/HiROM/ExHiROM mappers | public test ROMs with the expected result | edge cases (DMA WRAM -> `$2180`) |
 | F8 | Extensions: remaining `WDM`, R0-R7, advanced DMA, optional 32-bit mode, monitor, keyboard, on-machine assembler | one test and one mutant for each | depends on questions 2 and 3 of HANDOFF |
 | F9 | PPU+ toon 3D (rasterizer, Z for each tile, combiner) | images of test scenes; budget of A and B | SDRAM bandwidth |
 | F10 | Second core, I-cache, 16-voice audio at 44.1 kHz | mailbox and semaphore tests; audio; budget of the 85F | LUT at 85-90% (estimate) |
@@ -26,7 +26,7 @@ clock cycles) stays in F3. The measurement of the maximum frequency waits for F1
 ## Next steps
 
 1. Owner decisions on the extensions (C7b) and on the PPU plan.
-2. PPU, step P12 of [design/ppu-plan.md](design/ppu-plan.md): HDMA.
+2. PPU, step P15 of [design/ppu-plan.md](design/ppu-plan.md): the system image test.
 
 ## To decide: host port
 

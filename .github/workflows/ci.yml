@@ -35,6 +35,8 @@ jobs:
         run: make demo
       - name: make demo-mutation
         run: make demo-mutation
+      - name: make hdma-mutation (faults in the HDMA, part 1 of 2)
+        run: make hdma-mutation HDMA_SHARD=1/2
       - name: Keep the picture of the demo
         uses: actions/upload-artifact@v4
         with:
@@ -107,6 +109,10 @@ jobs:
           iverilog -V 2>&1 | head -n 1
       - name: make unit
         run: make unit
+      - name: make hdma (HDMA on the full system)
+        run: make hdma
+      - name: make hdma-mutation (faults in the HDMA, part 2 of 2)
+        run: make hdma-mutation HDMA_SHARD=2/2
 
   ppu:
     # The scenes of the PPU, in parts as for the PPU faults (see the job below).

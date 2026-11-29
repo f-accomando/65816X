@@ -1,7 +1,7 @@
 // s_cpu_5a22.v - equivalente del Ricoh 5A22: core + registri $42xx + DMA ($43xx)
 // Moltiplicazione e divisione: un bit per ciclo di CPU, 8 e 16 cicli come l'originale; il
-// risultato letto prima e' quello parziale. Timer H/V: s5a22_timer.v. Semplificazioni:
-// DMA generale con modi 0-7 (niente HDMA), registri joypad assenti.
+// risultato letto prima e' quello parziale. Timer H/V: s5a22_timer.v. HDMA: s5a22_hdma.v, che
+// ha la precedenza sul DMA generale. Semplificazioni: registri joypad assenti, 2 clk per byte.
 module s_cpu_5a22 (
   input clk,
   input rst,
@@ -31,7 +31,8 @@ module s_cpu_5a22 (
   wire c_rd, c_wr;
   wire [7:0] c_wdata;
   reg dma_pending, dma_active;
-  wire halt = dma_pending | dma_active;
+  wire hd_req, hd_own;            // HDMA: it stops the processor; the bus belongs to it
+  wire halt = dma_pending | dma_active | hd_req;
 
   // the core stops at the next CPU cycle while halt = 1, also inside an instruction
   wire c_vda, c_vpa, c_sync, c_cyc_end;
@@ -50,16 +51,23 @@ module s_cpu_5a22 (
   reg [7:0] d_ab   [0:7];
   reg [7:0] d_cl   [0:7];
   reg [7:0] d_ch   [0:7];
+  reg [7:0] d_ib   [0:7];        // $43x7: bank of the HDMA data in the indirect modes
+  reg [7:0] d_tl   [0:7];        // $43x8-$43x9: place in the HDMA table
+  reg [7:0] d_th   [0:7];
+  reg [7:0] d_ln   [0:7];        // $43xA: line counter
+  reg [7:0] d_un   [0:7];        // $43xB and $43xF: a byte without a function
   reg [7:0] mdmaen, hdmaen, nmitimen, wrio;
   reg [2:0] dch;
   reg dph;
   reg [1:0] dpat;
 
-  wire [7:0] cur_ctrl = d_ctrl[dch];
-  wire [7:0] cur_b = d_b[dch];
-  wire [23:0] a_addr = {d_ab[dch], d_ah[dch], d_al[dch]};
-  wire [15:0] cnt_cur = {d_ch[dch], d_cl[dch]};
-  wire [15:0] a_next = cur_ctrl[4] ? ({d_ah[dch], d_al[dch]} - 16'd1) : ({d_ah[dch], d_al[dch]} + 16'd1);
+  wire [2:0] hd_ch;
+  wire [2:0] ech = hd_own ? hd_ch : dch;      // the channel of the unit that works
+  wire [7:0] cur_ctrl = d_ctrl[ech];
+  wire [7:0] cur_b = d_b[ech];
+  wire [23:0] a_addr = {d_ab[ech], d_ah[ech], d_al[ech]};
+  wire [15:0] cnt_cur = {d_ch[ech], d_cl[ech]};
+  wire [15:0] a_next = cur_ctrl[4] ? (a_addr[15:0] - 16'd1) : (a_addr[15:0] + 16'd1);
   wire [15:0] cnt_next = cnt_cur - 16'd1;
 
   reg [7:0] boff;
@@ -88,10 +96,25 @@ module s_cpu_5a22 (
     end
   end
 
-  assign bus_addr  = dma_active ? d_addr  : c_addr;
-  assign bus_rd    = dma_active ? d_rd    : c_rd;
-  assign bus_wr    = dma_active ? d_wr    : c_wr;
-  assign bus_wdata = dma_active ? d_wdata : c_wdata;
+  // ---- HDMA ----
+  wire hd_grant, hd_rd, hd_wr, das_we, a2a_we, ntrl_we;
+  wire [7:0] hd_used, hd_wdata, ntrl_new;
+  wire [15:0] das_new, a2a_new;
+  wire [23:0] hd_addr;
+  s5a22_hdma u_hdma (
+    .clk(clk), .rst(rst), .tick(tick), .hclk(hclk), .vcnt(vcnt), .vblank(vblank), .enable(hdmaen),
+    .dma_split(dma_active && !dph),
+    .r_ctrl(cur_ctrl), .r_b(cur_b), .r_a1t(a_addr[15:0]), .r_a1b(a_addr[23:16]), .r_das(cnt_cur),
+    .r_dasb(d_ib[ech]), .r_a2a({d_th[ech], d_tl[ech]}), .r_ntrl(d_ln[ech]), .rdata(bus_rdata),
+    .req(hd_req), .own(hd_own), .ch(hd_ch), .grant(hd_grant), .used(hd_used),
+    .addr(hd_addr), .rd(hd_rd), .wr(hd_wr), .wdata(hd_wdata), .das_we(das_we), .das_new(das_new),
+    .a2a_we(a2a_we), .a2a_new(a2a_new), .ntrl_we(ntrl_we), .ntrl_new(ntrl_new)
+  );
+
+  assign bus_addr  = hd_own ? hd_addr  : dma_active ? d_addr  : c_addr;
+  assign bus_rd    = hd_own ? hd_rd    : dma_active ? d_rd    : c_rd;
+  assign bus_wr    = hd_own ? hd_wr    : dma_active ? d_wr    : c_wr;
+  assign bus_wdata = hd_own ? hd_wdata : dma_active ? d_wdata : c_wdata;
 
   // ---- registri $42xx ----
   reg [7:0] wrmpya, wrdiv_l, wrdiv_h;
@@ -129,6 +152,11 @@ module s_cpu_5a22 (
         4'h4: rb = d_ab[bus_addr[6:4]];
         4'h5: rb = d_cl[bus_addr[6:4]];
         4'h6: rb = d_ch[bus_addr[6:4]];
+        4'h7: rb = d_ib[bus_addr[6:4]];
+        4'h8: rb = d_tl[bus_addr[6:4]];
+        4'h9: rb = d_th[bus_addr[6:4]];
+        4'hA: rb = d_ln[bus_addr[6:4]];
+        4'hB, 4'hF: rb = d_un[bus_addr[6:4]];
         default: rb = 8'h00;
       endcase
     end
@@ -137,8 +165,31 @@ module s_cpu_5a22 (
   assign hv_gate = wrio[7];
 
   // a transfer cannot reach the registers $42xx and $43xx: only the processor acts on them
-  wire cpu_rd = bus_rd && !dma_active && bus_addr[22] == 1'b0;
-  wire cpu_wr = bus_wr && !dma_active && bus_addr[22] == 1'b0;
+  wire cpu_rd = bus_rd && !dma_active && !hd_own && bus_addr[22] == 1'b0;
+  wire cpu_wr = bus_wr && !dma_active && !hd_own && bus_addr[22] == 1'b0;
+
+  // ---- writes of the channel registers: one writer in each clk, one port for each memory ----
+  wire reg_wr = cpu_wr && (bus_addr[15:7] == 9'h086);
+  wire [3:0] reg_n = bus_addr[3:0];
+  wire dma_step = dma_active && !hd_own && dph;       // the general transfer writes a byte
+  wire [2:0] reg_ch = hd_own ? hd_ch : dma_active ? dch : bus_addr[6:4];
+  wire move_a = dma_step && !cur_ctrl[3];
+  always @(posedge clk) begin
+    if (reg_wr && reg_n == 4'h0) d_ctrl[reg_ch] <= bus_wdata;
+    if (reg_wr && reg_n == 4'h1) d_b[reg_ch] <= bus_wdata;
+    if (move_a || (reg_wr && reg_n == 4'h2)) d_al[reg_ch] <= move_a ? a_next[7:0] : bus_wdata;
+    if (move_a || (reg_wr && reg_n == 4'h3)) d_ah[reg_ch] <= move_a ? a_next[15:8] : bus_wdata;
+    if (reg_wr && reg_n == 4'h4) d_ab[reg_ch] <= bus_wdata;
+    if (das_we || dma_step || (reg_wr && reg_n == 4'h5))
+      d_cl[reg_ch] <= das_we ? das_new[7:0] : dma_step ? cnt_next[7:0] : bus_wdata;
+    if (das_we || dma_step || (reg_wr && reg_n == 4'h6))
+      d_ch[reg_ch] <= das_we ? das_new[15:8] : dma_step ? cnt_next[15:8] : bus_wdata;
+    if (reg_wr && reg_n == 4'h7) d_ib[reg_ch] <= bus_wdata;
+    if (a2a_we || (reg_wr && reg_n == 4'h8)) d_tl[reg_ch] <= a2a_we ? a2a_new[7:0] : bus_wdata;
+    if (a2a_we || (reg_wr && reg_n == 4'h9)) d_th[reg_ch] <= a2a_we ? a2a_new[15:8] : bus_wdata;
+    if (ntrl_we || (reg_wr && reg_n == 4'hA)) d_ln[reg_ch] <= ntrl_we ? ntrl_new : bus_wdata;
+    if (reg_wr && (reg_n == 4'hB || reg_n == 4'hF)) d_un[reg_ch] <= bus_wdata;
+  end
 
   // ---- H and V timer: $4207-$420A, $4211 ----
   reg [8:0] htime, vtime;
@@ -164,7 +215,7 @@ module s_cpu_5a22 (
       if (vblank && !vblank_q) nmi_flag <= 1'b1;    // last: a read in this clk loses no NMI
 
       // motore DMA
-      if (dma_pending && !dma_active) begin
+      if (dma_pending && !dma_active && !hd_req) begin
         if (mdmaen == 8'd0) dma_pending <= 1'b0;
         else begin
           dma_active <= 1'b1; dph <= 1'b0; dpat <= 2'd0;
@@ -177,17 +228,20 @@ module s_cpu_5a22 (
           else if (mdmaen[6]) dch <= 3'd6;
           else dch <= 3'd7;
         end
-      end else if (dma_active) begin
+      end else if (dma_active && !hd_own) begin
         if (dph == 1'b0) dph <= 1'b1;
         else begin
           dph <= 1'b0; dpat <= dpat + 2'd1;
-          if (!cur_ctrl[3]) begin d_al[dch] <= a_next[7:0]; d_ah[dch] <= a_next[15:8]; end
-          d_cl[dch] <= cnt_next[7:0]; d_ch[dch] <= cnt_next[15:8];
           if (cnt_cur == 16'd1) begin
             mdmaen <= mdmaen & ~(8'h01 << dch);
             dma_active <= 1'b0;
           end
         end
+      end
+      // HDMA takes the bus: the general transfers on its channels end
+      if (hd_grant) begin
+        mdmaen <= mdmaen & ~hd_used & ~((dma_step && cnt_cur == 16'd1) ? (8'h01 << dch) : 8'h00);
+        if (dma_active && hd_used[dch]) dma_active <= 1'b0;
       end
 
       // un passo di moltiplicazione o divisione alla fine di ogni ciclo di CPU
@@ -229,18 +283,6 @@ module s_cpu_5a22 (
             end
             5'h0B: begin mdmaen <= bus_wdata; dma_pending <= (bus_wdata != 8'h00); end
             5'h0C: hdmaen <= bus_wdata;
-            default: ;
-          endcase
-        end
-        if (bus_addr[15:7] == 9'h086) begin
-          case (bus_addr[3:0])
-            4'h0: d_ctrl[bus_addr[6:4]] <= bus_wdata;
-            4'h1: d_b[bus_addr[6:4]] <= bus_wdata;
-            4'h2: d_al[bus_addr[6:4]] <= bus_wdata;
-            4'h3: d_ah[bus_addr[6:4]] <= bus_wdata;
-            4'h4: d_ab[bus_addr[6:4]] <= bus_wdata;
-            4'h5: d_cl[bus_addr[6:4]] <= bus_wdata;
-            4'h6: d_ch[bus_addr[6:4]] <= bus_wdata;
             default: ;
           endcase
         end

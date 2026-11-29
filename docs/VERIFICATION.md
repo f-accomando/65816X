@@ -20,13 +20,15 @@
 | `make ppu-update` | same as above, and writes the CRC lists of the scenes from the model | iverilog |
 | `make ppu-mutation` | inserts faults in the PPU; fails if its benches miss even one | iverilog |
 | `make synth-ppu` | synthesis of the PPU alone, for information; not part of `make check` | yosys |
+| `make hdma` | the examples of `sim/hdma_ref.py`, and programs on the full system: each HDMA write and register equals the model, one picture equals `sim/ppu_ref.py` | iverilog |
+| `make hdma-mutation` | inserts faults in the HDMA; the programs run without the picture part (`tb/ppu_stub.v`) and must fail. `HDMA_SHARD=<k>/<n>` runs one part | iverilog |
 | `make demo` | the rules of the ROM loader, and a ROM of the project on the full system: each pixel equals the expected picture; picture in `build/demo/` | iverilog |
 | `make demo-mutation` | inserts faults in the cartridge and in the DMA; fails if the demo misses one | iverilog |
 | `make run ROM=<file>` | one picture of a small LoROM in `build/run/`, for information; not part of `make check` | iverilog |
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
 | `make tables` | writes the generated tables of the new CPU core | Python 3 |
 | `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt` | Python 3 |
-| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `demo`, `demo-mutation`, `synth`, `manual-check` | iverilog, yosys |
+| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `demo`, `demo-mutation`, `synth`, `manual-check` | iverilog, yosys |
 
 Keep `sim/vsim.py` while the RTL needs no parameters, `generate`, or `function`.
 Do not shape the RTL for the mini simulator: the design would get worse.
@@ -97,9 +99,9 @@ Its jobs run at the same time.
 
 | Job | Targets | Artifacts |
 |---|---|---|
-| `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `manual-check`, `synth` | `demo-picture`, `manual`, `sintesi` |
+| `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `hdma-mutation` (part 1 of 2), `manual-check`, `synth` | `demo-picture`, `manual`, `sintesi` |
 | `cpu` | `cpu`, `cpu-int`, `cpu-mutation` | `pagella-cpu` |
-| `unit` | `unit` | none |
+| `unit` | `unit`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
 | `ppu` (2 jobs) | `ppu`, one part in each job | `ppu-pictures-0`, `ppu-pictures-1` |
 | `ppu-mutation` (15 jobs) | `ppu-mutation`, one part in each job | none |
 
@@ -151,7 +153,7 @@ Check the device numbers in the script against the Lattice datasheet.
 
 ## 5. Results measured on 2026-11-29
 
-In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52. After the review of the PPU steps P7 to P11, the rows
+In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52. After step P12 of the PPU, the rows
 `test`, `ppu`, and the synthesis were measured again. The CI runs the other targets and all faults.
 Older results are in the git history of this file.
 
@@ -169,12 +171,14 @@ Older results are in the git history of this file.
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
+| `make hdma` | 23 examples of the reference model pass; 11 programs on the system give equal HDMA writes and registers, and one gives the same picture |
+| `make hdma-mutation` | 22 of 22 faults found; 6 minutes with 4 tests at a time |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 | 5379 (6% of the 85F); the system does not use the pixel outputs yet |
+| equivalent LUT4 | 5931 (7% of the 85F); the system does not use the pixel outputs yet |
 | `DP16KD` | 128 (62% of the 85F); yosys puts the decode table in one block |
 | `MULT18X18D` | 2 |
-| `TRELLIS_FF` | 798 |
-| `TRELLIS_DPR16X4` | 36 |
+| `TRELLIS_FF` | 846 |
+| `TRELLIS_DPR16X4` | 54 |
 
 ### Duration of the fault tests
 

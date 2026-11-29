@@ -22,7 +22,9 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
   IRQ. Check there also a read of `$4210` in the clock of the NMI flag
   ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **F1b**: minimal board top, pins, nextpnr in the CI. It depends on the choice of the board.
-- **PPU**: do step P12 of [ppu-plan.md](../design/ppu-plan.md): HDMA. The owner answered Q1. Q2-Q10 are open.
+- **PPU**: do step P15 of [ppu-plan.md](../design/ppu-plan.md): the system image test. The owner answered Q1. Q2-Q10 are open.
+- **HDMA**: add the extra cycles of the real chip with the SNES timing (phase F3). Check on a chip
+  the rules with one source ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Mode 7**: find on a chip the field with `$211A` bit 7 clear, and the product during the picture
   ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Colour math**: in the 512 modes, check two pixels on a chip. They are the right pixel over an

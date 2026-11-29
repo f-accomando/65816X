@@ -30,7 +30,8 @@ Numbers without "measured" are estimates (about 30%).
 |---|---|---|
 | 65C816 processor (the module holds the extensions too) | 3,200 | measured |
 | 5A22: DMA and math | 1,600 | measured |
-| 5A22: HDMA, video interrupts, controller ports | 1,300 | estimate |
+| 5A22: HDMA | 550 | measured |
+| 5A22: video interrupts, controller ports, other parts | 750 | estimate |
 | PPU: timing, registers, memories | 800 | measured |
 | PPU: backgrounds, sprites, effects | 9,000 | estimate |
 | Audio: SPC700 and DSP | 7,000 | estimate |

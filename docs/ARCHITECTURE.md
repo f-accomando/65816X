@@ -6,7 +6,7 @@
                  +-------------------------------+
                  |  s_cpu_5a22                   |
                  |  +-------------+  +---------+ |
-                 |  | c816_core   |  | DMA 8ch | |   one 8-bit bus
+                 |  | c816_core   |  |DMA, HDMA| |   one 8-bit bus
                  |  +-------------+  +---------+ |   addr[23:0], rd, wr, wdata[7:0]
                  |  regs $42xx/$43xx, mul/div    |--------+--------+--------+--------+
                  +-------------------------------+        |        |        |        |
@@ -26,6 +26,8 @@ Thus the data of a read is available in the cycle after the address, as in a syn
 - Read side effects (for example `$4210`, the VMADD increment) occur only in the clock with `rd`.
 - The DMA takes the bus from the CPU. The CPU stops at the next CPU cycle (`halt`), also inside
   an instruction. It continues after the DMA.
+- HDMA takes the bus in the same way, at line 0 and after the picture of each line. It goes before
+  the DMA. A DMA pauses between two bytes.
 - `bus_wait` (tied to 0 today) can stretch phase 1.
 
 ## WRAM and BRAM
@@ -44,7 +46,7 @@ The reference model for `make unit` is `tb/wram_ref.v`.
 | `$2140-$217F` | APU ports (mirrored every 4 bytes) |
 | `$2180-$2183` | WRAM port (data and 17-bit address with auto-increment) |
 | `$4200-$421F` | 5A22 registers: NMITIMEN, `$4201` WRIO, timer `$4207-$420A`, mul/div, `$420B` MDMAEN, `$4210-$4212` status |
-| `$4300-$437F` | DMA registers for each channel (`$43x0-$43x6`) |
+| `$4300-$437F` | DMA and HDMA registers for each channel (`$43x0-$43xB`, `$43xF`) |
 | `$5F00-$5FFF` | **SNES+ extensions**: `$5F00` ID (`$58`), `$5F01` mode (0 SNES, 1 accelerated, 2 extended), `$5F02` speed, `$5F03` version of the CPU extensions (`$02`) |
 | `$8000-$FFFF` | LoROM ROM |
 
@@ -90,6 +92,15 @@ All 256 opcodes run, with the cycle counts of the real chip.
   comes 1374 clocks after the start of the line before. A read of `$4211` or a write that turns the
   timer off clears the flag.
 - A DMA transfer does not write `$42xx` and `$43xx`, and its reads clear no flag.
+
+### HDMA
+
+- `s5a22_hdma.v` does the work of one channel at a time. The channel registers stay in
+  `s_cpu_5a22.v`, one memory with one write port for each register.
+- At master clock 24 of line 0, each enabled channel copies the table address and reads its first
+  entry. At master clock 1112 of the lines 0 to the last one of the picture, all active channels
+  send their bytes first. Then all count their lines and read new entries.
+- Each access takes 2 clocks. A channel that starts a transfer ends a DMA on the same channel.
 
 ### Enhanced extensions through `WDM #sub`
 
@@ -223,7 +234,7 @@ and the colour math.
 - `make demo` builds a ROM from `tests/demo.asm` and `sim/demo_rom.py`. The picture of the system
   must equal the picture that `sim/demo_rom.py` computes.
 - A program does not go on if it waits for a part that does not exist: see "Known limits". Examples
-  are HDMA, the controller registers, and the sound program.
+  are the controller registers and the sound program.
 
 ## Known limits
 
@@ -236,7 +247,9 @@ and the colour math.
 - The reset sequence (7 cycles) follows the data sheet and was not compared with a chip.
 - The multiplier and the divider of the 5A22 stop while the DMA holds the CPU. Their partial
   values were not compared with the real chip.
-- DMA: no HDMA. The DMA moves 1 byte every 2 cycles.
+- The DMA and HDMA move 1 byte every 2 cycles. HDMA has no extra cycles for each channel.
+- HDMA: some rules have one source, or the sources differ. The list is in
+  [design/ppu-plan.md](design/ppu-plan.md), section 1.5.
 - The cartridge holds 64 KB of LoROM. It has no save memory and no extra chip.
 - The 5A22 has no automatic controller read (`$4218-$421F`).
 - Here, a DMA from WRAM to `$2180` copies the data. On the real SNES it does not work (fix in phase F7).

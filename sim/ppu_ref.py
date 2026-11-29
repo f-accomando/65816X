@@ -644,11 +644,17 @@ def render(scene, root=ppu_scenes.ROOT, flags=None):
     if 'oam' in scene['loads']:
         values = [int(b, 16) for b in open(os.path.join(root, scene['loads']['oam'])).read().split()]
         ppu.oam[:len(values)] = values
-    at = {}
-    for v, h, a, d in scene['writes']:
-        at.setdefault((v, h), []).append((a, d))
+    def by_dot(writes):
+        found = {}
+        for v, h, a, d in writes:
+            found.setdefault((v, h), []).append((a, d))
+        return found
+
+    at = by_dot(scene['writes'])        # the same writes in each frame
     lines = []
     for frame in range(scene['compare'] + 1):
+        if 'frames_writes' in scene:    # or the writes of each frame (sim/hdma_run.py)
+            at = by_dot(scene['frames_writes'].get(frame, []))
         ppu.field = frame & 1
         v = -1
         while True:

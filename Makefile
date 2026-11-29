@@ -6,7 +6,7 @@ YOSYS ?= yosys
 
 RTL := $(filter %.v,$(shell cat rtl/files.f))
 
-.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation synth-ppu demo demo-mutation run cpu cpu-run cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
+.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation synth-ppu demo demo-mutation run cpu cpu-run cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
 
 # Collaudo con il mini simulatore Python (nessuna dipendenza esterna)
 test:
@@ -76,6 +76,14 @@ ppu:
 # writes the CRC lists of the scenes from the model: check the difference before you keep it
 ppu-update:
 	$(PY) sim/ppu_run.py --update
+
+# HDMA on the full system against sim/hdma_ref.py (needs iverilog).
+hdma: rom.hex
+	$(PY) sim/hdma_ref_test.py
+	$(PY) sim/hdma_run.py
+
+hdma-mutation: rom.hex
+	$(PY) sim/mutation_check.py --hdma $(if $(HDMA_SHARD),--shard $(HDMA_SHARD))
 
 # Faults in the PPU: its benches must find each one (needs iverilog).
 ppu-mutation:
@@ -161,7 +169,7 @@ manual-check:
 
 # Tutto quello che esegue la CI. The CI runs these targets in parallel jobs (.github/workflows/ci.yml).
 # The test runners start one test for each processor; SIM_JOBS=<n> sets another number.
-check: tables-check test mutation iverilog unit cpu cpu-int cpu-mutation ppu ppu-mutation demo demo-mutation synth manual-check
+check: tables-check test mutation iverilog unit cpu cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation demo demo-mutation synth manual-check
 
 clean:
 	rm -rf build rom.hex

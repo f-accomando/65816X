@@ -10,7 +10,7 @@ import os, sys, io, collections, contextlib, itertools, shutil, subprocess
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import demo_check, ppu_regs_run, ppu_run, run_tests, vsim
+import demo_check, hdma_run, ppu_regs_run, ppu_run, run_tests, vsim
 
 # (modulo, testo originale, testo guasto, descrizione)
 MUTANTS = [
@@ -317,8 +317,8 @@ def first_scenes(module, text):
 # faults that the demo ROM on the full system must find (make demo-mutation, needs iverilog)
 DEMO_MUTANTS = [
     ('cart_rom', "{addr[16], addr[14:0]}", "{1'b0, addr[14:0]}", "the second ROM bank is not reached"),
-    ('s_cpu_5a22', "wire [23:0] a_addr = {d_ab[dch], d_ah[dch], d_al[dch]};",
-     "wire [23:0] a_addr = {8'h00, d_ah[dch], d_al[dch]};", "the DMA ignores the source bank"),
+    ('s_cpu_5a22', "wire [23:0] a_addr = {d_ab[ech], d_ah[ech], d_al[ech]};",
+     "wire [23:0] a_addr = {8'h00, d_ah[ech], d_al[ech]};", "the DMA ignores the source bank"),
 ]
 
 
@@ -732,6 +732,76 @@ def run_irq():
     return 1 if missed else 0
 
 
+# faults that the HDMA test of the system must find (make hdma-mutation, needs iverilog)
+HDMA_MUTANTS = [
+    ('s5a22_hdma', ": (r_das + 16'd1);", ": r_das;", "the indirect address does not move"),
+    ('s5a22_hdma', "flag <= less[7] ? (flag | one) : (flag & ~one);", "flag <= flag & ~one;",
+     "the repeat bit is ignored"),
+    ('s5a22_hdma', "if (enable != 8'h00) state <= WAIT;", "", "no work at the start of a frame"),
+    ('s5a22_hdma', "flag <= (enable != 8'h00) ? 8'hFF : 8'h00;", "flag <= 8'h00;",
+     "a channel enabled later waits one line"),
+    ('s5a22_hdma', "            done <= 8'h00;\n", "", "an ended channel stays ended in the next frame"),
+    ('s5a22_hdma', "((state == LTAKE) && done[ch] && last_one) ||", "",
+     "the last channel reads two bytes at its end"),
+    ('s5a22_hdma', "wire last_one = ((active & (8'hFE << ch)) == 8'h00);", "wire last_one = 1'b1;",
+     "each ending channel reads one byte"),
+    ('s5a22_hdma', "if (rdata == 8'h00) begin done <= done | one;", "if (1'b0) begin done <= done | one;",
+     "an entry 0 does not end the channel"),
+    ('s5a22_hdma', "wire [7:0] active = enable & ~done;", "wire [7:0] active = enable;",
+     "an ended channel goes on"),
+    ('s5a22_hdma', "3'd5: boff = {7'd0, n[0]};", "3'd5: boff = 8'd0;", "mode 5 writes one register"),
+    ('s5a22_hdma', "(mode == 3'd2) || (mode == 3'd6)) ?", "(mode == 3'd2)) ?", "mode 6 sends 4 bytes"),
+    ('s5a22_hdma', "(r_ctrl[7] ? data_addr : b_addr);", "b_addr;", "no direction from the B bus"),
+    ('s5a22_hdma', "{r_dasb, r_das}", "{r_a1b, r_das}", "the indirect data comes from the table bank"),
+    ('s5a22_hdma', "? r_a1t : (r_a2a + 16'd1);", "? r_a2a : (r_a2a + 16'd1);",
+     "the table address is not copied at the start of a frame"),
+    ('s5a22_hdma', "else if (!init && !second)", "else if (1'b0)", "the counters never count"),
+    ('s5a22_hdma', "wire line_point = tick && !vblank && ", "wire line_point = tick && ",
+     "transfers in the vertical blank"),
+    ('s5a22_hdma', "(hclk == 11'd1112);", "(hclk == 11'd500);", "transfers inside the picture"),
+    ('s_cpu_5a22', "end else if (dma_active && !hd_own) begin", "end else if (dma_active) begin",
+     "the general transfer goes on during the HDMA"),
+    ('s_cpu_5a22', "mdmaen <= mdmaen & ~hd_used & ", "mdmaen <= mdmaen & ",
+     "a general transfer on an HDMA channel goes on later"),
+    ('s_cpu_5a22', ".dma_split(dma_active && !dph),", ".dma_split(1'b0),",
+     "the HDMA takes the bus between a read and a write"),
+    ('s_cpu_5a22', "wire halt = dma_pending | dma_active | hd_req;", "wire halt = dma_pending | dma_active;",
+     "the processor does not stop"),
+    ('s_cpu_5a22', "4'h8: rb = d_tl[bus_addr[6:4]];", "4'h8: rb = 8'h00;", "$43x8 reads as 0"),
+]
+
+
+def run_hdma(shard=(1, 1)):
+    """Each fault must fail a case of sim/hdma_run.py, without the picture part (tb/ppu_stub.v).
+    shard (k, n): only each n-th fault, from the k-th."""
+    root = run_tests.ROOT
+    work = os.path.join(root, 'build', 'mut', 'hdma')
+    sources = [os.path.join(root, p) for p in run_tests.RTL]
+    # all the faults, also those of other parts: a pattern that is not there stops each part
+    files = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(HDMA_MUTANTS)]
+    chosen = HDMA_MUTANTS[shard[0] - 1::shard[1]]
+    faults = files[shard[0] - 1::shard[1]]
+
+    def found(item):
+        files, folder = item
+        try:
+            return hdma_run.run(files, os.path.join(folder, 'run'), stop=True, stub=True) != 0
+        except (subprocess.TimeoutExpired, ValueError, IndexError, KeyError):
+            return True                         # the log of a broken circuit can be of any form
+
+    # without a fault, each case must pass: else the first failing case would "find" each fault
+    if hdma_run.run(sources, os.path.join(work, 'clean'), stub=True,
+                    report=lambda s: print(s, flush=True)):
+        print("ERROR: the HDMA test fails without any fault")
+        return 1
+    missed = 0
+    for m, hit in zip(chosen, in_parallel(ThreadPoolExecutor, found, faults)):
+        missed += not hit
+        print("%-8s %s" % ('FOUND' if hit else 'MISSED', m[3]), flush=True)
+    print("hdma: %d faults of %d missed" % (missed, len(chosen)))
+    return 1 if missed else 0
+
+
 def run_system():
     for m in MUTANTS:
         mutated_sources(m)                     # stop at once if a pattern is not there
@@ -753,6 +823,10 @@ if __name__ == '__main__':
         sys.exit(run_ppu())
     if sys.argv[1:3] == ['--ppu', '--shard'] and len(sys.argv) == 4:
         sys.exit(run_ppu(run_tests.shard_of(sys.argv[3])))
+    if sys.argv[1:] == ['--hdma']:
+        sys.exit(run_hdma())
+    if sys.argv[1:3] == ['--hdma', '--shard'] and len(sys.argv) == 4:
+        sys.exit(run_hdma(run_tests.shard_of(sys.argv[3])))
     if sys.argv[1:] == ['--irq']:
         sys.exit(run_irq())
     if sys.argv[1:] == ['--demo']:

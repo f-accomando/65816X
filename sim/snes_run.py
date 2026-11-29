@@ -3,7 +3,7 @@
 
 Use: snes_run.py <rom file> [--frames N] [--png file]
 
-The system has no sound processor, no sprites, no HDMA, no video interrupts, and no controller
+The system has no sound processor and no controller
 reads. A program that waits for one of them does not go on: see docs/ARCHITECTURE.md."""
 import argparse, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))

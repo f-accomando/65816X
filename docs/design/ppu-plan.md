@@ -1,7 +1,7 @@
 # PPU development plan
 
 Status: proposal. Date: 2026-11-28. This document plans the original PPU (part 1) and the enhanced PPU+ (part 2).
-It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P11 are done. The other steps have not started.
+It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P12 are done. The other steps have not started.
 The open work of the whole system is in [progress/system.md](../progress/system.md).
 
 ## 0. How to read this document
@@ -343,6 +343,24 @@ Review of 2026-11-29 for steps P10 and P11, by a second, stronger model:
 - A transfer cannot reach `$42xx` and `$43xx` (N). The design stops its writes and flag reads.
 - `$4201` did not exist in the system. The design has it now.
 
+Check of 2026-11-29 for step P12 (HDMA):
+
+- Sources: <https://wiki.superfamicom.org/dma-and-hdma> (S), <https://wiki.superfamicom.org/timing>
+  (A), <https://snes.nesdev.org/wiki/DMA_registers> (N), <https://problemkaputt.de/fullsnes.htm>
+  (F, only parts), and the behaviour of the emulators `bsnes` and `Mesen` from memory.
+- A: the work of a frame starts at about dot 6 of line 0. The transfers start at dot 278 of the
+  lines 0 to 224, or 239 with overscan. `bsnes` starts them at master clock 1104.
+- Order in a line: all transfers, then all counters (`bsnes`, `Mesen`). S can also mean one
+  channel after the other.
+- The last active channel reads only one address byte at the end of an indirect table (S). The byte
+  goes to the high part (`bsnes`).
+- The start of a frame sets the transfer flags of all channels if `$420C` is not 0 (`bsnes`, and it
+  explains a case of F). S says nothing sure.
+- HDMA ends a DMA on its channel (S). N says that the DMA only pauses.
+- The direction bit also acts in HDMA (F). Only one source.
+- Not done: the extra cycles of the real chip and the dummy table reads of `bsnes`.
+- Not done: the faults of some chip versions when a DMA ends as HDMA starts.
+
 Documents to read for these checks (read only, do not copy text): fullsnes by Martin Korth, anomie's register and timing documents, the SNESdev wiki. Their licenses: to check.
 
 ## 1.6 BRAM and fit
@@ -479,7 +497,16 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - Mutants: H ignored when both bits are set; `$4211` not cleared by a read; hblank flag inverted.
 - Depends on: P1, P10. Risk: medium. Agent: standard, N=3.
 
-### P12. HDMA
+### P12. HDMA (done)
+- Result: `rtl/s5a22_hdma.v`, the registers `$43x7-$43xF` in `rtl/s_cpu_5a22.v`,
+  `tb/tb_hdma.v`, `sim/hdma_run.py`, and the reference model `sim/hdma_ref.py`.
+- A second, stronger model wrote the reference model and its tests from the sources, without the
+  Verilog.
+- `make hdma`: 11 programs give equal writes and equal registers. One of them also gives the
+  picture of the PPU model. Two of them check a DMA beside HDMA.
+- Mutants: 22 new ones (`make hdma-mutation`). The plan asked for 3.
+- The test compares the line of each write, and not its exact clock.
+- The first plan of this step:
 - Content: `$420C`, `$43x7-$43xA`, direct and indirect modes, repeat bit, line counter, init at frame start, transfer in hblank, priority over general DMA [C], CPU halt.
 - Files: `rtl/s5a22_hdma.v`, `rtl/s_cpu_5a22.v`, system scene test.
 - Done when: a CPU program sets HDMA tables for BG1HOFS and COLDATA. The frame equals the model that replays the same writes (section 3.4). `$43xA` and `$43x8/9` values after the frame equal the model.

@@ -6,7 +6,7 @@ YOSYS ?= yosys
 
 RTL := $(filter %.v,$(shell cat rtl/files.f))
 
-.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys synth-ppu demo demo-mutation run cpu cpu-run cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
+.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys pnr synth-ppu demo demo-mutation run cpu cpu-run cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
 
 # Collaudo con il mini simulatore Python (nessuna dipendenza esterna)
 test:
@@ -158,6 +158,16 @@ synth: rom.hex
 	$(YOSYS) -q -l build/synth.log -p "read_verilog $(RTL); synth_ecp5 -top snes_plus_top; tee -q -o build/stat.json stat -json"
 	$(PY) syn/budget.py build/stat.json
 
+# Place and route for the ULX3S (needs yosys and nextpnr-ecp5): resources and highest frequency.
+NEXTPNR ?= nextpnr-ecp5
+BOARD := $(filter %.v,$(shell cat rtl/board.f))
+
+pnr: rom.hex
+	mkdir -p build
+	$(YOSYS) -q -l build/synth_board.log -p "read_verilog $(RTL) $(BOARD); synth_ecp5 -top ulx3s_top -json build/ulx3s.json"
+	$(NEXTPNR) --85k --package CABGA381 --speed 6 --json build/ulx3s.json --lpf syn/ulx3s.lpf --textcfg build/ulx3s.config --freq 25 --timing-allow-fail -q --log build/pnr.log
+	$(PY) syn/pnr_report.py build/pnr.log
+
 # Resources of the PPU alone (information for each step of docs/design/ppu-plan.md)
 synth-ppu:
 	mkdir -p build
@@ -173,7 +183,7 @@ manual-check:
 
 # Tutto quello che esegue la CI. The CI runs these targets in parallel jobs (.github/workflows/ci.yml).
 # The test runners start one test for each processor; SIM_JOBS=<n> sets another number.
-check: tables-check test mutation iverilog unit cpu cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth manual-check
+check: tables-check test mutation iverilog unit cpu cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
 
 clean:
 	rm -rf build rom.hex

@@ -8,7 +8,15 @@ module snes_plus_top (
   output [15:0] dbg_x,
   output [15:0] dbg_y,
   output dbg_vblank,
-  output dbg_illegal
+  output dbg_illegal,
+  // the pixel stream of the video part (ppu_math.v), for a video output
+  output pix_valid,
+  output [8:0] pix_x,
+  output [8:0] pix_y,
+  output [14:0] pix_even,
+  output [14:0] pix_odd,
+  output pix_hires,
+  output [3:0] bright
 );
   wire [23:0] bus_addr;
   wire bus_rd, bus_wr;
@@ -34,7 +42,9 @@ module snes_plus_top (
   // NTSC. In simulation one clk is one master clock (mce = 1).
   ppu_top u_ppu (.clk(clk), .rst(rst), .mce(1'b1), .pal(1'b0), .hv_gate(hv_gate),
     .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ppu), .hit(hit_ppu), .vblank(vblank),
-    .pos_clk(hclk), .pos_line(vcnt), .pos_tick(tick), .pos_hblank(hblank));
+    .pos_clk(hclk), .pos_line(vcnt), .pos_tick(tick), .pos_hblank(hblank),
+    .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even), .pix_odd(pix_odd),
+    .pix_hires(pix_hires), .bright(bright));
   apu_stub u_apu (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_apu), .hit(hit_apu));
   ext_regs u_ext (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ext), .hit(hit_ext), .mode(ext_mode), .speed(ext_speed), .enhanced(ext_enhanced));
 

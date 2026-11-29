@@ -18,8 +18,23 @@ module ppu_top (
   output [10:0] pos_clk,
   output [8:0] pos_line,
   output pos_tick,
-  output pos_hblank
+  output pos_hblank,
+  // no picture
+  output pix_valid,
+  output [8:0] pix_x,
+  output [8:0] pix_y,
+  output [14:0] pix_even,
+  output [14:0] pix_odd,
+  output pix_hires,
+  output [3:0] bright
 );
+  assign pix_valid = 1'b0;
+  assign pix_x = 9'd0;
+  assign pix_y = 9'd0;
+  assign pix_even = 15'd0;
+  assign pix_odd = 15'd0;
+  assign pix_hires = 1'b0;
+  assign bright = 4'd0;
   wire [8:0] hdot;
   wire field, dot_en, frame_start;
 

@@ -99,6 +99,17 @@ jobs:
         run: make cpu-int
       - name: make cpu-mutation (faults in the new core)
         run: make cpu-mutation
+      - name: Install yosys and nextpnr for the ECP5
+        run: sudo apt-get install -y --no-install-recommends yosys nextpnr-ecp5
+      - name: make pnr (place and route for the ULX3S)
+        timeout-minutes: 15
+        run: make pnr
+      - name: Keep the report of place and route
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: place-and-route
+          path: build/pnr.log
 
   unit:
     name: unit

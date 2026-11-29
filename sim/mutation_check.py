@@ -223,7 +223,7 @@ PPU_MUTANTS = [
     ('ppu_mosaic', "(hdot == 9'd22) || ", "", "the blocks do not start at the left edge"),
     ('ppu_regs', "w && (a == 6'h06) && (wdata != mosaic)", "w && (a == 6'h06)",
      "the same value of $2106 starts new blocks"),
-    ('ppu_bgfetch', "{1'b0, line} + vscroll", "{1'b0, vcnt} + vscroll", "the blocks are one line high"),
+    ('ppu_bgfetch', "(blocks ? {5'd0, mosaic_line} : 9'd0)", "9'd0", "the blocks are one line high"),
     ('ppu_bgpix', "wire hold = mosaic && !take;", "wire hold = 1'b0;", "the blocks are one pixel wide"),
     ('ppu_bgpix', "{sum[2:0], !mosaic};", "{sum[2:0], 1'b1};", "a block of a 512 mode shows the right pixel"),
     ('ppu_bgpix', "assign priority_bit = hold ? held[11] : column_attr[3];",

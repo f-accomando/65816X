@@ -27,9 +27,9 @@ footer: 65816X PPU manual
 | Scroll for each column, direct colour | works |
 | 512 pixels in a line, modes 5 and 6 | works |
 | Sprites, with their limits and flags | works |
-| Mode 7 picture | **[to be developed]** |
+| Mode 7 picture, with its second layer | works |
 | Windows and colour math | works |
-| Mosaic, backgrounds of modes 0 to 6 | works |
+| Mosaic, backgrounds | works |
 | Interlace, overscan picture, 512 pixels in other modes | **[to be developed]** |
 | Video output on a screen (HDMI) | **[to be developed]** |
 | Enhanced 3D video (PPU+) | **[to be developed]** |
@@ -192,16 +192,16 @@ The first 512 bytes take one word at a time: the second byte stores both. The la
 | `$2101` | OBJSEL | sprite size and tiles | works |
 | `$2102-$2103` | OAMADD | sprite memory address | works |
 | `$2104` | OAMDATA | sprite memory write | works |
-| `$2105` | BGMODE | background mode | works: modes 0 to 6 |
-| `$2106` | MOSAIC | mosaic | works: modes 0 to 6 |
+| `$2105` | BGMODE | background mode | works |
+| `$2106` | MOSAIC | mosaic | works |
 | `$2107-$210A` | BG1SC-BG4SC | background maps | works |
 | `$210B-$210C` | BG12NBA, BG34NBA | background tiles | works |
 | `$210D-$2114` | BGnHOFS, BGnVOFS | scroll | works |
 | `$2115` | VMAIN | video memory step | works |
 | `$2116-$2117` | VMADD | video memory address | works |
 | `$2118-$2119` | VMDATA | video memory write | works |
-| `$211A` | M7SEL | Mode 7 options | stored |
-| `$211B-$2120` | M7A-M7D, M7X, M7Y | Mode 7 matrix and centre | stored; product works |
+| `$211A` | M7SEL | Mode 7 options | works |
+| `$211B-$2120` | M7A-M7D, M7X, M7Y | Mode 7 matrix and centre | works |
 | `$2121` | CGADD | colour number | works |
 | `$2122` | CGDATA | colour write | works |
 | `$2123-$2125` | W12SEL, W34SEL, WOBJSEL | window selection | works |
@@ -210,7 +210,7 @@ The first 512 bytes take one word at a time: the second byte stores both. The la
 | `$212C-$212D` | TM, TS | main and sub screen | works |
 | `$212E-$212F` | TMW, TSW | window masks | works |
 | `$2130-$2132` | CGWSEL, CGADSUB, COLDATA | colour math | works |
-| `$2133` | SETINI | screen settings | stored |
+| `$2133` | SETINI | screen settings | bit 6 works; the others are stored |
 | `$2134-$2136` | MPY | product | works |
 | `$2137` | SLHV | latch the counters | works |
 | `$2138` | OAMDATAREAD | sprite memory read | works |
@@ -314,6 +314,23 @@ The scroll registers share two latches. Write the two bytes of a register one af
 The remap helps to write tiles of 2, 4, or 8 bits per pixel as pictures.
 
 ## Mode 7 and the product: $211A-$2120, $2134-$2136
+
+Mode 7 draws one layer from a field of 1024 x 1024 pixels. The field has a map of 128 x 128 tile numbers and 256 tiles of 8 x 8 pixels. The map is in the low bytes of the video words 0 to 16383. The tiles are in the high bytes of the same words, with 8 bits for each pixel.
+
+For the screen pixel x of line y, the video part computes one position in the field. HOFS and VOFS are the two writes of `$210D` and `$210E`. X0 and Y0 are the centre.
+
+| Value | Formula |
+|---|---|
+| o and v | HOFS - X0 and VOFS - Y0, each one cut to 10 bits with its sign |
+| x and y | the screen position; 255 - value with a mirror of `$211A` |
+| field across | (A x o + B x v + B x y + A x x) / 256 + X0 |
+| field down | (C x o + D x v + D x y + C x x) / 256 + Y0 |
+
+- The chip drops the low 6 bits of each product with o, v, or y.
+- Colour number 0 is transparent. With bit 0 of `$2130`, the pixel value is the colour: bits BBGGGRRR.
+- With bit 6 of `$2133`, layer 2 shows the same pixel. Bit 7 is its priority, and bits 6-0 are its colour.
+- Bit 0 of `$2106` gives layer 1 its mosaic. For layer 2, bit 1 acts across and bit 0 acts down.
+- Change the Mode 7 registers in the horizontal blank or the vertical blank.
 
 | Bits | Meaning |
 |---|---|
@@ -679,7 +696,7 @@ The flags stay until the next frame starts with the screen on.
 | 1 | S3, 1H, 2H, S2, 1L, 2L, S1, 3H, S0, 3L; with bit 3 of `$2105`, 3H comes first |
 | 2 to 5 | S3, 1H, S2, 2H, S1, 1L, S0, 2L |
 | 6 | S3, 1H, S2, S1, 1L, S0 |
-| 7 | S3, S2, S1, S0; the layer of mode 7 is not drawn yet |
+| 7 | S3, S2, S1, 1, S0; with the second layer: S3, S2, 2H, S1, 1, S0, 2L |
 
 ![Sprites of all priorities over the layers, with a new mode in each band.](shots/ppu-sprites.png)
 
@@ -830,13 +847,98 @@ rest:   STA $2104
         STA $2100           ; screen on
 :::
 
-# Mode 7 and the next steps
+## A first Mode 7 picture
+
+This code shows one white tile, twice as large, at the top left of a dark blue screen. Run the four boxes in their order, in native mode.
+
+::: copy
+        SEP #$20
+        REP #$10            ; X: 16 bits
+        LDA #$80
+        STA $2100           ; black screen
+        LDA #$07
+        STA $2105           ; mode 7
+        ; colour 0 (backdrop) dark blue, colour 1 white
+        LDA #$00
+        STA $2121
+        STA $2122
+        LDA #$30
+        STA $2122
+        LDA #$FF
+        STA $2122
+        LDA #$7F
+        STA $2122
+:::
+
+::: copy
+        ; clear the map (low bytes) and tile 0 (high bytes)
+        LDA #$80
+        STA $2115           ; step 1 after the high byte
+        LDX #$0000
+        STX $2116
+        LDX #$4000
+clear:  LDA #$00
+        STA $2118
+        STA $2119
+        DEX
+        BNE clear
+:::
+
+::: copy
+        ; tile 1: all white, 64 high bytes from word $0040
+        LDX #$0040
+        STX $2116
+        LDX #$0040
+fill:   LDA #$01
+        STA $2119
+        DEX
+        BNE fill
+        ; map entry 0: tile 1
+        LDA #$00
+        STA $2115           ; step after the low byte
+        LDX #$0000
+        STX $2116
+        LDA #$01
+        STA $2118
+:::
+
+::: copy
+        ; A = D = 0.5 (twice as large), B = C = 0
+        LDA #$80
+        STA $211B
+        LDA #$00
+        STA $211B
+        STA $211C
+        STA $211C
+        STA $211D
+        STA $211D
+        LDA #$80
+        STA $211E
+        LDA #$00
+        STA $211E
+        ; centre and scroll 0
+        STA $211F
+        STA $211F
+        STA $2120
+        STA $2120
+        STA $210D
+        STA $210D
+        STA $210E
+        STA $210E
+        LDA #$01
+        STA $212C           ; show layer 1
+        LDA #$0F
+        STA $2100           ; screen on
+:::
+
+![Mode 7: the matrix changes on each line and gives a floor in perspective.](shots/ppu-mode7.png)
+
+# The next steps
 
 All these parts are **[to be developed]**. Their registers already keep the values.
 
 | Step | Content |
 |---|---|
-| P9 | Mode 7 |
 | P10 to P12 | interlace, overscan, video interrupts, transfers in each line |
 | P13, P14 | video output and HDMI |
 | P15, P16 | full test and fine corrections |
@@ -860,16 +962,16 @@ The enhanced video acts only in extended mode. It is **[to be developed]** and a
 
 | Command | What it checks |
 |---|---|
-| `make ppu` | 253 test pictures against a reference model; pictures in `build/ppu/` |
+| `make ppu` | 323 test pictures against a reference model; pictures in `build/ppu/` |
 | `make ppu-unit` | the timing, and 30,000 random register accesses against the model |
 | `make ppu-mutation` | that these tests find faults that a script puts into the design |
 | `make synth-ppu` | the FPGA resources of the video part |
 
 | Resource, video part alone | Measured on 2026-11-29 |
 |---|---|
-| Logic (equivalent LUT4), yosys 0.52 | 4,952 |
+| Logic (equivalent LUT4), yosys 0.52 | 5,353 |
 | Block RAM | 36 |
-| Multipliers | 1 |
+| Multipliers | 2 |
 
 The video part with all original functions needs about 9,000 to 11,000 LUT4 (estimate).
 
@@ -888,5 +990,9 @@ The video part with all original functions needs about 9,000 to 11,000 LUT4 (est
 - A black screen inside a line does not stop the sprite unit.
 - The sources differ about a change of the mosaic during the picture. The design starts new blocks at once. One source ends the current block first.
 - A change of `$2106` inside a line can act in another way than on the real chip.
+- In mode 7, one source limits the field instead of a repeat. The design repeats it.
+- The colour 0 of the second layer of mode 7 is transparent. No source says it.
+- The product `$2134-$2136` stays usable during the picture of mode 7. The real chip uses its multiplier then.
 - The sprite interlace (`$2133` bit 1) is **[to be developed]**.
-- No chip was measured, and no picture was compared with a console or an emulator.
+- No chip was measured, and no picture was compared with a console.
+- Three pictures of one game that uses mode 7 equal the pictures of one emulator, after a move of one line.

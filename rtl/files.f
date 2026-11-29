@@ -17,6 +17,7 @@ rtl/ppu/ppu_regs.v
 rtl/ppu/ppu_bgfetch.v
 rtl/ppu/ppu_bgpix.v
 rtl/ppu/ppu_mosaic.v
+rtl/ppu/ppu_m7.v
 rtl/ppu/ppu_obj.v
 rtl/ppu/ppu_prio.v
 rtl/ppu/ppu_win.v

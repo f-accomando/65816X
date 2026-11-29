@@ -160,8 +160,8 @@ them. Bit 7 of `$4201` lets the counters latch. The system ties it to 1.
 
 ## Pixel path
 
-The PPU draws the backgrounds of the modes 0 to 6 and the sprites, with the mosaic, the windows,
-and the colour math. Mode 7 comes later.
+The PPU draws the backgrounds of the modes 0 to 7 and the sprites, with the mosaic, the windows,
+and the colour math.
 
 - `ppu_bgfetch.v` reads the video memory for one layer at a time. A line is cut in slots of 8 dots, from
   dot 6. In slot p it reads tile column p of each layer: the map word, then 1 word for each pair of bit
@@ -176,6 +176,9 @@ and the colour math. Mode 7 comes later.
   of the block. The blocks start at line 1, and at the line of a write that changes `$2106`. Across:
   `ppu_bgpix.v` keeps the first pixel of the block, and shows it for the whole block. In the modes 5
   and 6 both screens get the left pixel of the block. The offset table does not change.
+- `ppu_m7.v` draws mode 7. From dot 8 it computes the start of the line with one multiplier, in 9
+  FPGA clocks. In each dot it reads the map and then the tile of one pixel. `ppu_top.v` gives the
+  pixel to layer 1, and with `$2133` bit 6 to layer 2.
 - `ppu_obj.v` chooses the sprites of screen line v + 1 on line v: dots 0 to 255, one sprite in 2
   dots, at most 32. From dot 278 it reads at most 34 tile lines, 4 FPGA clocks for each one. It
   writes them into a line buffer of 256 pixels. The last sprite of the list goes first.
@@ -227,8 +230,7 @@ and the colour math. Mode 7 comes later.
 - The cartridge holds 64 KB of LoROM. It has no save memory and no extra chip.
 - The 5A22 has no automatic controller read (`$4218-$421F`).
 - Here, a DMA from WRAM to `$2180` copies the data. On the real SNES it does not work (fix in phase F7).
-- The PPU draws the backgrounds of the modes 0 to 6 and the sprites: no Mode 7. The APU is a
-  placeholder.
+- The APU is a placeholder.
 - No sprite interlace (`$2133` bit 1): step P10.
 - The priority rotation of the sprites takes the sprite from `$2102`. The real chip uses its
   internal address, which later writes can move.
@@ -241,6 +243,9 @@ and the colour math. Mode 7 comes later.
 - The sources differ about a change of `$2106` during the picture. The design starts new blocks at
   its line. One source ends the current block first.
 - No source gives the mosaic with offset per tile, or a change of `$2106` inside a line.
+- Mode 7: the sources differ about the field with `$211A` bit 7 clear. The design repeats it.
+- No source says that colour 0 of the second layer of mode 7 is transparent.
+- The product `$2134-$2136` does not change during the picture of mode 7.
 - In mode 4, no source says clearly that the bits 13 and 14 of an offset entry count. The design
   uses them.
 - The fetch of the backgrounds does not follow the access slots of the real chip.

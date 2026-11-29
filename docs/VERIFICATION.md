@@ -63,7 +63,8 @@ The directed scenes come before the random ones. The table `PPU_FIRST_SCENES` of
 | `ppu_bgfetch` | the backgrounds: `m0` to `m6`, `mx`, and `mos`; in the random group, also `bg` and `bg5` |
 | `ppu_bgpix` | `mos`, then the backgrounds |
 | `ppu_mosaic` | `mos` |
-| `ppu_prio` | `obj_prio`, `backdrop_bright`, the backgrounds, the sprites, the backdrop |
+| `ppu_m7` | `m7` |
+| `ppu_prio` | `obj_prio`, `backdrop_bright`, `m7`, the backgrounds, the sprites, the backdrop |
 | `ppu_obj`, `ppu_oam` | `obj_basic`, `backdrop_bright`, `obj_limit32`, `obj_limit34`, `obj_midwrite`, the other sprite and backdrop scenes |
 | `ppu_win`, `ppu_winsel` | `win`, `cw`, `math` |
 | `ppu_blend` | `math`, `cw`, `win` |
@@ -146,7 +147,7 @@ Check the device numbers in the script against the Lattice datasheet.
 
 ## 5. Results measured on 2026-11-29
 
-In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52. After step P8 of the PPU, the rows
+In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52. After step P9 of the PPU, the rows
 `test`, `ppu`, and the synthesis were measured again. The CI runs the other targets and all faults.
 Older results are in the git history of this file.
 
@@ -159,13 +160,13 @@ Older results are in the git history of this file.
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
 | `make cpu-int` | the core test and the system NMI test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the NMI after 306,962 clocks |
 | `make cpu-mutation` | 32 of 32 faults found |
-| `make ppu` | 253 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 16 directed and 60 random; mosaic: 10 directed and 20 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
-| `make ppu-mutation` | 86 faults; the 11 faults of step P8 fail the mosaic scenes |
+| `make ppu` | 323 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 16 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 20 directed and 50 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
+| `make ppu-mutation` | 100 faults; the 14 faults of step P9 fail the scenes of mode 7 |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
-| `make synth-ppu` | PPU alone: 4952 equivalent LUT4, 36 `DP16KD`, 1 multiplier |
+| `make synth-ppu` | PPU alone: 5353 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 | 5765 (7% of the 85F); the system does not use the pixel outputs yet |
+| equivalent LUT4 | 6078 (7% of the 85F); the system does not use the pixel outputs yet |
 | `DP16KD` | 128 (62% of the 85F); yosys puts the decode table in one block |
 | `MULT18X18D` | 2 |
 | `TRELLIS_FF` | 974 |
@@ -267,7 +268,10 @@ The time of one job changes much from run to run.
 | `unit`, seconds | 176 | 242 | 240 |
 | `cpu`, seconds | 139 | 174 | 134 |
 
-Then the PPU fault tests got the order by module of section 1. The CI did not measure this order yet.
+Then the PPU fault tests got the order by module of section 1. One run of `main` with this order and
+253 scenes took 9 min 15 s (run 46257756007). The 15 jobs of `ppu-mutation` took 131 to 464 s.
+The 2 jobs of `ppu` took 551 and 425 s. Step P9 added 70 scenes and 14 faults. The workflow now has 4 jobs
+of `ppu` and 13 of `ppu-mutation`.
 
 ### Order by module, measured on single faults
 
@@ -311,4 +315,5 @@ Quote each LUT count with the yosys version.
 - Placement and maximum frequency (nextpnr is not installed).
 - The partial values of the 5A22 multiplier and divider against a real chip.
 - Operation on a real board.
-- No picture was compared with a real console or with another emulator.
+- No picture was compared with a real console. Three pictures of one game were compared with one
+  emulator ([design/ppu-plan.md](design/ppu-plan.md), section 1.5, step P9).

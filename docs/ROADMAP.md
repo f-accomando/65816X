@@ -26,7 +26,7 @@ clock cycles) stays in F3. The measurement of the maximum frequency waits for F1
 ## Next steps
 
 1. Owner decisions on the extensions (C7b) and on the PPU plan.
-2. PPU, step P9 of [design/ppu-plan.md](design/ppu-plan.md): Mode 7.
+2. PPU, step P10 of [design/ppu-plan.md](design/ppu-plan.md): interlace, overscan, counters.
 
 ## To decide: host port
 

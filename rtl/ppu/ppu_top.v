@@ -1,6 +1,6 @@
 // ppu_top.v - PPU1 and PPU2: the line and frame timing (ppu_timing.v), the registers and the
-// memories (ppu_regs.v), the backgrounds of modes 0 to 6 (ppu_bgfetch.v, ppu_bgpix.v) with the
-// mosaic (ppu_mosaic.v), the sprites (ppu_obj.v), the windows (ppu_win.v), the priorities
+// memories (ppu_regs.v), the backgrounds of modes 0 to 6 (ppu_bgfetch.v, ppu_bgpix.v), the
+// background of mode 7 (ppu_m7.v), the mosaic (ppu_mosaic.v), the sprites (ppu_obj.v), the windows (ppu_win.v), the priorities
 // (ppu_prio.v), and the colour math with the pixel stream (ppu_math.v).
 // docs/design/ppu-plan.md has the next steps.
 module ppu_top (
@@ -45,6 +45,9 @@ module ppu_top (
   wire [14:0] bg_vaddr, render_vaddr, colour;
   wire [7:0] obsel, oam_qh, mosaic;
   wire mosaic_write;
+  wire [7:0] m7sel, setini;
+  wire [15:0] m7a, m7b, m7c, m7d;
+  wire [12:0] m7x, m7y, m7hofs, m7vofs;
   wire [7:0] cgadsub, w12sel, w34sel, wobjsel, wh0, wh1, wh2, wh3, wbglog, wobjlog, tmw, tsw;
   wire [14:0] fixed_colour;
   wire [6:0] first_sprite;
@@ -65,6 +68,8 @@ module ppu_top (
     .cgadsub(cgadsub), .fixed_colour(fixed_colour), .w12sel(w12sel), .w34sel(w34sel),
     .wobjsel(wobjsel), .wh0(wh0), .wh1(wh1), .wh2(wh2), .wh3(wh3), .wbglog(wbglog),
     .wobjlog(wobjlog), .tmw(tmw), .tsw(tsw), .mosaic(mosaic), .mosaic_write(mosaic_write),
+    .m7sel(m7sel), .m7a(m7a), .m7b(m7b), .m7c(m7c), .m7d(m7d), .m7x(m7x), .m7y(m7y),
+    .m7hofs(m7hofs), .m7vofs(m7vofs), .setini(setini),
     .obsel(obsel),.first_sprite(first_sprite), .obj_word(oam_word), .obj_high(oam_high),
     .obj_q(oam_q), .obj_qh(oam_qh), .obj_oam_write(oam_write), .obj_vram_write(vram_write),
     .range_over(range_over), .time_over(time_over)
@@ -81,7 +86,9 @@ module ppu_top (
     .oam_write(oam_write), .vram_write(vram_write), .vaddr(obj_vaddr), .busy(obj_busy), .vdata(bg_vdata),
     .range_over(range_over), .time_over(time_over), .pixel(sprite_pixel)
   );
-  assign render_vaddr = obj_busy ? obj_vaddr : bg_vaddr;
+  wire m7_busy;
+  wire [14:0] m7_vaddr;
+  assign render_vaddr = obj_busy ? obj_vaddr : (m7_busy ? m7_vaddr : bg_vaddr);
 
   // ---- backgrounds ----
   wire slot_start;
@@ -103,6 +110,21 @@ module ppu_top (
     .vaddr(bg_vaddr), .vdata(bg_vdata), .slot_start(slot_start), .load(load), .attr(attr),
     .planes(planes)
   );
+
+  // ---- mode 7: one pixel value for each dot, for layer 1, and with EXTBG for layer 2 ----
+  wire mode7 = (bgmode[2:0] == 3'd7);
+  wire extbg = mode7 && setini[6];
+  wire [7:0] m7_pixel;
+  ppu_m7 u_m7 (.clk(clk), .rst(rst), .dot_en(dot_en), .hdot(hdot), .vcnt(vcnt), .overscan(overscan),
+    .active(mode7), .m7sel(m7sel), .m7a(m7a), .m7b(m7b), .m7c(m7c), .m7d(m7d), .m7x(m7x),
+    .m7y(m7y), .m7hofs(m7hofs), .m7vofs(m7vofs), .mosaic_down(mosaic[0]), .mosaic_line(mosaic_line),
+    .busy(m7_busy), .vaddr(m7_vaddr), .vdata(bg_vdata), .pixel(m7_pixel));
+  // mosaic across: bit 0 for layer 1, bit 1 for layer 2
+  wire m7_take = dot_en && mosaic_first;
+  reg [7:0] m7_held;
+  always @(posedge clk) if (m7_take) m7_held <= m7_pixel;
+  wire [7:0] m7_one = (mosaic[0] && !m7_take) ? m7_held : m7_pixel;
+  wire [7:0] m7_two = (mosaic[1] && !m7_take) ? m7_held : m7_pixel;
 
   // one wire for each output: sim/vsim.py does not connect an output to one bit of a vector
   wire om1, om2, om3, om4, os1, os2, os3, os4, pr1, pr2, pr3, pr4;
@@ -140,13 +162,24 @@ module ppu_top (
   wire [2:0] main_layer, sub_layer;
   wire main_direct, sub_direct;
   wire [14:0] main_dcolour, sub_dcolour;
-  ppu_prio u_main (.mode(bgmode[2:0]), .bg3_front(bgmode[3]), .direct_on(cgwsel[0]), .enable(main_on),
-    .opaque(opaque_main), .pri(pri), .pal1(pal1), .pal2(pal2), .pal3(pal3), .pal4(pal4),
-    .num1(m1), .num2(m2), .num3(m3), .num4(m4), .sprite(sprite_pixel), .layer(main_layer), .index(main_index),
+  // the layers 1 and 2 of mode 7 take the places of the tile layers
+  wire [3:0] m7_opaque = {2'b00, m7_two[6:0] != 7'd0, m7_one != 8'd0};
+  wire [3:0] main_opaque = mode7 ? m7_opaque : opaque_main;
+  wire [3:0] sub_opaque = mode7 ? m7_opaque : opaque_sub;
+  wire [3:0] layer_pri = mode7 ? {2'b00, m7_two[7], 1'b0} : pri;
+  wire [2:0] first_pal = mode7 ? 3'd0 : pal1;
+  wire [7:0] main_num1 = mode7 ? m7_one : m1;
+  wire [7:0] main_num2 = mode7 ? {1'b0, m7_two[6:0]} : m2;
+  wire [7:0] sub_num1 = mode7 ? m7_one : s1;
+  wire [7:0] sub_num2 = mode7 ? {1'b0, m7_two[6:0]} : s2;
+
+  ppu_prio u_main (.mode(bgmode[2:0]), .bg3_front(bgmode[3]), .direct_on(cgwsel[0]), .extbg(extbg), .enable(main_on),
+    .opaque(main_opaque), .pri(layer_pri), .pal1(first_pal), .pal2(pal2), .pal3(pal3), .pal4(pal4),
+    .num1(main_num1), .num2(main_num2), .num3(m3), .num4(m4), .sprite(sprite_pixel), .layer(main_layer), .index(main_index),
     .direct(main_direct), .direct_colour(main_dcolour));
-  ppu_prio u_sub (.mode(bgmode[2:0]), .bg3_front(bgmode[3]), .direct_on(cgwsel[0]), .enable(sub_on),
-    .opaque(opaque_sub), .pri(pri), .pal1(pal1), .pal2(pal2), .pal3(pal3), .pal4(pal4),
-    .num1(s1), .num2(s2), .num3(s3), .num4(s4), .sprite(sprite_pixel), .layer(sub_layer), .index(sub_index),
+  ppu_prio u_sub (.mode(bgmode[2:0]), .bg3_front(bgmode[3]), .direct_on(cgwsel[0]), .extbg(extbg), .enable(sub_on),
+    .opaque(sub_opaque), .pri(layer_pri), .pal1(first_pal), .pal2(pal2), .pal3(pal3), .pal4(pal4),
+    .num1(sub_num1), .num2(sub_num2), .num3(s3), .num4(s4), .sprite(sprite_pixel), .layer(sub_layer), .index(sub_index),
     .direct(sub_direct), .direct_colour(sub_dcolour));
 
   // the colour memory serves the main screen in the first clk of a dot, then the sub screen

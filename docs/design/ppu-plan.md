@@ -1,7 +1,7 @@
 # PPU development plan
 
 Status: proposal. Date: 2026-11-28. This document plans the original PPU (part 1) and the enhanced PPU+ (part 2).
-It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P8 are done. The other steps have not started.
+It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P9 are done. The other steps have not started.
 The open work of the whole system is in [progress/system.md](../progress/system.md).
 
 ## 0. How to read this document
@@ -272,6 +272,23 @@ Check of 2026-11-29 for step P8 (mosaic):
   - A write after the picture of a line counts for that line.
   - Across, the size is read at each dot.
 
+Check of 2026-11-29 for step P9 (Mode 7):
+
+- Sources: <https://snes.nesdev.org/wiki/Backgrounds>, <https://snes.nesdev.org/wiki/PPU_registers>,
+  <https://snes.nesdev.org/wiki/Mode_7_transform>, <https://snes.nesdev.org/wiki/Tiles> (N),
+  <https://wiki.superfamicom.org/registers> (W), and <https://problemkaputt.de/fullsnes.htm> (F).
+- W and F give the same arithmetic: the cut of scroll minus centre, and the dropped low 6 bits of
+  the products. N gives only the matrix equation.
+- `$211A` bit 7 clear: N and F repeat the field. W limits the position to the field. The design
+  repeats it.
+- F gives the line numbers 1 to 224 for the position down, and the mirror as XOR with 255.
+- The mosaic of the second layer: only W gives it (bit 0 down, bit 1 across).
+- The product during the picture: the sources differ. The design does not change it.
+- No source says that colour 0 of the second layer is transparent. The design makes it so.
+- Check with a game of the owner. The ROM and its data stay outside the repository. An emulator
+  gave the video state of 3 pictures. The Verilog and the model give equal pictures. The model
+  equals the emulator when its picture moves by one line (223 lines compared, exact colours).
+
 Documents to read for these checks (read only, do not copy text): fullsnes by Martin Korth, anomie's register and timing documents, the SNESdev wiki. Their licenses: to check.
 
 ## 1.6 BRAM and fit
@@ -358,7 +375,15 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - The scenes change `$2106` only outside dots 6 to 277 (see step P16).
 - The same agent wrote the Verilog and then the model. This check is weaker: see the open work.
 
-### P9. Mode 7
+### P9. Mode 7 (done)
+- Result: `ppu_m7.v`, the layers of mode 7 in `ppu_top.v` and `ppu_prio.v`, and
+  `sim/ppu_m7scenes.py`.
+- 20 directed and 50 random scenes give equal dumps.
+- Mutants: 14 new ones. The plan asked for 3.
+- A second, stronger model wrote the reference model without the Verilog.
+- The unit has its own multiplier. The random register accesses check `$2134-$2136`; this step
+  added no other test of the product.
+- The first plan of this step:
 - Content: matrix path, 13-bit scroll and centre with their sign and clip rules [C]. Then `$211A` repeat, transparent, or tile 0 fill, flips, EXTBG (BG2 with priority bit), multiplier `$2134-$2136`.
 - Files: `ppu_m7.v`, model, `tests/ppu/m7_*`.
 - Done when: 20 directed scenes (matrix changed at each line by timed writes) and 50 random matrices are equal. 1,000 random multiplier pairs read equal.

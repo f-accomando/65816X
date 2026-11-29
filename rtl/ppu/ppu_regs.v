@@ -43,6 +43,11 @@ module ppu_regs (
   output reg [7:0] obsel,
   output reg [7:0] mosaic,
   output mosaic_write,       // a write changes $2106: the blocks start again
+  // mode 7
+  output reg [7:0] m7sel,
+  output reg [15:0] m7a, output reg [15:0] m7b, output reg [15:0] m7c, output reg [15:0] m7d,
+  output reg [12:0] m7x, output reg [12:0] m7y, output reg [12:0] m7hofs, output reg [12:0] m7vofs,
+  output reg [7:0] setini,
   output [6:0] first_sprite, // the sprite with the highest priority ($2102, $2103)
   input [7:0] obj_word,      // render port of the sprite memory
   input [4:0] obj_high,
@@ -64,13 +69,10 @@ module ppu_regs (
   wire blank = inidisp[7] || vblank;
 
   // ---- registers ----
-  reg [7:0] m7sel, vmain;
-  reg [7:0] setini;
+  reg [7:0] vmain;
   assign mosaic_write = w && (a == 6'h06) && (wdata != mosaic);
   reg [4:0] col_r, col_g, col_b;
   assign fixed_colour = {col_b, col_g, col_r};
-  reg [12:0] m7hofs, m7vofs, m7x, m7y;
-  reg [15:0] m7a, m7b, m7c, m7d;
   reg [15:0] vmadd;
   reg [8:0] oam_reload;
   reg [9:0] oam_addr;

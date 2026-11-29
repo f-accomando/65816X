@@ -6,22 +6,26 @@ difference, find which of the two is wrong (the rule of sim/cpu_ref.py). The sou
 where they differ are in docs/design/ppu-plan.md, section 1.5.
 
 Two uses:
-  ppu_ref.py <scene.scn> <dump.out>         the picture of a scene: backgrounds of modes 0 to 6,
-                                            mosaic, sprites, windows, and colour math
+  ppu_ref.py <scene.scn> <dump.out>         the picture of a scene: backgrounds of modes 0 to 7
+                                            (with EXTBG), mosaic, sprites, windows, and colour math
   ppu_ref.py --regs <seed> <count> <file>   random register accesses with the expected results,
                                             for tb/tb_ppu_regs.v
 
 Timing rules of the scene player: the colour of a dot uses the registers as they are before the
 writes of that dot. A write during dot H acts from dot H + 1. The background registers (mode, maps,
-tiles, scroll, mosaic) are read while a line is fetched: the scenes change them only outside dots 6
-to 277. A write that changes $2106 starts new blocks at its line, also after the picture of the line.
+tiles, scroll, mosaic, and the Mode 7 registers $210D, $210E, $211A-$2120, $2133) are read while a
+line is fetched: the scenes change them only outside dots 6 to 277. A write that changes $2106
+starts new blocks at its line, also after the picture of the line.
+Mode 7: the matrix uses the screen line (1 to 224) as Y and the screen x (0 to 255) as X. The sums
+are exact (no wrap). Background 2 is the EXTBG layer ($2133 bit 6): the pixel value of background 1
+at its own mosaic position, bit 7 its priority, the low 7 bits its colour.
 Sprites: the sprites of screen line v + 1 are chosen on line v, at dot 0, and their tiles are read
 at dot 278. A black screen ($2100 bit 7) at one of these two moments gives a line without sprites.
 The scenes change the sprite registers ($2101-$2103) only in the dots 256 to 277.
 Dump: one line for each screen line, 512 values "bbbbbgggggrrrrr:bright:main:sub". In a 256-wide
 mode each pixel appears twice. In the modes 5 and 6, the first value of a pair is the sub screen
 and the second one the main screen. main and sub: the layer of each screen: 0 backdrop, 1 to 4 a
-background, 5 the sprites, 7 forced blank. main has 8 more where the colour math acts.
+background (2 is the EXTBG layer in mode 7), 5 the sprites, 7 forced blank. main has 8 more where the colour math acts.
 The sprite flags of $213E go to a second list: "line dot range time", one entry at each change in
 the compared frame."""
 import os, random, sys
@@ -29,8 +33,8 @@ import ppu_scenes
 
 FIRST_DOT, WIDTH = 22, 256
 LAYER_BACKDROP, LAYER_BLANK = 0, 7
-# bits for each pixel of the backgrounds of each mode (mode 7 comes later)
-DEPTHS = {0: (2, 2, 2, 2), 1: (4, 4, 2), 2: (4, 4), 3: (8, 4), 4: (8, 2), 5: (4, 2), 6: (4,)}
+# bits for each pixel of the backgrounds of each mode (mode 7: background 2 is the EXTBG layer)
+DEPTHS = {0: (2, 2, 2, 2), 1: (4, 4, 2), 2: (4, 4), 3: (8, 4), 4: (8, 2), 5: (4, 2), 6: (4,), 7: (8, 7)}
 OFFSET_MODES = (2, 4, 6)                      # the map of background 3 gives scrolls for each column
 HIRES_MODES = (5, 6)                          # 512 pixels in a line
 LAYER_OBJ = 5
@@ -41,7 +45,8 @@ ORDER_MODE1 = ((O, 3), (0, 1), (1, 1), (O, 2), (0, 0), (1, 0), (O, 1), (2, 1), (
 ORDER_MODE1_BG3 = ((2, 1), (O, 3), (0, 1), (1, 1), (O, 2), (0, 0), (1, 0), (O, 1), (O, 0), (2, 0))
 ORDER_TWO = ((O, 3), (0, 1), (O, 2), (1, 1), (O, 1), (0, 0), (O, 0), (1, 0))       # modes 2 to 5
 ORDER_ONE = ((O, 3), (0, 1), (O, 2), (O, 1), (0, 0), (O, 0))                       # mode 6
-ORDER_SPRITES = ((O, 3), (O, 2), (O, 1), (O, 0))       # mode 7: its picture comes with step P9
+ORDER_MODE7 = ((O, 3), (O, 2), (O, 1), (0, 0), (O, 0))                            # no priority bit
+ORDER_EXTBG = ((O, 3), (O, 2), (1, 1), (O, 1), (0, 0), (O, 0), (1, 0))             # mode 7, $2133 bit 6
 # width and height of the two sprite sizes, for each value of $2101 bits 7 to 5
 OBJ_SIZES = (((8, 8), (16, 16)), ((8, 8), (32, 32)), ((8, 8), (64, 64)), ((16, 16), (32, 32)),
              ((16, 16), (64, 64)), ((32, 32), (64, 64)), ((16, 32), (32, 64)), ((16, 32), (32, 32)))
@@ -409,6 +414,8 @@ class Ppu:
         """The pixel of background n (0 to 3) at screen pixel x: (colour number, priority bit,
         palette), or None if transparent. half: the pixel of the pair in a 512 mode (0 or 1)."""
         mode = self.bgmode & 7
+        if mode == 7:
+            return self.mode7(n, x, line)
         depth = DEPTHS[mode][n]
         hires = mode in HIRES_MODES
         big = (self.bgmode >> (4 + n)) & 1
@@ -450,6 +457,45 @@ class Ppu:
         if not number:
             return None
         return (number, priority, palette)
+
+    @staticmethod
+    def clip(a):
+        """Scroll minus centre: bit 13 is the sign, the low 10 bits stay."""
+        return a | ~0x3FF if a & 0x2000 else a & 0x3FF
+
+    def mode7(self, n, x, line):
+        """The pixel of background n in mode 7 (1: the EXTBG layer): (colour number, priority bit, 0),
+        or None if transparent."""
+        size = (self.mosaic >> 4) + 1
+        if self.mosaic & (2 if n else 1):      # horizontal blocks: bit 1 for the EXTBG layer
+            x -= x % size
+        if self.mosaic & 1:                    # vertical blocks: bit 0 for both layers
+            line -= (line - self.mosaic_start) % size
+        if self.m7sel & 1:
+            x ^= 255
+        if self.m7sel & 2:
+            line ^= 255
+        a, b, c, d = (signed(r, 16) for r in (self.m7a, self.m7b, self.m7c, self.m7d))
+        cx, cy = signed(self.m7x, 13), signed(self.m7y, 13)
+        h = self.clip(signed(self.m7hofs, 13) - cx)
+        v = self.clip(signed(self.m7vofs, 13) - cy)
+        vx = ((a * h) & ~63) + ((b * v) & ~63) + ((b * line) & ~63) + (cx << 8) + a * x
+        vy = ((c * h) & ~63) + ((d * v) & ~63) + ((d * line) & ~63) + (cy << 8) + c * x
+        px, py = vx >> 8, vy >> 8
+        fill = self.m7sel >> 6
+        if fill >= 2 and not (0 <= px < 1024 and 0 <= py < 1024):
+            if fill == 2:                      # outside the field: transparent
+                return None
+            tile = 0                           # outside the field: tile 0
+        else:                                  # inside, or the field repeats
+            tile = self.vram[((py & 0x3FF) >> 3) * 128 + ((px & 0x3FF) >> 3)] & 0xFF
+        value = self.vram[tile * 64 + (py & 7) * 8 + (px & 7)] >> 8
+        priority = 0
+        if n:
+            value, priority = value & 0x7F, value >> 7
+        if not value:
+            return None
+        return (value, priority, 0)
 
     def colour_number(self, n, number, palette):
         mode = self.bgmode & 7
@@ -507,7 +553,7 @@ class Ppu:
         elif mode == 6:
             order = ORDER_ONE
         else:
-            order = ORDER_SPRITES
+            order = ORDER_EXTBG if self.setini & 0x40 else ORDER_MODE7
         pixels = {}
         for n, priority in order:
             if n == O:
@@ -523,7 +569,7 @@ class Ppu:
             found = pixels[n]
             if found and found[1] == priority:
                 number, _, palette = found
-                if n == 0 and mode in (3, 4) and self.cgwsel & 1:        # direct colour
+                if n == 0 and mode in (3, 4, 7) and self.cgwsel & 1:     # direct colour
                     red = ((number & 7) << 2) | ((palette & 1) << 1)
                     green = (((number >> 3) & 7) << 2) | (palette & 2)
                     blue = (((number >> 6) & 3) << 3) | (palette & 4)

@@ -119,30 +119,17 @@ def scene_jobs(sources, work, update=False, all_patterns=True, scenes=None):
     return jobs
 
 
-def run(sources=None, update=False, quiet=False, work=BUILD, all_patterns=True, workers=None, scenes=None):
-    """Return the number of failing scenes. In quiet mode, stop soon after the first one.
-    workers: processes for the scenes (run_tests.jobs() without it; 1 starts no process).
-    scenes: the scene files, if the caller made them already."""
-    jobs = scene_jobs(sources, work, update, all_patterns, scenes)
-    workers = workers or run_tests.jobs()
-    pool = ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
-    each = pool.map if pool else map
+def run(update=False):
+    """All the scenes, run_tests.jobs() at a time. Return the number of failing scenes."""
+    jobs = scene_jobs(None, BUILD, update)
     fails = 0
-    try:
-        step = workers if quiet else len(jobs)         # quiet: stop between two groups
-        for first in range(0, len(jobs), step):
-            for name, lines, patterns, problems in each(one_scene, jobs[first:first + step]):
-                fails += bool(problems)
-                if not quiet:
-                    print("%-4s %s (%d lines, %d mce pattern%s)" % ('FAIL' if problems else 'ok', name, lines,
-                                                                   patterns, 's' if patterns > 1 else ''))
-                    for p in problems:
-                        print("     " + p)
-            if fails and quiet:
-                break
-    finally:
-        if pool:
-            pool.shutdown()
+    with ProcessPoolExecutor(max_workers=run_tests.jobs()) as pool:
+        for name, lines, patterns, problems in pool.map(one_scene, jobs):
+            fails += bool(problems)
+            print("%-4s %s (%d lines, %d mce pattern%s)" % ('FAIL' if problems else 'ok', name, lines,
+                                                           patterns, 's' if patterns > 1 else ''))
+            for p in problems:
+                print("     " + p)
     return fails
 
 

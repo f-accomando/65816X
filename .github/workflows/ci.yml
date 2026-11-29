@@ -133,9 +133,16 @@ jobs:
           if-no-files-found: ignore
 
   ppu-mutation:
+    # The PPU faults and their tests without a fault, in parts that run at the same time. Each job of
+    # the matrix runs one part. The number and the count of the jobs give PPU_SHARD, so the parts
+    # always make the full lists. To change the number of parts, change only the list of "part".
     name: ppu faults
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - name: Installa iverilog
@@ -146,5 +153,8 @@ jobs:
         run: |
           python3 --version
           iverilog -V 2>&1 | head -n 1
-      - name: make ppu-mutation (faults in the PPU)
-        run: make ppu-mutation
+      - name: make ppu-mutation (faults in the PPU, one part)
+        env:
+          PART: ${{ strategy.job-index }}
+          PARTS: ${{ strategy.job-total }}
+        run: make ppu-mutation PPU_SHARD=$((PART + 1))/$PARTS

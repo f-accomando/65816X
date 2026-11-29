@@ -66,9 +66,11 @@ ppu:
 ppu-update:
 	$(PY) sim/ppu_run.py --update
 
-# Faults in the PPU: its benches must find each one (needs iverilog)
+# Faults in the PPU: its benches must find each one (needs iverilog).
+# PPU_SHARD=<k>/<n> runs only the part k of n. The CI runs all the parts, each in its own job.
+PPU_SHARD ?=
 ppu-mutation:
-	$(PY) sim/mutation_check.py --ppu
+	$(PY) sim/mutation_check.py --ppu $(if $(PPU_SHARD),--shard $(PPU_SHARD))
 
 # The demo ROM on the full system: the picture must equal the expected one (needs iverilog)
 demo:

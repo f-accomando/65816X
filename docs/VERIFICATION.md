@@ -38,8 +38,30 @@ The default is one test for each processor. `SIM_JOBS=<n>` sets another number.
 The result lines keep the order of the lists.
 
 - Each fault of the CPU, the PPU, and the demo has its own folder, `build/mut/<cpu|ppu|demo>/<number>/`. The system faults stay in memory.
-- The tests without a fault must pass before a runner prints a result. In `make ppu-mutation`, they run beside the faults.
-- A PPU fault that no test finds takes longest: all PPU tests run for it, one at a time.
+- The tests without a fault must pass before a runner prints a result.
+
+### Order of the PPU fault tests
+
+`make ppu-mutation` runs one test of one fault in each process. A test is one scene, the bench
+`tb_ppu_timing`, or the random register accesses.
+
+1. First, it runs all the tests without a fault.
+2. Then each free process takes the next test of the open fault that has the fewest tests in progress.
+3. When one test of a fault fails, the fault is found. No more tests start for it.
+4. When few faults are open, their tests run in parallel.
+
+The tests that probably find a fault come first. The bench comes first for a fault of the timing. The
+register accesses come first for a fault of the registers or of the memories. For the other faults, the
+scenes come first: one directed scene of each family in turn, then the random scenes. A family is the
+name before the first `_`, for example one video mode. The line of a found fault names the test that
+found it. A fault is missed only when all its tests pass.
+
+### Parts of the PPU fault tests
+
+`make ppu-mutation PPU_SHARD=<k>/<n>` runs the part `k` of `n`. The part holds each `n`-th fault and
+each `n`-th test without a fault, from the `k`-th. The `n` parts together are the full lists. The
+result is good only if all the parts pass. Without `PPU_SHARD`, as in `make check`, the command runs
+the full lists.
 
 ### CI jobs
 
@@ -52,10 +74,11 @@ Its jobs run at the same time.
 | `cpu` | `cpu`, `cpu-int`, `cpu-mutation` | `pagella-cpu` |
 | `unit` | `unit` | none |
 | `ppu` | `ppu` | `ppu-pictures` |
-| `ppu-mutation` | `ppu-mutation` | none |
+| `ppu-mutation` (3 jobs) | `ppu-mutation`, one part in each job | none |
 
-Put each target of `check` in exactly one job. All jobs are in one run:
-`gh run watch <run id> --exit-status` waits for all of them.
+Put each target of `check` in exactly one job. The job `ppu-mutation` is a matrix: the number and the
+count of its jobs give `PPU_SHARD`. To change the number of parts, change only the list `part`.
+All jobs are in one run: `gh run watch <run id> --exit-status` waits for all of them.
 
 ## 2. Single sources
 
@@ -135,8 +158,26 @@ Measured on one computer with 8 processors (4 cores), with no other test at the 
 | `make cpu-mutation` | 175 s | 81 s |
 | `make ppu-mutation` | 704 s | 483 s |
 
-The bench `tb_ppu_timing` is the longest single test: 3 to 5 minutes alone, 434 s beside 7 other tests.
-It sets the duration of `make ppu-mutation`: all the faults finish before it does.
+These times are from before step P5. The bench `tb_ppu_timing` is the longest single test: 3 to 5 minutes
+alone, 434 s beside 7 other tests.
+
+### Duration of `make ppu-mutation` after step P5
+
+Step P5 added 40 scenes and 9 faults. The runner then gave one process to each fault. The scenes of the
+modes 2 to 6 came after 57 other scenes. Eight faults of these modes took 1247 to 1412 s each, and they
+ran their scenes one at a time. With the new order, a directed scene of the mode finds six of them.
+A random scene, soon after the directed scenes, finds the other two.
+
+| Command, on the same computer | Before the new order | After |
+|---|---|---|
+| `make ppu-mutation`, 8 processors | 2006 s | 1197 s |
+| `make ppu-mutation PPU_SHARD=1/3`, 4 processors | no parts | 408 s |
+| `make ppu-mutation PPU_SHARD=2/3`, 4 processors | no parts | 244 s |
+| `make ppu-mutation PPU_SHARD=3/3`, 4 processors | no parts | 328 s |
+| `make ppu`, 4 processors | not changed | 308 s |
+
+Measured on 2026-11-28 and 2026-11-29, with no other test at the same time. `taskset -c 0-3` limits the
+runner to 4 processors, as on GitHub. Part 1 holds the bench without a fault.
 
 ### Public vectors
 
@@ -170,6 +211,11 @@ before step P5. The time of each job in these two runs:
 
 Step P5 added 40 scenes and 9 faults. A run then takes 23 min (runs 46193751427 and 46195754700).
 The job `ppu-mutation` takes 1391 and 1375 seconds. The other jobs take at most 246 seconds.
+
+With the new order of the PPU fault tests and 3 parts, a run should take about 5 to 6 minutes
+(estimate; not measured). The longest `ppu-mutation` job should take about 5 minutes. The estimate
+multiplies the times of the parts here by 0.68. This factor is the ratio of `make ppu` on GitHub (210 s,
+run 46195754700) to the same command here with 4 processors (308 s).
 
 The CI runs on `ubuntu-24.04` with Icarus Verilog 12.0 and Yosys 0.33. The simulation and CPU
 results are equal to the local results. The synthesis counts differ: after step C6, Yosys 0.33

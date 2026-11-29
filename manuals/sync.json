@@ -1,15 +1,15 @@
 {
  "65816x": {
-  "content": "a6287382d7b4",
+  "content": "02f35f54c1e8",
   "sources": {
-   "Makefile": "db84e2f296df",
+   "Makefile": "af2093eab7cc",
    "README.md": "3dd253dd7b6b",
    "docs/ARCHITECTURE.md": "72318e1d49d7",
    "docs/ROADMAP.md": "515c47cfa93f",
    "docs/VARIANTS.md": "ca37ee7c1ac0",
-   "docs/VERIFICATION.md": "55c83c34de4e",
+   "docs/VERIFICATION.md": "2cd490dc6777",
    "docs/progress/cpu.md": "012cbe6a037a",
-   "docs/progress/system.md": "cf8b68c1ee55",
+   "docs/progress/system.md": "574a17456b1f",
    "manuals/themes/paper.toml": "a338e8ca8a85",
    "manuals/tools/mkmanual.py": "750011865c3c",
    "rtl": "023207484a86",
@@ -20,7 +20,7 @@
   "content": "f19637fc8d55",
   "sources": {
    "docs/ARCHITECTURE.md": "72318e1d49d7",
-   "docs/VERIFICATION.md": "55c83c34de4e",
+   "docs/VERIFICATION.md": "2cd490dc6777",
    "docs/design/ppu-plan.md": "294255d79193",
    "manuals/themes/paper.toml": "a338e8ca8a85",
    "manuals/tools/mkmanual.py": "750011865c3c",

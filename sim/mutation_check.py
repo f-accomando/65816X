@@ -4,9 +4,10 @@ nell'RTL (in memoria) e controlla che run_tests.py fallisca per ognuno.
 Esce con errore se anche un solo guasto non viene rilevato o se un modello non si trova.
 The faults run in parallel (run_tests.jobs(): SIM_JOBS, or one for each processor). Each fault of
 --cpu, --ppu, and --demo has its own folder build/mut/<cpu|ppu|demo>/<number>. The lines come out in the order
-of the lists."""
-import os, sys, io, contextlib, shutil, subprocess
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+of the lists. --ppu runs one test of one fault at a time in each process (see ppu_schedule).
+--ppu --shard <k>/<n> runs the part k of n, for the parallel jobs of the CI."""
+import os, sys, io, collections, contextlib, itertools, shutil, subprocess
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import demo_check, ppu_regs_run, ppu_run, run_tests, vsim
@@ -212,66 +213,169 @@ def ppu_registers_pass(files, work):
     return not ppu_regs_run.run(files, quiet=True, work=os.path.join(work, 'regs'))
 
 
-def ppu_fault_found(fault, module, scene_files):
-    """Run the scenes and the benches on one fault until a test fails; the test that probably
-    finds a fault of `module` runs first. All the work is in this process and in this folder."""
-    files, work = fault
-
-    def scenes():
-        return not ppu_run.run(files, quiet=True, work=os.path.join(work, 'ppu'), all_patterns=False,
-                               workers=1, scenes=scene_files)
-
-    def registers():
-        return ppu_registers_pass(files, work)
-
-    timing = [(lambda b=b: ppu_bench_passes(files, b, work)) for b in PPU_BENCHES]
-    if module == 'ppu_timing':
-        tests = timing + [registers, scenes]
-    elif module in ('ppu_regs', 'ppu_cgram', 'ppu_vram', 'ppu_oam'):
-        tests = [registers, scenes] + timing
-    else:
-        tests = [scenes, registers] + timing
-    found = not all(test() for test in tests)      # all() stops at the first failure
-    for name in ('ppu', 'regs'):                   # large dumps: do not keep one set for each fault
-        shutil.rmtree(os.path.join(work, name), ignore_errors=True)
-    return found
+def scene_order(paths):
+    """The order of the scenes for a fault: one directed scene of each family in turn, then the
+    random scenes in the same way. A family is the name before the first "_", for example one video
+    mode. So a fault that only one mode shows is found early."""
+    ordered = []
+    for random in (False, True):
+        families = {}
+        for path in paths:
+            name = os.path.basename(path)
+            if ('random' in name) == random:
+                families.setdefault(name.split('_')[0], []).append(path)
+        for turn in itertools.zip_longest(*families.values()):
+            ordered += [path for path in turn if path]
+    return ordered
 
 
-def run_ppu():
+def ppu_tests(files, work, scene_files, module=None):
+    """All the tests of the PPU on these sources, one tuple for each. For sources with a fault in
+    `module`, the tests that probably find it come first. Without a module (no fault), the long
+    bench comes first."""
+    jobs = ppu_run.scene_jobs(files, os.path.join(work, 'ppu'), scenes=scene_order(scene_files),
+                              all_patterns=False)
+    scenes = [('scene', job) for job in jobs]
+    registers = [('registers', files, work)]
+    benches = [('bench', files, bench, work) for bench in PPU_BENCHES]
+    if module in (None, 'ppu_timing'):
+        return benches + registers + scenes
+    if module in ('ppu_regs', 'ppu_cgram', 'ppu_vram', 'ppu_oam'):
+        return registers + scenes + benches
+    return scenes + registers + benches
+
+
+def ppu_test(test):
+    """Run one test of ppu_tests; True if it passes."""
+    if test[0] == 'bench':
+        return ppu_bench_passes(*test[1:])
+    if test[0] == 'registers':
+        return ppu_registers_pass(*test[1:])
+    return not ppu_run.one_scene(test[1])[3]       # the list of problems of the scene
+
+
+def test_name(test):
+    if test[0] == 'bench':
+        return test[2]
+    if test[0] == 'registers':
+        return 'register accesses'
+    return os.path.basename(test[1][0])[:-len('.scn')]
+
+
+class Fault:
+    """One fault of the PPU: the tests that are left, and the result."""
+    def __init__(self, text, work, tests):
+        self.text, self.work = text, work
+        self.tests = collections.deque(tests)
+        self.running = 0
+        self.found_by = None                       # the name of a test that fails
+
+    def finished(self):
+        return self.found_by is not None or not (self.tests or self.running)
+
+    def drop_dumps(self):
+        """Remove the large files of the scenes. Call it only when no test of this fault runs."""
+        for name in ('ppu', 'regs'):
+            shutil.rmtree(os.path.join(self.work, name), ignore_errors=True)
+
+
+def ppu_schedule(pool, workers, clean, faults):
+    """Run the tests, `workers` at a time. First the tests without a fault (`clean`). Then each free
+    process takes the next test of the unfinished fault that has the fewest tests in progress: the
+    faults advance side by side, and the last ones get all the processes. A fault is found when one
+    of its tests fails. It is missed when all its tests pass. Print one line for each fault, in the
+    order of the list, and only after all the tests without a fault pass.
+    Return the number of missed faults, or None if a test fails without a fault."""
+    clean = collections.deque(clean)
+    clean_left = len(clean)
+    unprinted = collections.deque(faults)
+    running = {}                                   # future: (fault or None, test)
+    missed = 0
+    while clean_left or unprinted:
+        while len(running) < workers:
+            if clean:
+                fault, test = None, clean.popleft()
+            else:
+                waiting = [f for f in unprinted if f.tests and not f.finished()]
+                if not waiting:
+                    break
+                fault = min(waiting, key=lambda f: f.running)      # the first one, if equal
+                test = fault.tests.popleft()
+                fault.running += 1
+            running[pool.submit(ppu_test, test)] = (fault, test)
+        done = wait(running, return_when=FIRST_COMPLETED).done if running else ()
+        for future in done:
+            fault, test = running.pop(future)
+            passed = future.result()               # an error in a test stops the runner
+            if fault is None:
+                if not passed:
+                    print("ERROR: a test fails without any fault: " + test_name(test))
+                    return None
+                clean_left -= 1
+                continue
+            fault.running -= 1
+            if not passed and fault.found_by is None:
+                fault.found_by = test_name(test)
+            if fault.finished() and not fault.running:
+                fault.drop_dumps()
+        while not clean_left and unprinted and unprinted[0].finished():
+            fault = unprinted.popleft()
+            if fault.found_by is None:
+                missed += 1
+                print("MISSED   %s" % fault.text, flush=True)
+            else:
+                print("FOUND    %s (%s)" % (fault.text, fault.found_by), flush=True)
+    return missed
+
+
+def run_ppu(shard=(1, 1)):
+    """shard (k, n): run only the part k of n of the faults and of the tests without a fault, that
+    is each n-th one, from the k-th. The n parts together are the full lists."""
+    part, parts = shard
     root = run_tests.ROOT
     work = os.path.join(root, 'build', 'mut', 'ppu')
     clean_work = os.path.join(work, 'clean')
     sources = [os.path.join(root, p) for p in run_tests.RTL]
-    faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(PPU_MUTANTS)]
+    # all the faults, also those of other parts: a pattern that is not there stops each part
+    files = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(PPU_MUTANTS)]
+    chosen = list(zip(PPU_MUTANTS, files))[part - 1::parts]
     # made once, here: the processes below only read the files of the generated scenes
     scene_files = ppu_run.scene_files()
-    scene_jobs = ppu_run.scene_jobs(sources, os.path.join(clean_work, 'ppu'), scenes=scene_files,
-                                    all_patterns=False)
+    every_clean = ppu_tests(sources, clean_work, scene_files)
+    clean = every_clean[part - 1::parts]
 
-    # One pool of processes for everything (the model of the scenes is Python). The tests without
-    # any fault go first in the queue; the faults start as soon as a process is free.
-    pool = ProcessPoolExecutor(max_workers=run_tests.jobs())
+    def prepare(item):
+        mutant, (faulty, folder) = item
+        return Fault(mutant[3], folder, ppu_tests(faulty, folder, scene_files, mutant[0]))
+
+    faults = list(in_parallel(ThreadPoolExecutor, prepare, chosen))    # compiles the scene player
+    if parts > 1:
+        print("PPU part %d of %d: %d of %d faults, %d of %d tests without a fault"
+              % (part, parts, len(faults), len(PPU_MUTANTS), len(clean), len(every_clean)), flush=True)
+    # processes: the model of the scenes is Python
+    workers = run_tests.jobs()
+    pool = ProcessPoolExecutor(max_workers=workers)
     try:
-        benches = [pool.submit(ppu_bench_passes, sources, b, clean_work) for b in PPU_BENCHES]
-        registers = pool.submit(ppu_registers_pass, sources, clean_work)
-        scenes = [pool.submit(ppu_run.one_scene, job) for job in scene_jobs]
-        results = [pool.submit(ppu_fault_found, fault, m[0], scene_files)
-                   for fault, m in zip(faults, PPU_MUTANTS)]
-        # no line about a fault before all the tests without a fault pass (a scene result is
-        # (name, lines, patterns, problems))
-        if (any(f.result()[3] for f in scenes) or not registers.result()
-                or not all(f.result() for f in benches)):
-            print("ERROR: a test fails without any fault")
-            return 1
-        missed = 0
-        for m, result in zip(PPU_MUTANTS, results):
-            found = result.result()
-            missed += not found
-            print("%-8s %s" % ('FOUND' if found else 'MISSED', m[3]), flush=True)
+        missed = ppu_schedule(pool, workers, clean, faults)
     finally:
-        pool.shutdown(cancel_futures=True)      # after an error, do not start the other tests
-    print("PPU: %d faults of %d missed" % (missed, len(PPU_MUTANTS)))
+        pool.shutdown(cancel_futures=True)      # waits for the tests in progress
+    for fault in faults:
+        fault.drop_dumps()
+    if missed is None:
+        return 1
+    print("PPU: %d faults of %d missed" % (missed, len(faults)))
     return 1 if missed else 0
+
+
+def shard_of(text):
+    """The text "k/n" as the pair (k, n)."""
+    try:
+        part, parts = (int(number) for number in text.split('/'))
+    except ValueError:
+        part = parts = 0
+    if not 1 <= part <= parts:
+        raise SystemExit("a shard is <k>/<n> with 1 <= k <= n, not " + repr(text))
+    return part, parts
 
 
 def cpu_bench(sources, work, vectors):
@@ -405,6 +509,10 @@ if __name__ == '__main__':
         sys.exit(run_cpu())
     if sys.argv[1:] == ['--ppu']:
         sys.exit(run_ppu())
+    if sys.argv[1:3] == ['--ppu', '--shard'] and len(sys.argv) == 4:
+        sys.exit(run_ppu(shard_of(sys.argv[3])))
     if sys.argv[1:] == ['--demo']:
         sys.exit(run_demo())
+    if sys.argv[1:]:                           # do not run another list than the one asked for
+        raise SystemExit("unknown options: " + " ".join(sys.argv[1:]))
     sys.exit(run_system())

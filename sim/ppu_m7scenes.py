@@ -174,6 +174,12 @@ def directed_scenes():
         s.at(line, 292, 0x212C, (3, 2, 1)[(k // 4) % 3])
     out.append(s)
 
+    s = scene('m7_flip_mosaic', turned(0.2), centre=(100, 90), scroll=(11, 7))   # blocks, then mirrors
+    for k, line in bands():
+        s.at(line, 290, M7SEL, k % 4)
+        s.at(line, 292, MOSAIC, ((2 + k % 6) << 4) | 1)
+    out.append(s)
+
     s = scene('m7_modes', turned(0.6), centre=(128, 112))        # modes 1 and 7 in one picture
     other = bg.directed('x', 1)
     s.vram.update({0x4000 + a: w for a, w in other.vram.items() if a < 0x4000})

@@ -161,6 +161,17 @@ def directed_scenes():
         s.at(line, 294, 0x212D, (0x03, 0x10, 0x00, 0x13)[(k // 2) % 4])
     out.append(s)
 
+    s = layers('math_hires_backdrop', 5)      # an empty sub screen in 512 pixels: colour 0
+    s.cgram = [0x001F] + s.cgram[1:]
+    s.set(0x2125, 0xA0)
+    s.set(0x212D, 0x00)
+    fixed(s, 0, 0, 31)
+    for k, line in bands(7, 6):
+        s.at(line, 290, 0x2130, (0x00, 0x02, 0xC0, 0xC2, 0x40, 0x42)[k % 6])
+        s.at(line, 292, 0x2131, (0x00, 0x20, 0x3F, 0xBF, 0x7F)[(k // 6) % 5])
+        s.at(line, 294, 0x212D, (0x00, 0x00, 0x01)[(k // 2) % 3])
+    out.append(s)
+
     s = layers('math_hires6', 6, bgmode=0x06)
     s.set(0x2131, 0x73)
     s.set(0x212D, 0x01)

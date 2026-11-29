@@ -18,20 +18,22 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Assembler**: `sim/asm.py` knows only part of the instructions and addressing modes of the core.
 - **Test programs**: try free test ROMs with `make run` (ask the owner before a download). Record
   what stops each one. The loader accepts only LoROM files of up to 64 KB.
-- **Timer IRQ**: find on a chip the delay from the dot to the IRQ ([ppu-plan.md](../design/ppu-plan.md),
-  section 1.5).
+- **Interrupts**: add the exception of the timer at dot 153. Check on a chip the position of the
+  IRQ. Check there also a read of `$4210` in the clock of the NMI flag
+  ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **F1b**: minimal board top, pins, nextpnr in the CI. It depends on the choice of the board.
 - **PPU**: do step P12 of [ppu-plan.md](../design/ppu-plan.md): HDMA. The owner answered Q1. Q2-Q10 are open.
 - **Mode 7**: find on a chip the field with `$211A` bit 7 clear, and the product during the picture
   ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
-- **Colour math and mosaic**: have a second agent check the steps P7 and P8 against the sources, as
-  for step P6.
+- **Colour math**: in the 512 modes, check two pixels on a chip. They are the right pixel over an
+  empty sub screen and the first left pixel of a line
+  ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Mosaic**: find what a change of `$2106` during the picture does to the blocks. The sources
   differ ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Sprite rotation**: the design takes the first sprite from `$2102`. Find the rule of the real chip,
   which uses its internal address ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Screen settings**: check the choices of step P10 on a chip
-  ([ppu-plan.md](../design/ppu-plan.md), section 1.5), and have a second agent check the step.
+  ([ppu-plan.md](../design/ppu-plan.md), section 1.5). Test a change of `$2133` inside a frame.
 - **High resolution**: check on a chip the screen of the left pixel, its math, and the first left
   pixel of a line ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Offset per tile**: check that the bits 13 and 14 of an entry also count in mode 4.

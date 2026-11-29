@@ -159,7 +159,8 @@ class Ppu:
     # ---- writes ----
     def write(self, addr, data):
         r = addr - 0x2100
-        if r == 0x06 and data != self.mosaic:      # a change starts new blocks at this line
+        # a new size, or the first layer with the mosaic, starts new blocks at this line
+        if r == 0x06 and (data >> 4 != self.mosaic >> 4 or (not self.mosaic & 15 and data & 15)):
             self.mosaic_start = self.v
         if r in SIMPLE:
             setattr(self, SIMPLE[r], data)
@@ -620,10 +621,11 @@ class Ppu:
         left = right
         if hires:                       # the left pixel takes the choices of the main pixel before it
             before = self.before if x else None
-            left = 0 if before and before['clip'] else under
+            left = 0 if before and before['clip'] else sub      # an empty sub screen: colour 0
             if before and before['math']:
-                left = self.blend(left, before['base'] if from_sub else fixed, subtract, before['half'])
-        self.before = {'clip': clip, 'math': math, 'half': half, 'base': base}
+                # the operand is the main colour as it was, also when it was clipped
+                left = self.blend(left, before['main'] if from_sub else fixed, subtract, before['half'])
+        self.before = {'clip': clip, 'math': math, 'half': half, 'main': main}
         if self.inidisp & 0x80:
             return (0, 0, bright, LAYER_BLANK, LAYER_BLANK)
         return (left, right, bright, main_layer + 8 * math, sub_layer)

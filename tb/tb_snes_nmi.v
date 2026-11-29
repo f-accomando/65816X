@@ -1,61 +1,66 @@
-// tb_snes_nmi.v - the NMI of the system: the vertical blank of the PPU reaches the core through
-// the 5A22 when $4200 bit 7 is 1. The program waits with WAI, the handler reads $4210.
+// tb_snes_nmi.v - the NMI of the system (tests/nmi_program.asm, in build/nmi.hex): the vertical
+// blank of the PPU reaches the core through the 5A22 when $4200 bit 7 is 1.
 // The vertical blank starts at line 225: 225 x 1364 = 306900 clocks after reset (mce = 1).
+// In the last part, the bench starts a vertical blank in the clk of a read of $4210.
 `timescale 1ns/1ps
 module tb_snes_nmi;
   reg clk = 1'b0;
   reg rst = 1'b1;
   wire [15:0] pc, a, x, y;
   wire vb, illegal;
-  integer cycles = 0;
+  integer cycles = 0, fails = 0, first = 0, raced = 0;
 
   snes_plus_top dut (.clk(clk), .rst(rst), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y),
                      .dbg_vblank(vb), .dbg_illegal(illegal));
   always #5 clk = ~clk;
 
-  integer p;
-  task put;
-    input [7:0] b;
+  task check;
+    input ok;
+    input [255:0] what;
+    input integer value;
     begin
-      dut.u_rom.mem[p] = b;
-      p = p + 1;
+      if (ok !== 1'b1) begin
+        $display("FAIL: %0s (%0d)", what, value);
+        fails = fails + 1;
+      end
     end
   endtask
 
+  // the blank that starts in the clk of a read: forced from the middle of that clk
+  always @(negedge clk) begin
+    if (raced == 0 && dut.u_wram.mem[17'h113] === 8'h01 && dut.bus_rd === 1'b1
+        && dut.bus_addr[22] == 1'b0 && dut.bus_addr[15:0] == 16'h4210) begin
+      force dut.u_cpu.vblank = 1'b1;
+      raced = cycles;
+    end
+  end
+
   initial begin
     #1;                                   // after the ROM file of the cartridge is loaded
-    p = 0;                                // $8000
-    put(8'h18); put(8'hFB);               // CLC, XCE
-    put(8'hA9); put(8'h80);               // LDA #$80
-    put(8'h8D); put(8'h00); put(8'h42);   // STA $4200      NMI on
-    put(8'hCB);                           // WAI
-    put(8'hE6); put(8'h10);               // INC $10        after the handler
-    put(8'hDB);                           // STP
-    p = 'h100;                            // $8100, NMI handler
-    put(8'hAD); put(8'h10); put(8'h42);   // LDA $4210
-    put(8'hE6); put(8'h11);               // INC $11
-    put(8'h40);                           // RTI
-    p = 'h7FEA; put(8'h00); put(8'h81);   // native NMI vector
-    p = 'h7FFC; put(8'h00); put(8'h80);   // reset vector
-    dut.u_wram.mem[17'h10] = 8'h00;
-    dut.u_wram.mem[17'h11] = 8'h00;
+    $readmemh("build/nmi.hex", dut.u_rom.mem);
+    for (cycles = 'h101; cycles < 'h130; cycles = cycles + 1) dut.u_wram.mem[cycles] = 8'h00;
+    cycles = 0;
     repeat (4) @(posedge clk);
     rst = 1'b0;
-    while (cycles < 400000 && dut.u_wram.mem[17'h10] !== 8'h01) begin
+    while (cycles < 2000000 && dut.u_wram.mem[17'h101] !== 8'hA5
+           && !(raced != 0 && cycles > raced + 1000)) begin
       @(posedge clk);
       cycles = cycles + 1;
+      if (first == 0 && dut.u_wram.mem[17'h110] === 8'h01) first = cycles;
     end
-    repeat (2000) @(posedge clk);
-    if (dut.u_wram.mem[17'h10] !== 8'h01 || dut.u_wram.mem[17'h11] !== 8'h01 || illegal !== 1'b0) begin
-      $display("FAIL: marker $10 = %h, handler count $11 = %h, pc = %h",
-               dut.u_wram.mem[17'h10], dut.u_wram.mem[17'h11], pc);
-      $fatal(1);
-    end
-    if (cycles < 306900 || cycles > 307100) begin
-      $display("FAIL: the NMI did not come at the start of the vertical blank (%0d clocks)", cycles);
-      $fatal(1);
-    end
-    $display("NMI test: PASS after %0d clocks", cycles);
+    check(first >= 306900 && first <= 307200, "clock of the first NMI", first);
+    check(dut.u_wram.mem[17'h120] === 8'h82 && dut.u_wram.mem[17'h121] === 8'h02,
+          "$4210 in the handler", dut.u_wram.mem[17'h120]);
+    check(dut.u_wram.mem[17'h122] === 8'h01, "handlers with the NMI off", dut.u_wram.mem[17'h122]);
+    check(dut.u_wram.mem[17'h123] === 8'h02, "handlers after two enables", dut.u_wram.mem[17'h123]);
+    check(dut.u_wram.mem[17'h124] === 8'h02, "$4210 after a blank", dut.u_wram.mem[17'h124]);
+    check(raced != 0, "no read of $4210 for the last part", raced);
+    check(dut.u_wram.mem[17'h101] === 8'hA5, "a read in the clk of the flag lost it, pc", pc);
+    check(dut.u_wram.mem[17'h125] === 8'h82, "$4210 after that clk", dut.u_wram.mem[17'h125]);
+    check(dut.u_wram.mem[17'h111] === 8'h02, "number of handlers", dut.u_wram.mem[17'h111]);
+    check(illegal === 1'b0, "illegal opcode", illegal);
+    if (fails != 0) $fatal(1);
+    $display("NMI test: PASS after %0d clocks, first NMI at %0d", cycles, first);
     $finish;
   end
 endmodule

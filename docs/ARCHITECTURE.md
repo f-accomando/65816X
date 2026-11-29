@@ -43,7 +43,7 @@ The reference model for `make unit` is `tb/wram_ref.v`.
 | `$2100-$213F` | PPU registers: writes `$2100-$2133`, reads `$2134-$213F` (see "PPU registers") |
 | `$2140-$217F` | APU ports (mirrored every 4 bytes) |
 | `$2180-$2183` | WRAM port (data and 17-bit address with auto-increment) |
-| `$4200-$421F` | 5A22 registers: NMITIMEN, timer `$4207-$420A`, mul/div, `$420B` MDMAEN, `$4210-$4212` status |
+| `$4200-$421F` | 5A22 registers: NMITIMEN, `$4201` WRIO, timer `$4207-$420A`, mul/div, `$420B` MDMAEN, `$4210-$4212` status |
 | `$4300-$437F` | DMA registers for each channel (`$43x0-$43x6`) |
 | `$5F00-$5FFF` | **SNES+ extensions**: `$5F00` ID (`$58`), `$5F01` mode (0 SNES, 1 accelerated, 2 extended), `$5F02` speed, `$5F03` version of the CPU extensions (`$02`) |
 | `$8000-$FFFF` | LoROM ROM |
@@ -83,9 +83,13 @@ All 256 opcodes run, with the cycle counts of the real chip.
 - The first instruction of a handler always runs. `CLI`, `SEI`, and `PLP` act one instruction later.
 - `WAI` waits for a request. With I = 1, an IRQ ends the wait without an interrupt. `STP` waits for reset.
 - In the system, the vertical blank gives the NMI when `$4200` bit 7 is 1. The flag of `$4210`
-  also clears at the end of the vertical blank.
-- `s5a22_timer.v` gives the IRQ of `$4200` bits 5-4. It checks the position of the PPU in the first
-  clock of each dot. A read of `$4211` or a write that turns the timer off clears the flag.
+  also clears at the end of the vertical blank. A read in the clock that sets the flag does not
+  clear it.
+- `s5a22_timer.v` gives the IRQ of `$4200` bits 5-4. It compares the master clock of the line. The
+  flag comes 14 + 4 x HTIME clocks after the start of the line. With HTIME 0, and in mode 2, it
+  comes 1374 clocks after the start of the line before. A read of `$4211` or a write that turns the
+  timer off clears the flag.
+- A DMA transfer does not write `$42xx` and `$43xx`, and its reads clear no flag.
 
 ### Enhanced extensions through `WDM #sub`
 
@@ -159,7 +163,7 @@ steps of [design/ppu-plan.md](design/ppu-plan.md). A blank period is the forced 
 | `$213E-$213F` | versions 1 and 3, field, latch flag, region; `$213F` resets the counter flip-flops |
 
 The PPU keeps two data latches of its open bus. A read of some write-only addresses returns one of
-them. Bit 7 of `$4201` lets the counters latch. The system ties it to 1.
+them. Bit 7 of `$4201` lets the counters latch. The 5A22 holds this register, `$FF` after reset.
 
 ## Pixel path
 
@@ -176,7 +180,7 @@ and the colour math.
   horizontal mirror. In the modes 5 and 6 it gives two pixels for each dot. The left one goes to the
   sub screen, and the right one to the main screen.
 - `ppu_mosaic.v` counts the blocks of `$2106`. Down: a layer with its bit set reads the first line
-  of the block. The blocks start at line 1, and at the line of a write that changes `$2106`. Across:
+  of the block. The blocks start at line 1, and at the line of a new size or a first layer. Across:
   `ppu_bgpix.v` keeps the first pixel of the block, and shows it for the whole block. In the modes 5
   and 6 both screens get the left pixel of the block. The offset table does not change.
 - `ppu_m7.v` draws mode 7. From dot 8 it computes the start of the line with one multiplier, in 9
@@ -219,13 +223,14 @@ and the colour math.
 - `make demo` builds a ROM from `tests/demo.asm` and `sim/demo_rom.py`. The picture of the system
   must equal the picture that `sim/demo_rom.py` computes.
 - A program does not go on if it waits for a part that does not exist: see "Known limits". Examples
-  are an H or V interrupt, the controller registers, and the sound program.
+  are HDMA, the controller registers, and the sound program.
 
 ## Known limits
 
 - No `ABORT`.
-- The timer IRQ comes with its dot. The sources give no delay of the real chip. `$4212` bit 0 (the
-  controller read) is always 0.
+- The real chip gives no timer IRQ at dot 153 of the short line and of the last line of a frame.
+  The design gives it. `$4212` bit 0 (the controller read) is always 0.
+- The bits of `$4210-$4212` that the real chip leaves open read as 0.
 - Interrupt sampling and the wake up of `WAI` can differ from the real chip by a cycle.
 - The cycle counts match the real chip for all opcodes. The 6/8/12 master clocks of the original bus are not emulated.
 - The reset sequence (7 cycles) follows the data sheet and was not compared with a chip.
@@ -245,11 +250,13 @@ and the colour math.
 - A black screen between dot 0 and dot 278 does not stop the sprite unit.
 - In the modes 5 and 6, the sources differ about the screen that gives the left pixel. The design
   takes the sub screen.
-- In the modes 5 and 6, a left pixel without a layer shows the fixed colour. The first left pixel
-  of a line has no colour math. Both were not checked on a chip.
+- In the modes 5 and 6, a left pixel without a layer shows colour 0. The first left pixel of a
+  line has no colour math. The right pixel adds the fixed colour for an empty sub screen. A source
+  differs. None of this was checked on a chip.
 - The sources differ about halving the backdrop of the main screen. The design halves it.
-- The sources differ about a change of `$2106` during the picture. The design starts new blocks at
-  its line. One source ends the current block first.
+- The sources differ about a change of `$2106` during the picture. For a new size, or the mosaic
+  of a first layer, the design starts new blocks at its line. One source ends the current block
+  first.
 - No source gives the mosaic with offset per tile, or a change of `$2106` inside a line.
 - Mode 7: the sources differ about the field with `$211A` bit 7 clear. The design repeats it.
 - No source says that colour 0 of the second layer of mode 7 is transparent.

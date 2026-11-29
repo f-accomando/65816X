@@ -253,6 +253,18 @@ Check of 2026-11-29 for step P7 (windows and colour math):
   clipping this pixel; the design clips it as the main pixel before it.
 - No source gives the window position in the 512 modes. Both pixels of a pair use the same one.
 
+Review of 2026-11-29 for steps P7 and P8, by a second, stronger model:
+
+- 512 modes, left pixel without a layer: F and `bsnes` give colour 0, not the fixed colour. The
+  first design showed the fixed colour.
+- 512 modes, `$2130` bit 1: the left pixel adds the main colour before the clip (S, `bsnes`). The
+  first design added the clipped colour.
+- The right pixel over an empty sub screen: the design adds the fixed colour without half. One part
+  of `bsnes` adds colour 0. Check it on a chip.
+- The first left pixel of a line: `bsnes` shows it black. The design shows it without math. Check it
+  on a chip.
+- The first design also started the mosaic blocks for a change of the layer bits. No source says it.
+
 Check of 2026-11-29 for step P8 (mosaic):
 
 - Sources: <https://snes.nesdev.org/wiki/PPU_registers> (N), <https://wiki.superfamicom.org/registers>
@@ -261,8 +273,9 @@ Check of 2026-11-29 for step P8 (mosaic):
 - N, W, and F agree on the register: bits 3-0 for the layers, bits 7-4 for the size. N gives only
   the first and the last size. The design takes value + 1 pixels.
 - Vertical start: W starts the blocks at the first line of the picture, or at the line of a write
-  during the picture. W says that the same value does not start them again. F ends the current block
-  with the old size first. The design follows W: each change of the value starts new blocks.
+  during the picture. W does not say which writes count. F ends the current block with the old size
+  first. The design follows W for a new size. It also starts the blocks when a first layer gets the
+  mosaic, as the `bsnes` emulator does. Another change of the layer bits starts nothing.
 - 512 modes: W doubles the block in half pixels, and the left (sub screen) pixel hides the right one.
   F counts whole pixels, with 2 half pixels for the size 0. The design shows the left pixel on both.
 - W puts the mosaic after the scroll, and before the windows and the colour math.
@@ -313,8 +326,22 @@ Check of 2026-11-29 for step P11 (timer IRQ):
 - N gives the modes of `$4200` bits 5-4, the reset value `$1FF`, and the flags of `$4210-$4212`.
 - A write that turns the timer off clears the flag: only F. The design does it.
 - A write of `$4211` clears the flag: only W. The design does not do it.
-- No source gives the dot delay of the IRQ. The design sets the flag with the dot.
 - The horizontal blank of `$4212`: the design uses the flag of the timing unit (dots 274 to 0).
+
+Review of 2026-11-29 for steps P10 and P11, by a second, stronger model:
+
+- A, <https://wiki.superfamicom.org/timing>, gives the position of the IRQ: 14 + 4 x HTIME master
+  clocks after the start of the line. With HTIME 0, 1374 clocks after the start of the line before.
+  The first design set the flag with the dot, 10 to 14 clocks early.
+- A: a write that turns the timer on counts also in the clock of the event. The design does it.
+- A: no IRQ at dot 153 of the short line without interlace, and of the last line of a frame. Only
+  one source. The design does not do it.
+- A read of `$4210` in the clock that sets the NMI flag: no source. The design keeps the flag. The
+  first design lost the NMI of that frame.
+- F: a read of `$4211` while the condition holds keeps the flag. Only one source. Not done.
+- `$213F` clears the latch flag only with `$4201` bit 7 set: W says so. N and F give no condition.
+- A transfer cannot reach `$42xx` and `$43xx` (N). The design stops its writes and flag reads.
+- `$4201` did not exist in the system. The design has it now.
 
 Documents to read for these checks (read only, do not copy text): fullsnes by Martin Korth, anomie's register and timing documents, the SNESdev wiki. Their licenses: to check.
 
@@ -390,8 +417,8 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - 16 directed and 60 random scenes give equal dumps. Bit 3 of the layer of the main screen in the
   dump shows that the math acts.
 - Mutants: 18 new ones. The plan asked for 4.
-- The same agent wrote the Verilog and then the model, from the same notes. This check is weaker
-  than in the earlier steps: see the open work.
+- The same agent wrote the Verilog and then the model, from the same notes. A second, stronger model
+  then checked the step against the sources, and found two faults in the 512 modes (section 1.5).
 
 ### P8. Mosaic (done)
 - Result: `ppu_mosaic.v`, the held pixel in `ppu_bgpix.v`, the first line of the block in
@@ -400,7 +427,8 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - Mutants: 11 new ones. The plan asked for 2. "Mosaic on the sprites" became "background 2 takes the
   bit of background 1": the sprite path has no place for a block.
 - The scenes change `$2106` only outside dots 6 to 277 (see step P16).
-- The same agent wrote the Verilog and then the model. This check is weaker: see the open work.
+- The same agent wrote the Verilog and then the model. A second, stronger model then checked the
+  step against the sources (section 1.5).
 
 ### P9. Mode 7 (done)
 - Result: `ppu_m7.v`, the layers of mode 7 in `ppu_top.v` and `ppu_prio.v`, and
@@ -427,7 +455,8 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - The plan asked for scenes over 2 fields: the directed scenes compare field 0 or field 1.
 - The plan asked for latched counters at 200 random positions: the register test gives random
   positions, reads, and pin changes.
-- The same agent wrote the Verilog and the model. This check is weaker: see the open work.
+- The same agent wrote the Verilog and the model. A second, stronger model then checked the step
+  against the sources (section 1.5). It did not read most of the reference model.
 - The first plan of this step:
 - Also the sprite interlace (`$2133` bit 1), moved from step P6.
 - Content: `$2133` bits 0-3 and 6, interlace in modes 5 and 6 [C], 239 lines. Then `$2137` latch, `$213C/$213D` two reads each, `$213F` field, latch flag, PAL bit; input `hv_latch`.
@@ -439,7 +468,9 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - Result: `rtl/s5a22_timer.v`, the registers in `rtl/s_cpu_5a22.v`, the position outputs of
   `ppu_top.v`, `tests/irq_program.asm`, and `tb/tb_snes_irq.v` (in `make cpu-int`).
 - The bench checks the position of each event, the flags, and `$4212` in 256 reads.
-- Mutants: 7 new ones (`make cpu-mutation`). The plan asked for 3.
+- Mutants: 28 (`make cpu-mutation`). The plan asked for 3.
+- After the review (section 1.5): `tb/tb_timer.v` checks the timer alone, against a second
+  description. `tests/nmi_program.asm` checks the NMI and `$4210`.
 - The joypad busy bit stays 0.
 - The first plan of this step:
 - Content: `s5a22_timer.v` with HTIME, VTIME, `$4200` bits 4-5, `$4211` (read clears), `$4212` bits 7, 6, and 0 (joypad busy as a stub). Connect `irq` of the core. Use the PPU timing outputs.

@@ -39,7 +39,7 @@ Verification done (measured, `make check`):
 - `make demo`: a ROM of the project runs on the full system and shows the expected picture. `make run` runs a small LoROM.
 - `make unit`: no differences.
 - `make cpu`: all 256 opcodes, cycle by cycle. `make cpu-int`: the interrupt tests pass. The public vectors run locally with `make cpu-public`.
-- `make cpu-mutation`: 39 of 39 faults found.
+- `make cpu-mutation`: 60 of 60 faults found.
 - yosys synthesis: 128 BRAM blocks; about 5,700 LUT with Yosys 0.52.
 - The CI on GitHub passes.
 

@@ -17,9 +17,9 @@ module ppu_top (
   output hit,
   output vblank,
   // position, for the timer of the 5A22
-  output [8:0] pos_dot,
+  output [10:0] pos_clk, // master clock in the line
   output [8:0] pos_line,
-  output pos_new,       // first clk of a new dot
+  output pos_tick,      // first clk of a new master clock
   output pos_hblank,
   // pixel stream, one pulse for each visible dot (ppu_math.v)
   output pix_valid,
@@ -40,17 +40,17 @@ module ppu_top (
   wire pseudo_hires = setini[3];
   wire [10:0] hclk;
   wire [8:0] hdot, vcnt;
-  wire field, dot_en, hblank, frame_start;
+  wire field, dot_en, tick, hblank, frame_start;
 
-  assign pos_dot = hdot;
+  assign pos_clk = hclk;
   assign pos_line = vcnt;
-  assign pos_new = dot_en;
+  assign pos_tick = tick;
   assign pos_hblank = hblank;
 
   ppu_timing u_timing (
     .clk(clk), .rst(rst), .mce(mce), .pal(pal), .interlace(interlace), .overscan(overscan),
     .hclk(hclk), .hdot(hdot), .vcnt(vcnt), .field(field), .dot_en(dot_en),
-    .hblank(hblank), .vblank(vblank), .frame_start(frame_start)
+    .tick(tick), .hblank(hblank), .vblank(vblank), .frame_start(frame_start)
   );
 
   wire [7:0] inidisp, bgmode, bg1sc, bg2sc, bg3sc, bg4sc, bg12nba, bg34nba, tm, ts, cgwsel;

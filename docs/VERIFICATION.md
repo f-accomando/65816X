@@ -13,7 +13,7 @@
 | `make synth` | ECP5 synthesis and budget check of the LFE5U-85F | yosys |
 | `make ref-public SST=<folder>` | reference model against the public vectors | public vectors |
 | `make cpu-public SST=<folder>` | CPU against the public vectors, score in `build/cpu_public_score.txt` | iverilog, public vectors |
-| `make cpu-int` | interrupts: directed tests of the core (`tb/tb_cpu_int.v`), of the system NMI (`tb/tb_snes_nmi.v`), and of the timer IRQ (`tb/tb_snes_irq.v`) | iverilog |
+| `make cpu-int` | interrupts: directed tests of the core (`tb/tb_cpu_int.v`), of the timer alone (`tb/tb_timer.v`), of the system NMI (`tb/tb_snes_nmi.v`), and of the timer IRQ (`tb/tb_snes_irq.v`) | iverilog |
 | `make cpu-mutation` | inserts faults in the core; fails if the vectors and the interrupt tests miss even one | iverilog |
 | `make ppu-unit` | video timing against a second description in `tb/tb_ppu_timing.v`: NTSC and PAL, interlace, overscan, 3 patterns of `mce`. Then 30,000 random register accesses against `sim/ppu_ref.py` (`sim/ppu_regs_run.py`, 3 fixed seeds). Part of `make unit` | iverilog |
 | `make ppu` | scenes of `tests/ppu/` and background scenes of `sim/ppu_bgscenes.py` (made in `build/ppu/gen/`): the PPU against the reference model `sim/ppu_ref.py`, pixel by pixel, in parallel; pictures in `build/ppu/` | iverilog |
@@ -151,7 +151,7 @@ Check the device numbers in the script against the Lattice datasheet.
 
 ## 5. Results measured on 2026-11-29
 
-In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52. After step P11 of the PPU, the rows
+In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52. After the review of the PPU steps P7 to P11, the rows
 `test`, `ppu`, and the synthesis were measured again. The CI runs the other targets and all faults.
 Older results are in the git history of this file.
 
@@ -162,19 +162,19 @@ Older results are in the git history of this file.
 | `make iverilog` | 106/106 |
 | `make unit` | 0 differences: 28,123 accesses to the WRAM port and 20,000 operations of the `WDM` unit; the video timing passes; the PPU registers: 0 differences in 30,000 accesses |
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
-| `make cpu-int` | the core test, the system NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the NMI after 306,962 clocks |
-| `make cpu-mutation` | 39 of 39 faults found: 32 of the core, 7 of the timer IRQ |
-| `make ppu` | 371 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 16 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 20 directed and 50 random; screen settings: 18 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
-| `make ppu-mutation` | 110 faults; the 10 faults of step P10 fail the new scenes or the register test |
+| `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,016 clocks |
+| `make cpu-mutation` | 60 of 60 faults found: 32 of the core, 28 of the interrupts of the system |
+| `make ppu` | 373 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 17 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 21 directed and 50 random; screen settings: 18 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
+| `make ppu-mutation` | 114 faults; the CI runs all of them |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
-| `make synth-ppu` | PPU alone: 5605 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
+| `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 | 5965 (7% of the 85F); the system does not use the pixel outputs yet |
+| equivalent LUT4 | 5379 (6% of the 85F); the system does not use the pixel outputs yet |
 | `DP16KD` | 128 (62% of the 85F); yosys puts the decode table in one block |
 | `MULT18X18D` | 2 |
-| `TRELLIS_FF` | 1000 |
-| `TRELLIS_DPR16X4` | 20 |
+| `TRELLIS_FF` | 798 |
+| `TRELLIS_DPR16X4` | 36 |
 
 ### Duration of the fault tests
 

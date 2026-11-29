@@ -17,6 +17,7 @@ module ppu_timing (
   output reg [8:0] vcnt,        // line in the frame, 0 to 312
   output reg field,             // changes in each frame, after dot 0 of line 0
   output reg dot_en,            // one clk pulse: first clk of a new dot
+  output reg tick,              // one clk pulse: first clk of a new master clock
   output hblank,                // dots 274 to 339 (or 340), and dot 0
   output reg vblank,            // from line 225 (240 with overscan) to the end of the frame
   output reg frame_start        // one clk pulse: first clk of line 0
@@ -44,6 +45,7 @@ module ppu_timing (
   always @(posedge clk) begin
     dot_en <= 1'b0;
     frame_start <= 1'b0;
+    tick <= mce && !rst;
     if (rst) begin
       dcnt <= 3'd0; hclk <= 11'd0; hdot <= 9'd0; vcnt <= 9'd0; vblank <= 1'b0;
       field <= 1'b1;            // thus the first frame after reset is field 0 from its dot 1

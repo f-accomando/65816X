@@ -42,7 +42,7 @@ module ppu_regs (
   output reg [7:0] wbglog, output reg [7:0] wobjlog, output reg [7:0] tmw, output reg [7:0] tsw,
   output reg [7:0] obsel,
   output reg [7:0] mosaic,
-  output mosaic_write,       // a write changes $2106: the blocks start again
+  output mosaic_write,       // a write of $2106 that starts the blocks again
   // mode 7
   output reg [7:0] m7sel,
   output reg [15:0] m7a, output reg [15:0] m7b, output reg [15:0] m7c, output reg [15:0] m7d,
@@ -70,7 +70,10 @@ module ppu_regs (
 
   // ---- registers ----
   reg [7:0] vmain;
-  assign mosaic_write = w && (a == 6'h06) && (wdata != mosaic);
+  // a new size, or the first layer with the mosaic: another layer bit alone starts nothing
+  wire new_size = wdata[7:4] != mosaic[7:4];
+  wire first_layer = (mosaic[3:0] == 4'd0) && (wdata[3:0] != 4'd0);
+  assign mosaic_write = w && (a == 6'h06) && (new_size || first_layer);
   reg [4:0] col_r, col_g, col_b;
   assign fixed_colour = {col_b, col_g, col_r};
   reg [15:0] vmadd;

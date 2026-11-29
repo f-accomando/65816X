@@ -14,9 +14,10 @@ module s_cpu_5a22 (
   input vblank,
   // position of the picture, for the timer
   input hblank,
-  input dot_en,
-  input [8:0] hdot,
+  input tick,                  // first clk of a new master clock
+  input [10:0] hclk,           // master clock in the line
   input [8:0] vcnt,
+  output hv_gate,              // bit 7 of $4201, the latch pin of the PPU
   output reg [7:0] regs_rdata,
   output regs_hit,
   output [15:0] dbg_pc,
@@ -49,7 +50,7 @@ module s_cpu_5a22 (
   reg [7:0] d_ab   [0:7];
   reg [7:0] d_cl   [0:7];
   reg [7:0] d_ch   [0:7];
-  reg [7:0] mdmaen, hdmaen, nmitimen;
+  reg [7:0] mdmaen, hdmaen, nmitimen, wrio;
   reg [2:0] dch;
   reg dph;
   reg [1:0] dpat;
@@ -133,13 +134,19 @@ module s_cpu_5a22 (
     end
   end
 
+  assign hv_gate = wrio[7];
+
+  // a transfer cannot reach the registers $42xx and $43xx: only the processor acts on them
+  wire cpu_rd = bus_rd && !dma_active && bus_addr[22] == 1'b0;
+  wire cpu_wr = bus_wr && !dma_active && bus_addr[22] == 1'b0;
+
   // ---- H and V timer: $4207-$420A, $4211 ----
   reg [8:0] htime, vtime;
-  wire wr_4200 = bus_wr && bus_addr[22] == 1'b0 && bus_addr[15:0] == 16'h4200;
   s5a22_timer u_timer (
-    .clk(clk), .rst(rst), .dot_en(dot_en), .hdot(hdot), .vcnt(vcnt), .mode(nmitimen[5:4]),
-    .htime(htime), .vtime(vtime), .off(wr_4200 && bus_wdata[5:4] == 2'd0),
-    .ack(bus_rd && bus_addr[22] == 1'b0 && bus_addr[15:0] == 16'h4211), .timeup(timeup)
+    .clk(clk), .rst(rst), .tick(tick), .hclk(hclk), .vcnt(vcnt), .mode(nmitimen[5:4]),
+    .load(cpu_wr && bus_addr[15:0] == 16'h4200), .load_mode(bus_wdata[5:4]),
+    .htime(htime), .vtime(vtime),
+    .ack(cpu_rd && bus_addr[15:0] == 16'h4211), .timeup(timeup)
   );
 
   always @(posedge clk) begin
@@ -149,12 +156,12 @@ module s_cpu_5a22 (
       dch <= 3'd0; dph <= 1'b0; dpat <= 2'd0;
       wrmpya <= 8'd0; wrdiv_l <= 8'd0; wrdiv_h <= 8'd0; rddiv <= 16'd0; rdmpy <= 16'd0;
       alu_shift <= 24'd0; mpy_left <= 4'd0; div_left <= 5'd0; alu_wait <= 1'b0;
-      nmi_flag <= 1'b0; vblank_q <= 1'b0; htime <= 9'h1FF; vtime <= 9'h1FF;
+      nmi_flag <= 1'b0; vblank_q <= 1'b0; htime <= 9'h1FF; vtime <= 9'h1FF; wrio <= 8'hFF;
     end else begin
       vblank_q <= vblank;
-      if (vblank && !vblank_q) nmi_flag <= 1'b1;
+      if (cpu_rd && bus_addr[15:0] == 16'h4210) nmi_flag <= 1'b0;
       if (!vblank && vblank_q) nmi_flag <= 1'b0;    // the flag ends with the vertical blank
-      if (bus_rd && bus_addr[22] == 1'b0 && bus_addr[15:0] == 16'h4210) nmi_flag <= 1'b0;
+      if (vblank && !vblank_q) nmi_flag <= 1'b1;    // last: a read in this clk loses no NMI
 
       // motore DMA
       if (dma_pending && !dma_active) begin
@@ -200,10 +207,11 @@ module s_cpu_5a22 (
       end
 
       // scritture ai registri
-      if (bus_wr && bus_addr[22] == 1'b0) begin
+      if (cpu_wr) begin
         if (bus_addr[15:5] == 11'h210) begin
           case (bus_addr[4:0])
             5'h00: nmitimen <= bus_wdata;
+            5'h01: wrio <= bus_wdata;
             5'h02: wrmpya <= bus_wdata;
             5'h03: begin
               rdmpy <= 16'd0; rddiv <= {bus_wdata, wrmpya}; alu_shift <= {16'd0, bus_wdata};

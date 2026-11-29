@@ -277,7 +277,7 @@ A write to one of the two registers loads the address again. The address also lo
 A mosaic shows a layer in blocks. All pixels of a block show its upper left pixel. Sprites never have blocks. Windows and colour math act after the mosaic.
 
 - Across, the blocks start at the left edge of the picture.
-- Down, they start at the first line of the picture. A write that changes `$2106` during the picture starts new blocks at its line. The same value again changes nothing.
+- Down, they start at the first line of the picture. During the picture, a new size starts new blocks at its line. The mosaic of a first layer does the same. Another change of the layer bits starts nothing.
 - A write in the horizontal blank, after the picture of a line, also counts for that line.
 - In modes 5 and 6, both pixels of a pair show the left pixel of the block. Thus the size 1 also has an effect.
 - Change `$2106` in the horizontal blank or the vertical blank.
@@ -418,7 +418,7 @@ Each of `$2123-$2125` holds two groups of 4 bits. The low group serves layer 1, 
 - In interlace, a mosaic block of modes 5 and 6 shows its first row in both fields.
 - In the other modes, both fields show the same picture.
 
-This code splits each pair of pixels. Run it after the boxes of "A first background". The left pixel of each pair is black: the sub screen is empty.
+This code splits each pair of pixels. Run it after the boxes of "A first background". The left pixel of each pair shows colour 0, dark blue here: the sub screen is empty.
 
 ::: copy
         LDA #$08
@@ -427,7 +427,7 @@ This code splits each pair of pixels. Run it after the boxes of "A first backgro
 
 ## Counters and status: $2137, $213C-$213F
 
-A read of `$2137` stores the dot and the line. They are stored also when bit 7 of `$4201` goes from 1 to 0. Read each counter two times: the low byte, then bit 8.
+A read of `$2137` stores the dot and the line. They are stored also when bit 7 of `$4201` goes from 1 to 0. While that bit is 0, `$2137` stores nothing, and a read of `$213F` keeps the latch flag. Read each counter two times: the low byte, then bit 8.
 
 ::: copy
         LDA $213F           ; the next read of a counter gives its low byte
@@ -442,6 +442,15 @@ A read of `$2137` stores the dot and the line. They are stored also when bit 7 o
         LDA $213D
         AND #$01
         STA $0020           ; line, bit 8
+:::
+
+The processor register `$4201` can latch the counters without a read:
+
+::: copy
+        LDA #$00
+        STA $4201           ; bit 7 from 1 to 0: the counters latch
+        LDA #$80
+        STA $4201           ; 1 again, so that $2137 works
 :::
 
 | Bits | Meaning |
@@ -741,6 +750,7 @@ The video part can add a colour to a pixel of the main screen, or subtract it. I
 - Where the sub screen shows no layer, the fixed colour takes its place, and nothing is halved.
 - A black pixel of the colour window is not halved.
 - In the modes 5 and 6, the left pixel of a pair takes the choices of the main pixel before it.
+- That left pixel shows colour 0 where the sub screen is empty. With bit 1 of `$2130`, it adds the main colour as it was before a black window.
 
 ![Colour math with the sub screen, over the layers and the sprites.](shots/ppu-math.png)
 
@@ -980,7 +990,7 @@ The enhanced video acts only in extended mode. It is **[to be developed]** and a
 
 | Command | What it checks |
 |---|---|
-| `make ppu` | 371 test pictures against a reference model; pictures in `build/ppu/` |
+| `make ppu` | 373 test pictures against a reference model; pictures in `build/ppu/` |
 | `make ppu-unit` | the timing, and 30,000 random register accesses against the model |
 | `make ppu-mutation` | that these tests find faults that a script puts into the design |
 | `make synth-ppu` | the FPGA resources of the video part |
@@ -1000,13 +1010,13 @@ The video part with all original functions needs about 9,000 to 11,000 LUT4 (est
 - The horizontal scroll uses two latches. One source describes one latch.
 - A change of `$2100` inside a line acts at the next dot. The real chip can lag or fade.
 - In modes 5 and 6, the sources differ about the screen of the left pixel. The design takes the sub screen.
-- In modes 5 and 6, a left pixel without a layer shows the fixed colour, and the first one of a line has no math. This was not checked on a chip.
+- In modes 5 and 6, a left pixel without a layer shows colour 0. The first left pixel of a line has no math. This was not checked on a chip.
 - The sources differ about halving the backdrop. The design halves it.
 - The accesses outside a blank period are simpler: see the chapter "Memories".
 - The tiles are fetched in another order than on the real chip. A change of a background register inside a line can act differently.
 - The priority rotation of the sprites takes the sprite from `$2102`. The real chip uses its internal address.
 - A black screen inside a line does not stop the sprite unit.
-- The sources differ about a change of the mosaic during the picture. The design starts new blocks at once. One source ends the current block first.
+- The sources differ about a change of the mosaic during the picture. The design starts new blocks at once for a new size. One source ends the current block first.
 - A change of `$2106` inside a line can act in another way than on the real chip.
 - In mode 7, one source limits the field instead of a repeat. The design repeats it.
 - The colour 0 of the second layer of mode 7 is transparent. No source says it.

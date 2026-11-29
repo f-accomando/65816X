@@ -210,8 +210,11 @@ PPU_MUTANTS = [
      "an empty sub screen shows colour 0"),
     ('ppu_math', "wire left_acts = prev_acts && !at_edge;", "wire left_acts = 1'b0;",
      "no math on the left pixel of the 512 modes"),
-    ('ppu_math', "wire [14:0] left_operand = s_cgwsel[1] ? prev_base : s_fixed;",
+    ('ppu_math', "wire [14:0] left_operand = s_cgwsel[1] ? prev_main : s_fixed;",
      "wire [14:0] left_operand = s_cgwsel[1] ? base : s_fixed;", "the left pixel adds the wrong main pixel"),
+    ('ppu_math', "prev_main <= main_colour;", "prev_main <= base;", "the left pixel adds the clipped main pixel"),
+    ('ppu_math', "(prev_clip && !at_edge) ? 15'd0 : sub_colour;", "(prev_clip && !at_edge) ? 15'd0 : under;",
+     "an empty left pixel shows the fixed colour"),
     ('ppu_blend', "(add_g[5] ? 5'd31 : add_g[4:0])", "add_g[4:0]", "a sum of green wraps"),
     ('ppu_blend', "wire [4:0] low_r = sub_r[5] ? 5'd0 : sub_r[4:0];", "wire [4:0] low_r = sub_r[4:0];",
      "a difference of red wraps"),
@@ -221,8 +224,10 @@ PPU_MUTANTS = [
      "the blocks do not start again in a new frame"),
     ('ppu_mosaic', "if (rst || restart) voffset", "if (rst) voffset", "a change of $2106 starts no new blocks"),
     ('ppu_mosaic', "(hdot == 9'd22) || ", "", "the blocks do not start at the left edge"),
-    ('ppu_regs', "w && (a == 6'h06) && (wdata != mosaic)", "w && (a == 6'h06)",
-     "the same value of $2106 starts new blocks"),
+    ('ppu_regs', "(new_size || first_layer)", "1'b1", "the same value of $2106 starts new blocks"),
+    ('ppu_regs', "wire new_size = wdata[7:4] != mosaic[7:4];", "wire new_size = wdata != mosaic;",
+     "a change of the layer bits starts new blocks"),
+    ('ppu_regs', "(new_size || first_layer)", "new_size", "the first layer starts no new blocks of the mosaic"),
     ('ppu_bgfetch', "(blocks ? {5'd0, mosaic_line} : 9'd0)", "9'd0", "the blocks are one line high"),
     ('ppu_bgpix', "wire hold = mosaic && !take;", "wire hold = 1'b0;", "the blocks are one pixel wide"),
     ('ppu_bgpix', "{sum[2:0], !mosaic};", "{sum[2:0], 1'b1};", "a block of a 512 mode shows the right pixel"),
@@ -643,30 +648,68 @@ def run_demo():
     return 1 if missed else 0
 
 
-# faults that the IRQ test of the system must find (make cpu-mutation, needs iverilog)
+# faults that the interrupt tests must find (make cpu-mutation, needs iverilog)
 IRQ_MUTANTS = [
-    ('s5a22_timer', "wire across = mode[0] ? (hdot == htime) : (hdot == 9'd0);", "wire across = (hdot == htime);",
+    ('s5a22_timer', "wire from_zero = !now[0] || (htime == 9'd0);", "wire from_zero = (htime == 9'd0);",
      "the V timer waits for HTIME"),
-    ('s5a22_timer', "wire down = !mode[1] || (vcnt == vtime);", "wire down = 1'b1;", "the timer ignores VTIME"),
+    ('s5a22_timer', "wire this_ok = !now[1] || (vcnt == vtime);", "wire this_ok = 1'b1;", "the timer ignores VTIME"),
+    ('s5a22_timer', "wire this_ok = !now[1] || (vcnt == vtime);",
+     "wire this_ok = !now[1] || (vcnt[7:0] == vtime[7:0]);", "the timer compares 8 bits of the line"),
+    ('s5a22_timer', "wire last_ok = !now[1] || (before_line == vtime);", "wire last_ok = this_ok;",
+     "an event in the next line looks at the wrong line"),
     ('s5a22_timer', "else if (ack) timeup <= 1'b0;", "", "a read of $4211 keeps the flag"),
+    ('s5a22_timer', "else if (event_now) timeup", "else if (event_now && !ack) timeup",
+     "a read in the clk of an event loses it"),
     ('s5a22_timer', "if (rst || off) timeup", "if (rst) timeup", "the flag stays when the timer goes off"),
+    ('s5a22_timer', "wire off = load && (load_mode == 2'd0);", "wire off = load;",
+     "each write of $4200 clears the flag"),
+    ('s5a22_timer', "wire [1:0] now = load ? load_mode : mode;", "wire [1:0] now = mode;",
+     "the write that turns the timer on misses its own clk"),
+    ('s5a22_timer', "wire event_now = tick && ", "wire event_now = ", "an event in each clk of a master clock"),
+    ('s5a22_timer', "{1'b0, htime, 2'b00} + 12'd14;", "{1'b0, htime, 2'b00};", "no delay of 14 clocks"),
+    ('s5a22_timer', "(since == 12'd1374)", "(since == 12'd1370)", "HTIME 0 at the wrong clock"),
+    ('s5a22_timer', "(here || late);", "here;", "no event in the next line"),
+    ('s5a22_timer', "(htime <= 9'd339)", "1'b1", "an HTIME above 339 gives an event"),
     ('s_cpu_5a22', ".irq(timeup),", ".irq(1'b0),", "the timer does not reach the core"),
     ('s_cpu_5a22', "5'h12: rb = {vblank, hblank, 6'h00};", "5'h12: rb = {vblank, 1'b0, 6'h00};",
      "$4212 without the horizontal blank"),
     ('s_cpu_5a22', "5'h08: htime[8] <= bus_wdata[0];", "5'h08: htime[8] <= 1'b1;", "bit 8 of HTIME stuck"),
+    ('s_cpu_5a22', "5'h0A: vtime[8] <= bus_wdata[0];", "5'h0A: vtime[8] <= 1'b0;", "bit 8 of VTIME stuck"),
+    ('s_cpu_5a22', "if (!vblank && vblank_q) nmi_flag <= 1'b0;", "", "the NMI flag stays after the blank"),
+    ('s_cpu_5a22', "if (cpu_rd && bus_addr[15:0] == 16'h4210) nmi_flag <= 1'b0;", "",
+     "a read of $4210 keeps the flag"),
+    ('s_cpu_5a22', "{nmi_flag, 3'b000, 4'h2}", "{nmi_flag, 3'b000, 4'h0}", "$4210 without the version"),
+    ('s_cpu_5a22', "{nmi_flag, 3'b000, 4'h2}", "{1'b0, 3'b000, 4'h2}", "$4210 without the flag"),
+    ('s_cpu_5a22', ".nmi(nmi_flag && nmitimen[7])", ".nmi(nmi_flag)", "the NMI ignores $4200 bit 7"),
+    ('s_cpu_5a22', ".nmi(nmi_flag && nmitimen[7])", ".nmi(vblank && nmitimen[7])",
+     "the NMI comes from the blank, not from the flag"),
+    ('s_cpu_5a22', "if (vblank && !vblank_q) nmi_flag <= 1'b1;",
+     "if (vblank && !vblank_q && !(cpu_rd && bus_addr[15:0] == 16'h4210)) nmi_flag <= 1'b1;",
+     "a read in the clk of the NMI flag loses it"),
+    ('s_cpu_5a22', "wire cpu_rd = bus_rd && !dma_active && ", "wire cpu_rd = bus_rd && ",
+     "a transfer reads the flags"),
+    ('s_cpu_5a22', "wire cpu_wr = bus_wr && !dma_active && ", "wire cpu_wr = bus_wr && ",
+     "a transfer writes the registers"),
+    ('s_cpu_5a22', "assign hv_gate = wrio[7];", "assign hv_gate = 1'b1;", "no latch pin in $4201"),
 ]
+
+# the benches of the interrupts, the fastest first, with the program that each one reads
+IRQ_BENCHES = [('tb_timer', None), ('tb_snes_nmi', 'nmi'), ('tb_snes_irq', 'irq')]
 
 
 def irq_problem(sources, work):
-    """True if the IRQ test of the system fails on these sources."""
+    """True if one of the interrupt benches fails on these sources."""
     root = run_tests.ROOT
     os.makedirs(work, exist_ok=True)
-    vvp = os.path.join(work, 'tb_snes_irq.vvp')
-    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', 'tb_snes_irq', '-o', vvp]
-                   + sources + [os.path.join(root, 'tb', 'tb_snes_irq.v')], check=True, cwd=root)
-    done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', vvp], stdout=subprocess.DEVNULL, cwd=root,
-                          timeout=1800)
-    return done.returncode != 0
+    for bench, _ in IRQ_BENCHES:
+        vvp = os.path.join(work, bench + '.vvp')
+        subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', bench, '-o', vvp]
+                       + sources + [os.path.join(root, 'tb', bench + '.v')], check=True, cwd=root)
+        done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', vvp], stdout=subprocess.DEVNULL, cwd=root,
+                              timeout=1800)
+        if done.returncode != 0:
+            return True
+    return False
 
 
 def run_irq():
@@ -674,10 +717,12 @@ def run_irq():
     work = os.path.join(root, 'build', 'mut', 'irq')
     sources = [os.path.join(root, p) for p in run_tests.RTL]
     faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(IRQ_MUTANTS)]
-    subprocess.run([sys.executable, 'sim/asm.py', 'tests/irq_program.asm', 'build/irq.hex'], check=True, cwd=root,
-                   stdout=subprocess.DEVNULL)
+    for _, name in IRQ_BENCHES:
+        if name:
+            subprocess.run([sys.executable, 'sim/asm.py', 'tests/%s_program.asm' % name, 'build/%s.hex' % name],
+                           check=True, cwd=root, stdout=subprocess.DEVNULL)
     if irq_problem(sources, os.path.join(work, 'clean')):
-        print("ERROR: the IRQ test fails without any fault")
+        print("ERROR: an interrupt test fails without any fault")
         return 1
     missed = 0
     for m, found in zip(IRQ_MUTANTS, in_parallel(ThreadPoolExecutor, lambda f: irq_problem(*f), faults)):

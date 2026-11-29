@@ -22,6 +22,9 @@ cpu-int: rom.hex
 	mkdir -p build
 	$(IVERILOG) -g2012 -s tb_cpu_int -o build/tb_cpu_int.vvp $(RTL) tb/tb_cpu_int.v
 	$(VVP) -n build/tb_cpu_int.vvp
+	$(IVERILOG) -g2012 -s tb_timer -o build/tb_timer.vvp rtl/s5a22_timer.v tb/tb_timer.v
+	$(VVP) -n build/tb_timer.vvp
+	$(PY) sim/asm.py tests/nmi_program.asm build/nmi.hex
 	$(IVERILOG) -g2012 -s tb_snes_nmi -o build/tb_snes_nmi.vvp $(RTL) tb/tb_snes_nmi.v
 	$(VVP) -n build/tb_snes_nmi.vvp
 	$(PY) sim/asm.py tests/irq_program.asm build/irq.hex

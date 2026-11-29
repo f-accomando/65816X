@@ -13,8 +13,10 @@
 //   half      $2131 bit 6, but not for a clipped pixel, and not for a sub screen without a layer
 //   result    base + operand or base - operand, halved, then kept from 0 to 31
 // In the 512 modes the left pixel of a pair is the sub screen and the right one the main screen.
-// The left pixel takes the choices of the main pixel before it: clip, math, half. With $2130 bit 1
-// it adds that main colour. The first pixel of a line has no math.
+// The left pixel takes the choices of the main pixel before it: clip, math, half. Without a layer
+// it shows colour 0 of the colour memory, not the fixed colour. With $2130 bit 1 it adds the main
+// colour before it, also when the colour window clipped that pixel. The first pixel of a line has
+// no math.
 // Visible: lines 1 to 224 (239 with overscan), dots 22 to 277.
 // Sources and open points: docs/design/ppu-plan.md, section 1.5.
 module ppu_math (
@@ -77,11 +79,12 @@ module ppu_math (
 
   // the choices of the main pixel before this one, for the left pixel of the 512 modes
   reg prev_acts, prev_half, prev_clip;
-  reg [14:0] prev_base;
+  reg [14:0] prev_main;
   wire at_edge = (s_x == 9'd0);
   wire left_acts = prev_acts && !at_edge;
-  wire [14:0] left_base = (prev_clip && !at_edge) ? 15'd0 : under;
-  wire [14:0] left_operand = s_cgwsel[1] ? prev_base : s_fixed;
+  // an empty sub screen gives colour 0 here: its number in the colour memory is 0
+  wire [14:0] left_base = (prev_clip && !at_edge) ? 15'd0 : sub_colour;
+  wire [14:0] left_operand = s_cgwsel[1] ? prev_main : s_fixed;
 
   wire [14:0] main_sum, left_sum;
   ppu_blend u_main (.a(base), .b(operand), .subtract(s_cgadsub[7]), .half(half), .out(main_sum));
@@ -100,7 +103,7 @@ module ppu_math (
       s_x <= 9'd0; s_y <= 9'd0; s_inidisp <= 8'h80; s_main <= 3'd0; s_sub <= 3'd0;
       s_hires <= 1'b0; s_main_direct <= 1'b0; s_sub_direct <= 1'b0; s_window <= 1'b0;
       s_obj_high <= 1'b0; s_cgwsel <= 8'd0; s_cgadsub <= 8'd0; s_fixed <= 15'd0;
-      prev_acts <= 1'b0; prev_half <= 1'b0; prev_clip <= 1'b0; prev_base <= 15'd0;
+      prev_acts <= 1'b0; prev_half <= 1'b0; prev_clip <= 1'b0; prev_main <= 15'd0;
       pix_x <= 9'd0; pix_y <= 9'd0; pix_even <= 15'd0; pix_odd <= 15'd0; pix_hires <= 1'b0;
       bright <= 4'd0; dbg_layer <= 4'd0; dbg_sub <= 3'd0;
     end else begin
@@ -134,7 +137,7 @@ module ppu_math (
         prev_acts <= acts;
         prev_half <= half;
         prev_clip <= clip;
-        prev_base <= base;
+        prev_main <= main_colour;
         pix_valid <= 1'b1;
         pix_x <= s_x;
         pix_y <= s_y;

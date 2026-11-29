@@ -17,23 +17,24 @@ module snes_plus_top (
   wire [7:0] rd_rom, rd_wram, rd_ppu, rd_apu, rd_cpu, rd_ext;
   wire [7:0] ext_mode, ext_speed;
   wire ext_enhanced;
-  wire vblank, hblank, dot_en;
-  wire [8:0] hdot, vcnt;
+  wire vblank, hblank, tick, hv_gate;
+  wire [10:0] hclk;
+  wire [8:0] vcnt;
 
   s_cpu_5a22 u_cpu (
     .clk(clk), .rst(rst), .ext_en(ext_enhanced),
     .bus_addr(bus_addr), .bus_rd(bus_rd), .bus_wr(bus_wr), .bus_wdata(bus_wdata),
     .bus_rdata(bus_rdata), .vblank(vblank),
-    .hblank(hblank), .dot_en(dot_en), .hdot(hdot), .vcnt(vcnt),
+    .hblank(hblank), .tick(tick), .hclk(hclk), .vcnt(vcnt), .hv_gate(hv_gate),
     .regs_rdata(rd_cpu), .regs_hit(hit_cpu),
     .dbg_pc(dbg_pc), .dbg_a(dbg_a), .dbg_x(dbg_x), .dbg_y(dbg_y), .dbg_illegal(dbg_illegal)
   );
   cart_rom u_rom (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_rom), .hit(hit_rom));
   wram u_wram (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_wram), .hit(hit_wram));
   // NTSC. In simulation one clk is one master clock (mce = 1).
-  ppu_top u_ppu (.clk(clk), .rst(rst), .mce(1'b1), .pal(1'b0), .hv_gate(1'b1),
+  ppu_top u_ppu (.clk(clk), .rst(rst), .mce(1'b1), .pal(1'b0), .hv_gate(hv_gate),
     .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ppu), .hit(hit_ppu), .vblank(vblank),
-    .pos_dot(hdot), .pos_line(vcnt), .pos_new(dot_en), .pos_hblank(hblank));
+    .pos_clk(hclk), .pos_line(vcnt), .pos_tick(tick), .pos_hblank(hblank));
   apu_stub u_apu (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_apu), .hit(hit_apu));
   ext_regs u_ext (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ext), .hit(hit_ext), .mode(ext_mode), .speed(ext_speed), .enhanced(ext_enhanced));
 

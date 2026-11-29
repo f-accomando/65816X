@@ -16,7 +16,7 @@ The list of what must continue to pass is in `tests/cpu_pass.txt`.
 - Signed extensions (C7a): `MULS`, `DIVS`, `MACS`, `MACLD`, and the version register `$5F03`.
   `make unit` checks the unit with 20,000 operations
   ([cpu-extensions.md](../design/cpu-extensions.md)).
-- `make cpu-mutation`: 39 of 39 faults found (32 of the core, 7 of the timer IRQ).
+- `make cpu-mutation`: 60 of 60 faults found (32 of the core, 28 of the interrupts of the system).
 - `WDM` extensions: the system test checks them (MUL, DIV, MAC, MACRD, the two modes without effect,
   and emulation mode).
   `WDM DIV` uses a sequential divider.

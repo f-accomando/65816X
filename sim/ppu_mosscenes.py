@@ -39,8 +39,9 @@ def directed_scenes():
     s.set(MOSAIC, 0x6F)
     for line in range(10, 224, 11):
         s.at(line, 290, MOSAIC, 0x6F)
-    s.at(100, 295, MOSAIC, 0x6E)                      # a change of the layer bits starts them
-    s.at(150, 295, MOSAIC, 0x6F)
+    s.at(100, 295, MOSAIC, 0x6E)                      # nor does a change of the layer bits
+    s.at(150, 295, MOSAIC, 0x60)
+    s.at(180, 295, MOSAIC, 0x6F)                      # the first layer starts them
     out.append(s)
 
     s = scrolled('mos_layers', 0)                     # each set of layers

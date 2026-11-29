@@ -18,6 +18,7 @@ class Scene:
         self.cgram = [0] * 256
         self.writes = []
         self.used = {}
+        self.oam = None                       # 544 bytes: sprites (ppu_objscenes.py)
         self.frames, self.compare = 1, 0
         self.cursor = 0                       # the next free place for a setup write in line 0
 
@@ -52,6 +53,10 @@ class Scene:
             f.write(''.join('%04x\n' % c for c in self.cgram))
         out = ['# written by sim/ppu_bgscenes.py', 'region ntsc', 'load vram %s.vram' % relative,
                'load cgram %s.cgram' % relative]
+        if self.oam:
+            with open(base + '.oam', 'w', newline='\n') as f:
+                f.write(''.join('%02x\n' % v for v in self.oam))
+            out.append('load oam %s.oam' % relative)
         out += ['at %d %d w %04X %02X' % w for w in sorted(self.writes, key=lambda w: (w[0], w[1]))]
         out.append('frames %d compare %d' % (self.frames, self.compare))
         with open(base + '.scn', 'w', newline='\n') as f:

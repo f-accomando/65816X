@@ -16,6 +16,7 @@ rtl/ppu/ppu_oam.v
 rtl/ppu/ppu_regs.v
 rtl/ppu/ppu_bgfetch.v
 rtl/ppu/ppu_bgpix.v
+rtl/ppu/ppu_obj.v
 rtl/ppu/ppu_prio.v
 rtl/ppu/ppu_math.v
 rtl/ppu/ppu_top.v

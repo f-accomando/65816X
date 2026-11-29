@@ -2,12 +2,16 @@
 // +cmd=<file>     writes of the scene, sorted: "line dot address data" (decimal, decimal, hex, hex)
 // +cgram=<file>   optional: the colour memory, loaded by the back door
 // +vraml=<file> +vramh=<file>   optional: the video memory (low and high bytes), back door
+// +oaml=<file> +oamh=<file>     optional: the sprite memory (low table as words, high table), back door
+// +flags=<file>   the changes of the sprite flags in the compared frame: "line dot range time"
 // +out=<file>     the pixels of the compared frame, in the format of sim/ppu_ref.py
 // +mce=0|1|2      master clock enable: each clk, each second clk, pseudo-random
 // +pal=0|1 +frames=n +compare=k
 // A write of (line, dot) goes on the bus in the third clk of that dot (the second one in the
 // fourth), in each frame: the video part reads its registers in the first clk, and the colour
-// memory in the first two.
+// memory in the first two. The first write of memory data ($2104, $2118, $2119) of a dot goes
+// earlier: in the first clk of an even dot, in the second of an odd one. It changes no register,
+// and it meets the reads of the sprite unit.
 `timescale 1ns/1ns
 module tb_ppu;
   reg clk = 1'b0;
@@ -38,7 +42,9 @@ module tb_ppu;
   localparam MAXW = 32768;
   integer wv [0:MAXW-1], wh [0:MAXW-1], wa [0:MAXW-1], wd [0:MAXW-1];
   integer nw, next, frame, frames, compare, mode, seed, count, x, y, f, code, v, h, a, d;
-  reg [8*512-1:0] cmd_file, cgram_file, vraml_file, vramh_file, out_file;
+  reg [8*512-1:0] cmd_file, cgram_file, vraml_file, vramh_file, out_file, oaml_file, oamh_file, flags_file;
+  integer ff = 0;
+  reg [1:0] flags_before = 2'b00;
   reg [14:0] even [0:256*239-1], odd [0:256*239-1];
   reg [3:0] br [0:256*239-1];
   reg [2:0] layer [0:256*239-1], under [0:256*239-1];
@@ -65,6 +71,21 @@ module tb_ppu;
     end
   end
 
+  // The sprite flags, and a check: the sprite unit leaves the video memory before the next line.
+  always @(posedge clk) begin
+    if (!rst) begin
+      if ({dut.range_over, dut.time_over} !== flags_before) begin
+        if (frame == compare && ff != 0)
+          $fwrite(ff, "%0d %0d %0d %0d\n", dut.u_timing.vcnt, dut.u_timing.hdot, dut.range_over, dut.time_over);
+        flags_before <= {dut.range_over, dut.time_over};
+      end
+      if (dut.u_timing.dot_en && dut.u_timing.hdot == 9'd0 && dut.obj_busy !== 1'b0) begin
+        $display("FAIL: the sprite unit still reads at the start of line %0d", dut.u_timing.vcnt);
+        $fatal(1);
+      end
+    end
+  end
+
   // The player: it counts the clk of the current dot and writes in the clk 2 and 3.
   integer line_now, dot_now, phase;
   reg running = 1'b0;
@@ -82,7 +103,9 @@ module tb_ppu;
         end
       end else phase = phase + 1;
       while (next < nw && (wv[next] < line_now || (wv[next] == line_now && wh[next] < dot_now))) next = next + 1;
-      if (frame < frames && (phase == 2 || phase == 3) && next < nw && wv[next] == line_now && wh[next] == dot_now) begin
+      if (frame < frames && next < nw && wv[next] == line_now && wh[next] == dot_now &&
+          (phase == 2 || phase == 3 || (phase == (dot_now & 1) &&
+           (wa[next] == 'h2104 || wa[next] == 'h2118 || wa[next] == 'h2119)))) begin
         addr = wa[next];
         wdata = wd[next];
         wr = 1'b1;
@@ -122,6 +145,11 @@ module tb_ppu;
     end
     if ($value$plusargs("vraml=%s", vraml_file)) $readmemh(vraml_file, dut.u_regs.u_vram.vram_l);
     if ($value$plusargs("vramh=%s", vramh_file)) $readmemh(vramh_file, dut.u_regs.u_vram.vram_h);
+    for (x = 0; x < 256; x = x + 1) dut.u_regs.u_oam.low[x] = 16'h0000;
+    for (x = 0; x < 32; x = x + 1) dut.u_regs.u_oam.high[x] = 8'h00;
+    if ($value$plusargs("oaml=%s", oaml_file)) $readmemh(oaml_file, dut.u_regs.u_oam.low);
+    if ($value$plusargs("oamh=%s", oamh_file)) $readmemh(oamh_file, dut.u_regs.u_oam.high);
+    if ($value$plusargs("flags=%s", flags_file)) ff = $fopen(flags_file, "w");
     repeat (4) @(negedge clk);
     // after the reset the position is line 0, dot 0, without a dot_en pulse
     line_now = 0;
@@ -146,6 +174,7 @@ module tb_ppu;
       $fwrite(f, "\n");
     end
     $fclose(f);
+    if (ff != 0) $fclose(ff);
     $finish;
   end
 endmodule

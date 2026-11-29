@@ -1,10 +1,16 @@
 // ppu_prio.v - the front pixel of one screen, in the PPU2: its colour number in the colour memory,
-// or its direct colour. Today: the backgrounds of the modes 0 to 6. Sprites come with step P6.
-// Front to back: mode 0: 1H 2H 1L 2L 3H 4H 3L 4L. Mode 1: 1H 2H 1L 2L 3H 3L, and with $2105 bit 3
-// the order is 3H 1H 2H 1L 2L 3L. Modes 2 to 5: 1H 2H 1L 2L. Mode 6: 1H 1L.
-// (H: priority bit 1 of the tile; L: 0.)
+// or its direct colour. The backgrounds of the modes 0 to 6, and the sprites.
+// Front to back (S: a sprite of priority 0 to 3; H: priority bit 1 of the tile; L: 0):
+//   mode 0:       S3 1H 2H S2 1L 2L S1 3H 4H S0 3L 4L
+//   mode 1:       S3 1H 2H S2 1L 2L S1 3H S0 3L; with $2105 bit 3, 3H comes before S3
+//   modes 2 to 5: S3 1H S2 2H S1 1L S0 2L
+//   mode 6:       S3 1H S2 S1 1L S0
+//   mode 7:       S3 S2 S1 S0 (its background comes with step P9)
+// Each place has a number: the lower number is in front. The sprites have the same numbers in all
+// modes: 1, 4, 7, and 10.
 // Colour numbers: 8 planes: the number itself. 4 planes: palette x 16 + number. 2 planes: palette
-// x 4 + number, and in mode 0 + (layer - 1) x 32. The backdrop is colour 0.
+// x 4 + number, and in mode 0 + (layer - 1) x 32. Sprites: 128 + palette x 16 + number. The
+// backdrop is colour 0.
 // Direct colour (modes 3 and 4, layer 1, $2130 bit 0): the number BBGGGRRR and the palette bits
 // b g r give blue BBb00, green GGGg0, red RRRr0.
 module ppu_prio (
@@ -16,7 +22,8 @@ module ppu_prio (
   input [3:0] pri,
   input [2:0] pal1, input [2:0] pal2, input [2:0] pal3, input [2:0] pal4,
   input [7:0] num1, input [7:0] num2, input [7:0] num3, input [7:0] num4,
-  output reg [2:0] layer,       // 0 backdrop, 1 to 4 a background
+  input [8:0] sprite,           // priority (2), palette (3), colour (4); colour 0: no sprite
+  output [2:0] layer,           // 0 backdrop, 1 to 4 a background, 5 the sprites
   output reg [7:0] index,
   output direct,                // 1: use direct_colour
   output [14:0] direct_colour
@@ -29,18 +36,26 @@ module ppu_prio (
   wire deep1 = (mode == 3'd3) || (mode == 3'd4);          // layer 1 has 8 planes
   wire shallow2 = (mode == 3'd4) || (mode == 3'd5);       // layer 2 has 2 planes
 
+  wire pairs_first = (mode == 3'd0) || (mode == 3'd1);   // layers 1 and 2 share a place of the front
+  reg [2:0] bg;                 // the front background, and its place
+  reg [3:0] place;
   always @* begin
-    if (mode == 3'd1 && bg3_front && hi[2]) layer = 3'd3;
-    else if (hi[0]) layer = 3'd1;
-    else if (hi[1]) layer = 3'd2;
-    else if (lo[0]) layer = 3'd1;
-    else if (lo[1]) layer = 3'd2;
-    else if (hi[2]) layer = 3'd3;
-    else if (hi[3]) layer = 3'd4;
-    else if (lo[2]) layer = 3'd3;
-    else if (lo[3]) layer = 3'd4;
-    else layer = 3'd0;
+    if (mode == 3'd1 && bg3_front && hi[2]) begin bg = 3'd3; place = 4'd0; end
+    else if (hi[0]) begin bg = 3'd1; place = 4'd2; end
+    else if (hi[1]) begin bg = 3'd2; place = pairs_first ? 4'd3 : 4'd5; end
+    else if (lo[0]) begin bg = 3'd1; place = pairs_first ? 4'd5 : 4'd8; end
+    else if (lo[1]) begin bg = 3'd2; place = pairs_first ? 4'd6 : 4'd11; end
+    else if (hi[2]) begin bg = 3'd3; place = 4'd8; end
+    else if (hi[3]) begin bg = 3'd4; place = 4'd9; end
+    else if (lo[2]) begin bg = 3'd3; place = 4'd11; end
+    else if (lo[3]) begin bg = 3'd4; place = 4'd12; end
+    else begin bg = 3'd0; place = 4'd15; end
   end
+
+  wire [3:0] s_place = (sprite[8:7] == 2'd3) ? 4'd1 : (sprite[8:7] == 2'd2) ? 4'd4 :
+                       (sprite[8:7] == 2'd1) ? 4'd7 : 4'd10;
+  wire s_front = enable[4] && (sprite[3:0] != 4'd0) && (s_place < place);
+  assign layer = s_front ? 3'd5 : bg;
 
   always @* begin
     case (layer)
@@ -49,6 +64,7 @@ module ppu_prio (
                     (shallow2 ? {3'b000, pal2, num2[1:0]} : {1'b0, pal2, num2[3:0]});
       3'd3: index = (mode == 3'd0) ? {3'b010, pal3, num3[1:0]} : {3'b000, pal3, num3[1:0]};
       3'd4: index = {3'b011, pal4, num4[1:0]};
+      3'd5: index = {1'b1, sprite[6:4], sprite[3:0]};
       default: index = 8'd0;
     endcase
   end

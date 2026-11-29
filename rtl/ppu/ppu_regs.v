@@ -34,6 +34,16 @@ module ppu_regs (
   output reg [7:0] tm,
   output reg [7:0] ts,
   output reg [7:0] cgwsel,
+  output reg [7:0] obsel,
+  output [6:0] first_sprite, // the sprite with the highest priority ($2102, $2103)
+  input [7:0] obj_word,      // render port of the sprite memory
+  input [4:0] obj_high,
+  output [15:0] obj_q,
+  output [7:0] obj_qh,
+  output obj_oam_write,      // a memory takes a write: its render port does not read
+  output obj_vram_write,
+  input range_over,          // the flags of the sprite unit
+  input time_over,
   input [14:0] bg_vaddr,     // render port of the video memory
   output [15:0] bg_vdata,
   input [7:0] cg_raddr,
@@ -46,7 +56,7 @@ module ppu_regs (
   wire blank = inidisp[7] || vblank;
 
   // ---- registers ----
-  reg [7:0] obsel, mosaic, m7sel, vmain;
+  reg [7:0] mosaic, m7sel, vmain;
   reg [7:0] w12sel, w34sel, wobjsel, wh0, wh1, wh2, wh3, wbglog, wobjlog, tmw, tsw;
   reg [7:0] cgadsub, setini;
   reg [4:0] col_r, col_g, col_b;
@@ -103,12 +113,18 @@ module ppu_regs (
 
   // ---- sprite memory ----
   wire w_oam = w && (a == 6'h04);
+  wire oam_we_word = w_oam && blank && !oam_addr[9] && oam_addr[0];
+  wire oam_we_high = w_oam && blank && oam_addr[9];
+  assign obj_oam_write = oam_we_word || oam_we_high;
+  assign obj_vram_write = (w_vlow || w_vhigh) && blank;
   wire [7:0] oam_q;
   ppu_oam u_oam (
-    .clk(clk), .addr(oam_addr), .we_word(w_oam && blank && !oam_addr[9] && oam_addr[0]),
-    .we_high(w_oam && blank && oam_addr[9]),
-    .wdata(oam_addr[9] ? {8'h00, wdata} : {wdata, oam_latch}), .rdata(oam_q)
+    .clk(clk), .addr(oam_addr), .we_word(oam_we_word), .we_high(oam_we_high),
+    .wdata(oam_addr[9] ? {8'h00, wdata} : {wdata, oam_latch}), .rdata(oam_q),
+    .obj_word(obj_word), .obj_high(obj_high), .obj_q(obj_q), .obj_qh(obj_qh)
   );
+  // priority rotation ($2103 bit 7): the sprite at the address of $2102 comes first
+  assign first_sprite = oam_prio ? oam_reload[7:1] : 7'd0;
 
   // the reload at the start of the vertical blank, or when $2100 is written on its first line
   // while the forced blank is on
@@ -142,7 +158,7 @@ module ppu_regs (
       6'h3B: begin rb = cg_half ? {mdr2[7], cg_q[14:8]} : cg_q[7:0]; from2 = 1'b1; end
       6'h3C: begin rb = ophct_byte ? {mdr2[7:1], ophct[8]} : ophct[7:0]; from2 = 1'b1; end
       6'h3D: begin rb = opvct_byte ? {mdr2[7:1], opvct[8]} : opvct[7:0]; from2 = 1'b1; end
-      6'h3E: begin rb = {3'b000, mdr1[4], 4'd1}; from1 = 1'b1; end   // flags: step P6
+      6'h3E: begin rb = {time_over, range_over, 1'b0, mdr1[4], 4'd1}; from1 = 1'b1; end
       6'h3F: begin rb = {field, latched, mdr2[5], pal, 4'd3}; from2 = 1'b1; end
       default: rb = mdr1_back ? mdr1 : 8'h00;
     endcase

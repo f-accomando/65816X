@@ -160,7 +160,7 @@ them. Bit 7 of `$4201` lets the counters latch. The system ties it to 1.
 
 ## Pixel path
 
-The PPU draws the backgrounds of the modes 0 to 6. Sprites, Mode 7, and the effects come later.
+The PPU draws the backgrounds of the modes 0 to 6 and the sprites. Mode 7 and the effects come later.
 
 - `ppu_bgfetch.v` reads the video memory for one layer at a time. A line is cut in slots of 8 dots, from
   dot 6. In slot p it reads tile column p of each layer: the map word, then 1 word for each pair of bit
@@ -171,6 +171,11 @@ The PPU draws the backgrounds of the modes 0 to 6. Sprites, Mode 7, and the effe
 - `ppu_bgpix.v` (one for each layer) keeps three tile columns. It applies the fine scroll and the
   horizontal mirror. In the modes 5 and 6 it gives two pixels for each dot. The left one goes to the
   sub screen, and the right one to the main screen.
+- `ppu_obj.v` chooses the sprites of screen line v + 1 on line v: dots 0 to 255, one sprite in 2
+  dots, at most 32. From dot 278 it reads at most 34 tile lines, 4 FPGA clocks for each one. It
+  writes them into a line buffer of 256 pixels. The last sprite of the list goes first.
+- The pixel path reads one sprite pixel in each dot, and clears it.
+- A render port of a memory does not read in the clock of a write. The sprite unit waits then.
 - `ppu_prio.v` (one for the main screen, one for the sub screen) picks the front pixel. It gives a
   colour number, or a direct colour (modes 3 and 4, layer 1, `$2130` bit 0). Colour number 0 is
   transparent. Without a pixel, the screen shows the backdrop.
@@ -201,7 +206,7 @@ The PPU draws the backgrounds of the modes 0 to 6. Sprites, Mode 7, and the effe
 - `make demo` builds a ROM from `tests/demo.asm` and `sim/demo_rom.py`. The picture of the system
   must equal the picture that `sim/demo_rom.py` computes.
 - A program does not go on if it waits for a part that does not exist: see "Known limits". Examples
-  are the sprite flags, an H or V interrupt, the controller registers, and the sound program.
+  are an H or V interrupt, the controller registers, and the sound program.
 
 ## Known limits
 
@@ -215,8 +220,12 @@ The PPU draws the backgrounds of the modes 0 to 6. Sprites, Mode 7, and the effe
 - The cartridge holds 64 KB of LoROM. It has no save memory and no extra chip.
 - The 5A22 has no automatic controller read (`$4218-$421F`).
 - Here, a DMA from WRAM to `$2180` copies the data. On the real SNES it does not work (fix in phase F7).
-- The PPU draws only the backgrounds of the modes 0 to 6: no sprites, no Mode 7, no effects.
-  The APU is a placeholder.
+- The PPU draws the backgrounds of the modes 0 to 6 and the sprites: no Mode 7, no effects. The
+  APU is a placeholder.
+- No sprite interlace (`$2133` bit 1): step P10.
+- The priority rotation of the sprites takes the sprite from `$2102`. The real chip uses its
+  internal address, which later writes can move.
+- A black screen between dot 0 and dot 278 does not stop the sprite unit.
 - In the modes 5 and 6, the sources differ about the screen that gives the left pixel. The design
   takes the sub screen.
 - In the modes 5 and 6, a left pixel without a layer shows colour 0. This was not checked on a chip.
@@ -228,7 +237,6 @@ The PPU draws the backgrounds of the modes 0 to 6. Sprites, Mode 7, and the effe
 - A sprite memory write in the active display is lost. The real chip writes to another address.
 - A read of `$2137` and of most write-only addresses returns 0. The real chip returns the open bus
   of the processor.
-- `$213E` gives 0 for the range and time flags until the sprites exist.
 - On the real chip, a change of `$2100` inside a line can lag or fade. The design does not do that.
 - The NMI comes at the start of dot 0 of the first line of the vertical blank. One source puts it
   half a dot later.

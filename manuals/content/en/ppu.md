@@ -26,8 +26,8 @@ footer: 65816X PPU manual
 | Backgrounds, modes 0 to 6 | works |
 | Scroll for each column, direct colour | works |
 | 512 pixels in a line, modes 5 and 6 | works |
+| Sprites, with their limits and flags | works |
 | Mode 7 picture | **[to be developed]** |
-| Sprites | **[to be developed]** |
 | Windows, colour math, mosaic | **[to be developed]** |
 | Interlace, overscan picture, 512 pixels in other modes | **[to be developed]** |
 | Video output on a screen (HDMI) | **[to be developed]** |
@@ -188,7 +188,7 @@ The first 512 bytes take one word at a time: the second byte stores both. The la
 | Address | Name | Use | Today |
 |---|---|---|---|
 | `$2100` | INIDISP | screen and brightness | works |
-| `$2101` | OBJSEL | sprite size and tiles | stored |
+| `$2101` | OBJSEL | sprite size and tiles | works |
 | `$2102-$2103` | OAMADD | sprite memory address | works |
 | `$2104` | OAMDATA | sprite memory write | works |
 | `$2105` | BGMODE | background mode | works: modes 0 to 6 |
@@ -216,7 +216,7 @@ The first 512 bytes take one word at a time: the second byte stores both. The la
 | `$2139-$213A` | VMDATAREAD | video memory read | works |
 | `$213B` | CGDATAREAD | colour read | works |
 | `$213C-$213D` | OPHCT, OPVCT | dot and line counters | works |
-| `$213E-$213F` | STAT77, STAT78 | status | works; no sprite flags yet |
+| `$213E-$213F` | STAT77, STAT78 | status | works |
 
 "Two writes" means that the program writes the same address two times: first the low byte.
 
@@ -402,8 +402,8 @@ A read of `$2137` stores the dot and the line. Read each counter two times: the 
 
 | Bits | Meaning |
 |---|---|
-| `$213E` 7 | more than 34 sprite tiles in a line (0 today) |
-| `$213E` 6 | more than 32 sprites in a line (0 today) |
+| `$213E` 7 | more than 34 sprite tile lines in a line |
+| `$213E` 6 | more than 32 sprites in a line |
 | `$213E` 5 | master or slave: 0 |
 | `$213E` 3-0 | version of the first chip: 1 |
 | `$213F` 7 | field |
@@ -621,13 +621,146 @@ This code shows one tile: a white frame at the top left on a dark blue screen. R
 
 ![Mode 5: 512 pixels in a line.](shots/ppu-mode5.png)
 
-# Sprites, Mode 7, and effects
+## Sprites in the picture
+
+A sprite is a small picture that a program can place anywhere. There are 128 of them. Each has 4 bytes in the sprite memory and 2 bits in the high table.
+
+| Byte of sprite n | Content |
+|---|---|
+| 4 x n | X, bits 7-0 |
+| 4 x n + 1 | Y |
+| 4 x n + 2 | tile number, bits 7-0 |
+| 4 x n + 3, bit 7 and 6 | mirror up-down, mirror left-right |
+| 4 x n + 3, bits 5-4 | priority, 0 to 3 |
+| 4 x n + 3, bits 3-1 | colour group |
+| 4 x n + 3, bit 0 | tile number, bit 8 |
+| 512 + n / 4, bit 2 x (n mod 4) | X, bit 8 |
+| 512 + n / 4, bit 2 x (n mod 4) + 1 | size: 0 small, 1 large |
+
+- A sprite with the value Y starts on line Y + 1. The lines wrap after 256.
+- X goes from -256 to 255. A sprite at -256 is not drawn, but it counts for the limits.
+- A tile has 16 colours and takes 16 words. A large sprite uses the next tiles in a grid of 16 x 16 tiles.
+- The grid wraps: a column does not carry into the next row.
+- A sprite of 16 x 32 or 32 x 64 mirrors up-down as two squares.
+- The colours are 128 + group x 16 + number. The number 0 is transparent.
+- Where sprites overlap, the lower sprite number is in front.
+- With bit 7 of `$2103`, the sprite at the address of `$2102` comes first: value / 2.
+
+| Limit in one line | What is lost | Flag |
+|---|---|---|
+| 32 sprites | the sprites after the first 32 | `$213E` bit 6 |
+| 34 tile lines of 8 pixels | tiles of the first sprites of the list | `$213E` bit 7 |
+
+The flags stay until the next frame starts with the screen on.
+
+| Mode | Front to back (S: sprite priority; H: layer with priority; L: without) |
+|---|---|
+| 0 | S3, 1H, 2H, S2, 1L, 2L, S1, 3H, 4H, S0, 3L, 4L |
+| 1 | S3, 1H, 2H, S2, 1L, 2L, S1, 3H, S0, 3L; with bit 3 of `$2105`, 3H comes first |
+| 2 to 5 | S3, 1H, S2, 2H, S1, 1L, S0, 2L |
+| 6 | S3, 1H, S2, S1, 1L, S0 |
+| 7 | S3, S2, S1, S0; the layer of mode 7 is not drawn yet |
+
+![Sprites of all priorities over the layers, with a new mode in each band.](shots/ppu-sprites.png)
+
+## A first sprite
+
+This code shows one sprite: a white square frame in the middle of a dark blue screen. Run the four boxes in their order, in native mode.
+
+::: copy
+        SEP #$20
+        REP #$10            ; X: 16 bits
+        LDA #$80
+        STA $2100           ; black screen: the memories are free
+        LDA #$00
+        STA $2101           ; sprites 8 x 8 and 16 x 16, tiles at word 0
+        ; colour 0 (backdrop) dark blue, colour 129 white
+        STA $2121
+        STA $2122
+        LDA #$30
+        STA $2122
+        LDA #$81
+        STA $2121
+        LDA #$FF
+        STA $2122
+        LDA #$7F
+        STA $2122
+:::
+
+::: copy
+        ; tile 1: a square frame, at word $0010
+        LDA #$80
+        STA $2115
+        LDX #$0010
+        STX $2116
+        LDA #$FF
+        STA $2118
+        LDA #$00
+        STA $2119
+        LDX #$0006
+sides:  LDA #$81
+        STA $2118
+        LDA #$00
+        STA $2119
+        DEX
+        BNE sides
+        LDA #$FF
+        STA $2118
+        LDA #$00
+        STA $2119
+        LDX #$0008
+empty:  STA $2118           ; the other two bit planes: empty
+        STA $2119
+        DEX
+        BNE empty
+:::
+
+::: copy
+        ; move all 128 sprites below the picture
+        LDA #$00
+        STA $2102
+        STA $2103
+        LDX #$0080
+hide:   LDA #$00
+        STA $2104           ; X
+        LDA #$F0
+        STA $2104           ; Y = 240
+        LDA #$00
+        STA $2104
+        STA $2104
+        DEX
+        BNE hide
+        LDX #$0020          ; the 32 bytes of the high table
+rest:   STA $2104
+        DEX
+        BNE rest
+:::
+
+::: copy
+        ; sprite 0 at X = 120, Y = 104
+        LDA #$00
+        STA $2102
+        STA $2103
+        LDA #$78
+        STA $2104
+        LDA #$68
+        STA $2104
+        LDA #$01
+        STA $2104           ; tile 1
+        LDA #$30
+        STA $2104           ; priority 3, colour group 0
+        LDA #$10
+        STA $212C           ; show the sprites
+        LDA #$0F
+        STA $2100           ; screen on
+:::
+
+# Mode 7 and effects
 
 All these parts are **[to be developed]**. Their registers already keep the values.
 
 | Step | Content |
 |---|---|
-| P6 | sprites |
 | P7, P8 | windows, colour math, mosaic |
 | P9 | Mode 7 |
 | P10 to P12 | interlace, overscan, video interrupts, transfers in each line |
@@ -653,15 +786,15 @@ The enhanced video acts only in extended mode. It is **[to be developed]** and a
 
 | Command | What it checks |
 |---|---|
-| `make ppu` | 97 test pictures against a reference model; pictures in `build/ppu/` |
+| `make ppu` | 147 test pictures against a reference model; pictures in `build/ppu/` |
 | `make ppu-unit` | the timing, and 30,000 random register accesses against the model |
 | `make ppu-mutation` | that these tests find faults that a script puts into the design |
 | `make synth-ppu` | the FPGA resources of the video part |
 
 | Resource, video part alone | Measured on 2026-11-28 |
 |---|---|
-| Logic (equivalent LUT4), yosys 0.52 | 2,716 |
-| Block RAM | 34 |
+| Logic (equivalent LUT4), yosys 0.52 | 3,820 |
+| Block RAM | 36 |
 | Multipliers | 1 |
 
 The video part with all original functions needs about 9,000 to 11,000 LUT4 (estimate).
@@ -676,4 +809,7 @@ The video part with all original functions needs about 9,000 to 11,000 LUT4 (est
 - In modes 5 and 6, a left pixel without a layer shows colour 0. This was not checked on a chip.
 - The accesses outside a blank period are simpler: see the chapter "Memories".
 - The tiles are fetched in another order than on the real chip. A change of a background register inside a line can act differently.
+- The priority rotation of the sprites takes the sprite from `$2102`. The real chip uses its internal address.
+- A black screen inside a line does not stop the sprite unit.
+- The sprite interlace (`$2133` bit 1) is **[to be developed]**.
 - No chip was measured, and no picture was compared with a console or an emulator.

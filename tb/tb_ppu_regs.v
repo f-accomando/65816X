@@ -20,7 +20,8 @@ module tb_ppu_regs;
   ppu_regs dut (
     .clk(clk), .rst(rst), .addr(addr), .rd(rd), .wr(wr), .wdata(wdata), .rdata(rdata), .hit(hit),
     .hdot(hdot), .vcnt(vcnt), .field(field), .vblank(vblank), .overscan(1'b0), .pal(pal),
-    .hv_gate(1'b1), .inidisp(inidisp), .cg_raddr(8'd0), .cg_rdata(cg_rdata)
+    .hv_gate(1'b1), .inidisp(inidisp), .cg_raddr(8'd0), .cg_rdata(cg_rdata),
+    .obj_word(8'd0), .obj_high(5'd0), .range_over(1'b0), .time_over(1'b0)
   );
 
   always #5 clk = ~clk;

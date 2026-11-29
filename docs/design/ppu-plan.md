@@ -1,7 +1,7 @@
 # PPU development plan
 
 Status: proposal. Date: 2026-11-28. This document plans the original PPU (part 1) and the enhanced PPU+ (part 2).
-It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P5 are done. The other steps have not started.
+It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P6 are done. The other steps have not started.
 The open work of the whole system is in [progress/system.md](../progress/system.md).
 
 ## 0. How to read this document
@@ -100,7 +100,7 @@ Rules:
 | `ppu_bgfetch.v` | one fetch sequencer for all BG layers on VRAM port B | PPU1 | 1.2k |
 | `ppu_bgpix.v` (4 instances) | tile shift registers, palette, priority bit, mosaic, OPT | PPU1 | 1.6k |
 | `ppu_m7.v` | Mode 7 affine path, multiplier for `$2134-$2136` | PPU1 | 1.0k, 2-3 MULT18X18D |
-| `ppu_obj.v`, `ppu_objbuf.v` | range and time evaluation, tile fetch, line buffer | PPU1 | 1.5k |
+| `ppu_obj.v` | range and time evaluation, tile fetch, line buffer | PPU1 | 1.5k |
 | `ppu_win.v` | two windows, logic for each layer, color window | PPU2 | 0.4k |
 | `ppu_prio.v` | priority tables of modes 0-7, main and sub screens | PPU2 | 0.6k |
 | `ppu_math.v` | add, subtract, half, clip, prevent, fixed color, brightness | PPU2 | 0.6k |
@@ -212,6 +212,26 @@ Check of 2026-11-28 for step P5 (background modes 2 to 6):
 - Offset per tile in mode 4: the sources do not say clearly whether bits 13 and 14 count. The design
   uses them, as in the modes 2 and 6.
 
+Check of 2026-11-29 for step P6 (sprites):
+
+- Sources: <https://snes.nesdev.org/wiki/Sprites> (N), <https://snes.nesdev.org/wiki/PPU_registers> (R),
+  <https://wiki.superfamicom.org/sprites> (W), and <https://problemkaputt.de/fullsnes.htm> (F).
+- N, W, and F agree on the sprite memory, the size pairs, and the limits of 32 and 34.
+- The size values 6 and 7 are not official. The design has them as F and R list them.
+- Flags of `$213E`: F and W give bit 6 to the 32 sprites and bit 7 to the 34 tile lines. The table of
+  R names them the other way. The design follows F and W.
+- Priority rotation: W takes the first sprite from the internal address, with a change on each line
+  after some writes. N names the last value of the address register. The design takes bits 7-1 of
+  `$2102`.
+- Range flag: F gives the dot as 2 times the sprite number. The design uses 2 times the place in the
+  order of the choice. The two are equal without rotation.
+- No source gives these points. The design chose them:
+  - The sizes and the first sprite are taken at dot 0 of the line of the choice.
+  - The tile addresses of `$2101` are read during the fetch.
+  - A black screen at dot 0 or at dot 278 gives a line without sprites.
+  - A black screen between these dots does not stop the unit.
+  - The time flag comes at dot 0 also when a black screen stops the fetch.
+
 Documents to read for these checks (read only, do not copy text): fullsnes by Martin Korth, anomie's register and timing documents, the SNESdev wiki. Their licenses: to check.
 
 ## 1.6 BRAM and fit
@@ -269,12 +289,16 @@ Each step closes with `make check` passing. Each step adds its mutants to the li
 - Mutants: OPT ignores the valid bits; direct color palette bits wrong; hi-res pixel order swapped.
 - Depends on: P4. Risk: medium. Agent: standard, N=3.
 
-### P6. Sprites
-- Content: `$2101` sizes (8 combinations, two of them undocumented [C]), name base and gap. Then range and time evaluation, order rules, priority rotation, X wrap, line buffer, OBJ interlace, `$213E` bits 6-7.
-- Files: `ppu_obj.v`, `ppu_objbuf.v`, model, `tests/ppu/obj_*`.
-- Done when: directed scenes (33 sprites on a line show 32; 35 tiles show 34; rotation; partial sprite at X = -8; all sizes and flips) and 30 random scenes are equal. `$213E` read values are equal.
-- Mutants: limit 33; tile limit 35; index order reversed; rotation ignored; vertical flip wrong on 16x32.
-- Depends on: P4. Risk: high (evaluation order). Agent: expensive, N=4 (a wrong limit breaks many games).
+### P6. Sprites (done)
+- Result: `ppu_obj.v` (choice, tile fetch, line buffer), a render port of the sprite memory, the
+  sprite places in `ppu_prio.v`, and `sim/ppu_objscenes.py`.
+- 20 directed and 30 random scenes give equal dumps and equal changes of the sprite flags.
+- Mutants: 18 new ones. The plan asked for 5.
+- The line buffer is one memory of 256 pixels, in two halves. The fetch writes it after the pixel
+  path read it. The plan had two buffers.
+- One agent wrote the model first and then the Verilog. A second, stronger model then checked the
+  behaviour against the sources, and found the fault of the reads during a write.
+- The sprite interlace moved to step P10.
 
 ### P7. Windows and color math
 - Content: W1 and W2, inversion, OR/AND/XOR/XNOR, `$212E/$212F`, color window (clip, prevent), add, subtract, half, fixed color `$2132`, sub screen backdrop.
@@ -296,6 +320,7 @@ Each step closes with `make check` passing. Each step adds its mutants to the li
 - Depends on: P4. Risk: high (bit exact arithmetic). Agent: expensive, N=4.
 
 ### P10. Interlace, overscan, pseudo-hires, counters
+- Also the sprite interlace (`$2133` bit 1), moved from step P6.
 - Content: `$2133` bits 0-3 and 6, interlace in modes 5 and 6 [C], 239 lines. Then `$2137` latch, `$213C/$213D` two reads each, `$213F` field, latch flag, PAL bit; input `hv_latch`.
 - Done when: scenes for each `$2133` bit are equal over 2 frames (both fields). `tb_ppu_regs` checks latched counters at 200 random (V, H) positions.
 - Mutants: field not toggled; overscan ignored by the vblank; latch flag not cleared.

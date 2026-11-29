@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """ppu_run.py - run the PPU scenes in the RTL (Icarus Verilog) and in the reference model: the
-scenes of tests/ppu/ and the background scenes that sim/ppu_bgscenes.py makes in build/ppu/gen/.
+scenes of tests/ppu/, and the scenes that sim/ppu_bgscenes.py and sim/ppu_objscenes.py make in
+build/ppu/gen/.
 
 For each scene: the RTL dump must equal the model dump, and each line of the model dump must have
 the CRC32 of tests/ppu/<name>.expect. The pictures are in build/ppu/<name>.png.
 Option --update writes the .expect files from the model: check the difference before you keep it."""
 import os, subprocess, sys, zlib
 from concurrent.futures import ProcessPoolExecutor
-import ppu_bgscenes, ppu_cmp, ppu_ref, ppu_scenes
+import ppu_bgscenes, ppu_cmp, ppu_objscenes, ppu_ref, ppu_scenes
 import run_tests
 
 ROOT = ppu_scenes.ROOT
@@ -28,7 +29,8 @@ def scene_files():
 
 def _scene_files():
     committed = sorted(os.path.join(ppu_scenes.DIR, f) for f in os.listdir(ppu_scenes.DIR) if f.endswith('.scn'))
-    return committed + ppu_bgscenes.generate(os.path.join(BUILD, 'gen'), ROOT)
+    gen = os.path.join(BUILD, 'gen')
+    return committed + ppu_bgscenes.generate(gen, ROOT) + ppu_objscenes.generate(gen, ROOT)
 
 
 def compile_bench(sources, work):
@@ -59,10 +61,23 @@ def run_rtl(vvp, scene, work, mce):
             with open(path, 'w') as f:
                 f.write(''.join('@%x %02x\n' % (a, (w >> shift) & 255) for a, w in words))
             args.append('+vram%s=%s' % (half, path))
+    if 'oam' in scene['loads']:
+        values = open(os.path.join(ROOT, scene['loads']['oam'])).read().split()
+        values += ['00'] * (544 - len(values))
+        low = ['%s%s' % (values[i + 1], values[i]) for i in range(0, 512, 2)]
+        for half, lines in (('l', low), ('h', values[512:544])):
+            path = os.path.join(work, '%s.oam%s' % (name, half))
+            with open(path, 'w') as f:
+                f.write('\n'.join(lines) + '\n')
+            args.append('+oam%s=%s' % (half, path))
+    flags = os.path.join(work, name + '.flags')
+    if os.path.exists(flags):
+        os.remove(flags)
+    args.append('+flags=' + flags)
     done = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600)
-    if done.returncode != 0 or not os.path.exists(out):
-        return None, done.stdout.strip()
-    return ppu_cmp.read_dump(out), ''
+    if done.returncode != 0 or not os.path.exists(out) or not os.path.exists(flags):
+        return None, None, done.stdout.strip()
+    return ppu_cmp.read_dump(out), open(flags).read().splitlines(), ''
 
 
 def expect_path(scene_path):
@@ -78,7 +93,8 @@ def one_scene(job):
     path, vvp, work, update, patterns = job
     scene = ppu_scenes.parse(path)
     name = scene['name']
-    model = ppu_ref.render(scene)
+    model_flags = []
+    model = ppu_ref.render(scene, flags=model_flags)
     if update:
         with open(expect_path(path), 'w', newline='\n') as f:
             f.write('\n'.join(crcs(model)) + '\n')
@@ -94,10 +110,15 @@ def one_scene(job):
     if os.path.exists(wrong):
         os.remove(wrong)                       # from an earlier run
     for mce in patterns:
-        rtl, error = run_rtl(vvp, scene, work, mce)
+        rtl, rtl_flags, error = run_rtl(vvp, scene, work, mce)
         if rtl is None:
             problems.append("mce %d: the simulation failed: %s" % (mce, error))
             continue
+        if rtl_flags != model_flags:
+            first = next((i for i, (a, b) in enumerate(zip(rtl_flags, model_flags)) if a != b),
+                         min(len(rtl_flags), len(model_flags)))
+            problems.append("mce %d: sprite flags: RTL %s, model %s" % (mce, rtl_flags[first:first + 2],
+                                                                         model_flags[first:first + 2]))
         diff = ppu_cmp.difference(rtl, model_dump)
         if diff:
             problems.append("mce %d: RTL against model: %s" % (mce, diff))

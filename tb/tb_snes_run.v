@@ -49,6 +49,16 @@ module tb_snes_run;
     for (i = 0; i < 256 * LINES; i = i + 1) begin
       even[i] = 15'd0; odd[i] = 15'd0; br[i] = 4'd0;
     end
+    // the memories of the video part start at 0, as the block RAM of the FPGA
+    for (i = 0; i < 32768; i = i + 1) begin
+      dut.u_ppu.u_regs.u_vram.vram_l[i] = 8'h00;
+      dut.u_ppu.u_regs.u_vram.vram_h[i] = 8'h00;
+    end
+    for (i = 0; i < 256; i = i + 1) begin
+      dut.u_ppu.u_regs.u_cgram.mem[i] = 15'd0;
+      dut.u_ppu.u_regs.u_oam.low[i] = 16'h0000;
+    end
+    for (i = 0; i < 32; i = i + 1) dut.u_ppu.u_regs.u_oam.high[i] = 8'h00;
     repeat (4) @(posedge clk);
     rst = 1'b0;
     // the picture after vertical blank n is complete at vertical blank n + 1

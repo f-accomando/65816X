@@ -6,17 +6,23 @@ difference, find which of the two is wrong (the rule of sim/cpu_ref.py). The sou
 where they differ are in docs/design/ppu-plan.md, section 1.5.
 
 Two uses:
-  ppu_ref.py <scene.scn> <dump.out>         the picture of a scene: backgrounds of modes 0 to 6
+  ppu_ref.py <scene.scn> <dump.out>         the picture of a scene: backgrounds of modes 0 to 6,
+                                            and sprites
   ppu_ref.py --regs <seed> <count> <file>   random register accesses with the expected results,
                                             for tb/tb_ppu_regs.v
 
 Timing rules of the scene player: the colour of a dot uses the registers as they are before the
 writes of that dot. A write during dot H acts from dot H + 1. The background registers (mode, maps,
 tiles, scroll) are read while a line is fetched: the scenes change them only outside dots 6 to 277.
+Sprites: the sprites of screen line v + 1 are chosen on line v, at dot 0, and their tiles are read
+at dot 278. A black screen ($2100 bit 7) at one of these two moments gives a line without sprites.
+The scenes change the sprite registers ($2101-$2103) only in the dots 256 to 277.
 Dump: one line for each screen line, 512 values "bbbbbgggggrrrrr:bright:main:sub". In a 256-wide
 mode each pixel appears twice. In the modes 5 and 6, the first value of a pair is the sub screen
 and the second one the main screen. main and sub: the layer of each screen: 0 backdrop, 1 to 4 a
-background, 7 forced blank."""
+background, 5 the sprites, 7 forced blank.
+The sprite flags of $213E go to a second list: "line dot range time", one entry at each change in
+the compared frame."""
 import os, random, sys
 import ppu_scenes
 
@@ -26,12 +32,19 @@ LAYER_BACKDROP, LAYER_BLANK = 0, 7
 DEPTHS = {0: (2, 2, 2, 2), 1: (4, 4, 2), 2: (4, 4), 3: (8, 4), 4: (8, 2), 5: (4, 2), 6: (4,)}
 OFFSET_MODES = (2, 4, 6)                      # the map of background 3 gives scrolls for each column
 HIRES_MODES = (5, 6)                          # 512 pixels in a line
-# (background, priority bit), from the front to the back
-ORDER_MODE0 = ((0, 1), (1, 1), (0, 0), (1, 0), (2, 1), (3, 1), (2, 0), (3, 0))
-ORDER_MODE1 = ((0, 1), (1, 1), (0, 0), (1, 0), (2, 1), (2, 0))
-ORDER_MODE1_BG3 = ((2, 1), (0, 1), (1, 1), (0, 0), (1, 0), (2, 0))
-ORDER_TWO = ((0, 1), (1, 1), (0, 0), (1, 0))  # modes 2 to 5
-ORDER_ONE = ((0, 1), (0, 0))                  # mode 6
+LAYER_OBJ = 5
+O = 'obj'                                     # a sprite entry: (O, sprite priority)
+# (background, priority bit) or (O, priority), from the front to the back
+ORDER_MODE0 = ((O, 3), (0, 1), (1, 1), (O, 2), (0, 0), (1, 0), (O, 1), (2, 1), (3, 1), (O, 0), (2, 0), (3, 0))
+ORDER_MODE1 = ((O, 3), (0, 1), (1, 1), (O, 2), (0, 0), (1, 0), (O, 1), (2, 1), (O, 0), (2, 0))
+ORDER_MODE1_BG3 = ((2, 1), (O, 3), (0, 1), (1, 1), (O, 2), (0, 0), (1, 0), (O, 1), (O, 0), (2, 0))
+ORDER_TWO = ((O, 3), (0, 1), (O, 2), (1, 1), (O, 1), (0, 0), (O, 0), (1, 0))       # modes 2 to 5
+ORDER_ONE = ((O, 3), (0, 1), (O, 2), (O, 1), (0, 0), (O, 0))                       # mode 6
+ORDER_SPRITES = ((O, 3), (O, 2), (O, 1), (O, 0))       # mode 7: its picture comes with step P9
+# width and height of the two sprite sizes, for each value of $2101 bits 7 to 5
+OBJ_SIZES = (((8, 8), (16, 16)), ((8, 8), (32, 32)), ((8, 8), (64, 64)), ((16, 16), (32, 32)),
+             ((16, 16), (64, 64)), ((32, 32), (64, 64)), ((16, 32), (32, 64)), ((16, 32), (32, 32)))
+OBJ_RANGE, OBJ_TILES = 32, 34                 # sprites and 8 x 8 tile lines in one screen line
 PPU1_VERSION, PPU2_VERSION = 1, 3
 # write-only addresses that read back the data latch of the PPU1
 READ_MDR1 = {0x2100 + x * 0x10 + n for x in range(3) for n in (4, 5, 6, 8, 9, 10)}
@@ -84,6 +97,12 @@ class Ppu:
         self.mdr1 = self.mdr2 = 0
         # position, given by the timing unit
         self.v = self.h = self.field = self.pal = 0
+        # sprites: the chosen ones, the pixels of the next line and of this line, the flags
+        self.obj_chosen = []
+        self.obj_next, self.obj_now = {}, {}
+        self.obj_range_dot = None
+        self.obj_time_pending = False
+        self.range_over = self.time_over = 0
 
     # ---- position ----
     def in_vblank(self):
@@ -233,7 +252,7 @@ class Ppu:
             setattr(self, flip, getattr(self, flip) ^ 1)
             return self.mdr2
         if r == 0x3E:
-            self.mdr1 = (self.mdr1 & 0x10) | PPU1_VERSION       # range and time over: with step P6
+            self.mdr1 = (self.time_over << 7) | (self.range_over << 6) | (self.mdr1 & 0x10) | PPU1_VERSION
             return self.mdr1
         if r == 0x3F:
             self.mdr2 = ((self.field << 7) | (self.latched << 6) | (self.mdr2 & 0x20) | (self.pal << 4)
@@ -243,6 +262,104 @@ class Ppu:
             self.ophct_byte = self.opvct_byte = 0
             return self.mdr2
         return self.mdr1 if addr in READ_MDR1 else 0
+
+    # ---- sprites ----
+    def sprite(self, i):
+        """The sprite i of the sprite memory, with its size."""
+        x_low, y, tile, attr = self.oam[4 * i:4 * i + 4]
+        extra = self.oam[512 + i // 4] >> (2 * (i % 4))
+        width, height = OBJ_SIZES[self.obsel >> 5][(extra >> 1) & 1]
+        return {'x': x_low | ((extra & 1) << 8), 'y': y, 'tile': tile | ((attr & 1) << 8),
+                'palette': (attr >> 1) & 7, 'priority': (attr >> 4) & 3, 'mirror_x': (attr >> 6) & 1,
+                'mirror_y': attr >> 7, 'width': width, 'height': height}
+
+    @staticmethod
+    def sliver_places(s):
+        """(column, screen position) of each 8-pixel column of a sprite that counts for the 34."""
+        x = s['x']
+        left = x - 512 if x > 256 else x
+        out = []
+        for column in range(s['width'] // 8):
+            at = left + 8 * column
+            if x == 256 or -8 < at < 256:      # X = -256 counts all its columns (a fault of the chip)
+                out.append((column, at))
+        return out
+
+    def choose_sprites(self, line):
+        """The sprites of the screen line after `line`, in their order of priority. Also set the dot
+        where the range flag comes, and note a time overflow."""
+        first = (self.oam_reload >> 1) & 127 if self.oam_prio else 0
+        chosen = []
+        for k in range(128):
+            s = self.sprite((first + k) & 127)
+            row = (line - s['y']) & 255
+            if row >= s['height']:
+                continue
+            if not (s['x'] <= 256 or s['x'] + s['width'] > 512):      # fully left or right of the screen
+                continue
+            if len(chosen) == OBJ_RANGE:
+                self.obj_range_dot = 2 * k
+                break
+            s['row'] = row
+            chosen.append(s)
+        self.obj_chosen = chosen
+        self.obj_time_pending = sum(len(self.sliver_places(s)) for s in chosen) > OBJ_TILES
+
+    def sliver_words(self, s, column):
+        """The two video memory words of the line of one 8 x 8 tile of a sprite."""
+        width, height, row = s['width'], s['height'], s['row']
+        if s['mirror_y']:
+            if width == height:
+                row = height - 1 - row
+            elif row < width:                  # a high sprite mirrors as two squares
+                row = width - 1 - row
+            else:
+                row = 3 * width - 1 - row
+        if s['mirror_x']:
+            column = width // 8 - 1 - column
+        low = ((s['tile'] & 15) + column) & 15                 # no carry from the column to the row
+        high = (((s['tile'] >> 4) & 15) + row // 8) & 15
+        address = ((self.obsel & 7) << 13) + ((high * 16 + low) << 4) + (row & 7)
+        if s['tile'] & 0x100:
+            address += (((self.obsel >> 3) & 3) + 1) << 12
+        return self.vram[address & 0x7FFF], self.vram[(address + 8) & 0x7FFF]
+
+    def fetch_sprites(self):
+        """The sprite pixels of the next line: {x: (priority, palette, colour number)}."""
+        pixels = {}
+        left = OBJ_TILES
+        for s in reversed(self.obj_chosen):    # the last one first: the first one ends in front
+            for column, at in self.sliver_places(s):
+                if not left:
+                    return pixels
+                left -= 1
+                if s['x'] == 256:
+                    continue
+                first, second = self.sliver_words(s, column)
+                for n in range(8):
+                    bit = n if s['mirror_x'] else 7 - n
+                    number = (((first >> bit) & 1) | (((first >> (bit + 8)) & 1) << 1)
+                              | (((second >> bit) & 1) << 2) | (((second >> (bit + 8)) & 1) << 3))
+                    if number and 0 <= at + n < 256:
+                        pixels[at + n] = (s['priority'], s['palette'], number)
+        return pixels
+
+    def sprite_dot(self, v, h):
+        """The work of the sprite unit at the start of dot h of line v (224 visible lines)."""
+        black = bool(self.inidisp & 0x80)
+        if h == 0:
+            self.obj_now, self.obj_next = self.obj_next, {}
+            if self.obj_time_pending:
+                self.time_over, self.obj_time_pending = 1, False
+            if v == 0 and not black:           # the end of the vertical blank
+                self.range_over = self.time_over = 0
+            self.obj_chosen, self.obj_range_dot = [], None
+            if v < 224 and not black:
+                self.choose_sprites(v)
+        if h == self.obj_range_dot:
+            self.range_over = 1
+        if h == 278 and not black:
+            self.obj_next = self.fetch_sprites()
 
     # ---- picture ----
     def map_word(self, n, px, py):
@@ -342,9 +459,14 @@ class Ppu:
         elif mode == 6:
             order = ORDER_ONE
         else:
-            order = ()
+            order = ORDER_SPRITES
         pixels = {}
         for n, priority in order:
+            if n == O:
+                found = self.obj_now.get(x) if enabled & 16 else None
+                if found and found[0] == priority:
+                    return self.cgram[128 + found[1] * 16 + found[2]], LAYER_OBJ
+                continue
             if not enabled & (1 << n):
                 continue
             if n not in pixels:
@@ -371,8 +493,9 @@ class Ppu:
         return (sub if hires else main, main, bright, main_layer, sub_layer)
 
 
-def render(scene, root=ppu_scenes.ROOT):
-    """The lines of the dump of the compared frame."""
+def render(scene, root=ppu_scenes.ROOT, flags=None):
+    """The lines of the dump of the compared frame. flags: a list that receives the changes of the
+    sprite flags in that frame, as "line dot range time"."""
     ppu = Ppu()
     if 'cgram' in scene['loads']:
         words = open(os.path.join(root, scene['loads']['cgram'])).read().split()
@@ -380,6 +503,9 @@ def render(scene, root=ppu_scenes.ROOT):
     if 'vram' in scene['loads']:
         for where, word in ppu_scenes.read_vram(os.path.join(root, scene['loads']['vram'])):
             ppu.vram[where] = word
+    if 'oam' in scene['loads']:
+        values = [int(b, 16) for b in open(os.path.join(root, scene['loads']['oam'])).read().split()]
+        ppu.oam[:len(values)] = values
     at = {}
     for v, h, a, d in scene['writes']:
         at.setdefault((v, h), []).append((a, d))
@@ -390,6 +516,10 @@ def render(scene, root=ppu_scenes.ROOT):
             ppu.v = v
             row = []
             for h in range(ppu_scenes.DOTS):
+                before = (ppu.range_over, ppu.time_over)
+                ppu.sprite_dot(v, h)
+                if flags is not None and frame == scene['compare'] and before != (ppu.range_over, ppu.time_over):
+                    flags.append("%d %d %d %d" % (v, h, ppu.range_over, ppu.time_over))
                 if 1 <= v <= last_visible and FIRST_DOT <= h < FIRST_DOT + WIDTH:
                     left, right, bright, main, sub = ppu.pixel(h - FIRST_DOT, v)
                     row += ["%s:%x:%d:%d" % (format(colour, '015b'), bright, main, sub) for colour in (left, right)]

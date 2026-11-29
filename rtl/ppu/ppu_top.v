@@ -1,6 +1,6 @@
 // ppu_top.v - PPU1 and PPU2: the line and frame timing (ppu_timing.v), the registers and the
-// memories (ppu_regs.v), the backgrounds of modes 0 to 6 (ppu_bgfetch.v, ppu_bgpix.v,
-// ppu_prio.v), and the pixel stream (ppu_math.v).
+// memories (ppu_regs.v), the backgrounds of modes 0 to 6 (ppu_bgfetch.v, ppu_bgpix.v), the sprites
+// (ppu_obj.v), the priorities (ppu_prio.v), and the pixel stream (ppu_math.v).
 // docs/design/ppu-plan.md has the next steps.
 module ppu_top (
   input clk,
@@ -41,7 +41,13 @@ module ppu_top (
 
   wire [7:0] inidisp, bgmode, bg1sc, bg2sc, bg3sc, bg4sc, bg12nba, bg34nba, tm, ts, cgwsel;
   wire [9:0] bg1hofs, bg2hofs, bg3hofs, bg4hofs, bg1vofs, bg2vofs, bg3vofs, bg4vofs;
-  wire [14:0] bg_vaddr, colour;
+  wire [14:0] bg_vaddr, render_vaddr, colour;
+  wire [7:0] obsel, oam_qh;
+  wire [6:0] first_sprite;
+  wire [7:0] oam_word;
+  wire [4:0] oam_high;
+  wire [15:0] oam_q;
+  wire range_over, time_over, oam_write, vram_write;
   wire [15:0] bg_vdata;
   wire [7:0] main_index, sub_index, cg_number;
   ppu_regs u_regs (
@@ -51,8 +57,24 @@ module ppu_top (
     .bg1sc(bg1sc), .bg2sc(bg2sc), .bg3sc(bg3sc), .bg4sc(bg4sc), .bg12nba(bg12nba), .bg34nba(bg34nba),
     .bg1hofs(bg1hofs), .bg2hofs(bg2hofs), .bg3hofs(bg3hofs), .bg4hofs(bg4hofs),
     .bg1vofs(bg1vofs), .bg2vofs(bg2vofs), .bg3vofs(bg3vofs), .bg4vofs(bg4vofs), .tm(tm), .ts(ts), .cgwsel(cgwsel),
-    .bg_vaddr(bg_vaddr), .bg_vdata(bg_vdata), .cg_raddr(cg_number), .cg_rdata(colour)
+    .bg_vaddr(render_vaddr), .bg_vdata(bg_vdata), .cg_raddr(cg_number), .cg_rdata(colour),
+    .obsel(obsel), .first_sprite(first_sprite), .obj_word(oam_word), .obj_high(oam_high),
+    .obj_q(oam_q), .obj_qh(oam_qh), .obj_oam_write(oam_write), .obj_vram_write(vram_write),
+    .range_over(range_over), .time_over(time_over)
   );
+
+  // ---- sprites: they use the video memory in the dots after the backgrounds ----
+  wire obj_busy;
+  wire [14:0] obj_vaddr;
+  wire [8:0] sprite_pixel;
+  ppu_obj u_obj (
+    .clk(clk), .rst(rst), .dot_en(dot_en), .hdot(hdot), .vcnt(vcnt), .overscan(overscan),
+    .inidisp(inidisp), .obsel(obsel), .first_sprite(first_sprite),
+    .oam_word(oam_word), .oam_high(oam_high), .oam_q(oam_q), .oam_qh(oam_qh),
+    .oam_write(oam_write), .vram_write(vram_write), .vaddr(obj_vaddr), .busy(obj_busy), .vdata(bg_vdata),
+    .range_over(range_over), .time_over(time_over), .pixel(sprite_pixel)
+  );
+  assign render_vaddr = obj_busy ? obj_vaddr : bg_vaddr;
 
   // ---- backgrounds ----
   wire slot_start;
@@ -95,11 +117,11 @@ module ppu_top (
   wire [14:0] main_dcolour, sub_dcolour;
   ppu_prio u_main (.mode(bgmode[2:0]), .bg3_front(bgmode[3]), .direct_on(cgwsel[0]), .enable(tm[4:0]),
     .opaque(opaque_main), .pri(pri), .pal1(pal1), .pal2(pal2), .pal3(pal3), .pal4(pal4),
-    .num1(m1), .num2(m2), .num3(m3), .num4(m4), .layer(main_layer), .index(main_index),
+    .num1(m1), .num2(m2), .num3(m3), .num4(m4), .sprite(sprite_pixel), .layer(main_layer), .index(main_index),
     .direct(main_direct), .direct_colour(main_dcolour));
   ppu_prio u_sub (.mode(bgmode[2:0]), .bg3_front(bgmode[3]), .direct_on(cgwsel[0]), .enable(ts[4:0]),
     .opaque(opaque_sub), .pri(pri), .pal1(pal1), .pal2(pal2), .pal3(pal3), .pal4(pal4),
-    .num1(s1), .num2(s2), .num3(s3), .num4(s4), .layer(sub_layer), .index(sub_index),
+    .num1(s1), .num2(s2), .num3(s3), .num4(s4), .sprite(sprite_pixel), .layer(sub_layer), .index(sub_index),
     .direct(sub_direct), .direct_colour(sub_dcolour));
 
   // the colour memory serves the main screen in the first clk of a dot, then the sub screen

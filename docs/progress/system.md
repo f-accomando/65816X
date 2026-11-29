@@ -6,9 +6,10 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 ## Open work
 
 - **CI duration**: after the next run on GitHub, record the time of each job in
-  [VERIFICATION.md](../VERIFICATION.md), section 5. The target is a run of 8 minutes or less. Each PPU
-  step adds scenes: if a `ppu-mutation` job takes more than 6 minutes, add a number to the list `part`
-  in the workflow.
+  [VERIFICATION.md](../VERIFICATION.md), section 5. The PPU faults now run their module scenes first.
+  The target is a run of 8 minutes or less. Each PPU step adds scenes: if a `ppu-mutation` job takes
+  more than 6 minutes, add a number to the list `part` in the workflow. If the two jobs of `ppu` are
+  then the longest ones, move parts from `ppu-mutation` to `ppu`. The run has 20 jobs.
 - **CI**: GitHub warns that `actions/checkout@v4` and `actions/upload-artifact@v4` use Node.js 20,
   which is deprecated. Move to versions that use Node.js 24.
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52

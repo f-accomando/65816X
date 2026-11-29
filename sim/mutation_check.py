@@ -235,6 +235,27 @@ PPU_MUTANTS = [
 ]
 PPU_BENCHES = ['tb_ppu_timing']
 
+# For a fault in a module, the scenes that probably find it, the most probable first. An entry is a
+# family (the name of a scene before the first "_") or the name of one scene. The runner starts with
+# these scenes (scene_order). It still runs all the other scenes for a fault that they miss. A module
+# that is not here has no preference. When you add a module or a family of scenes, add it here.
+PPU_BACKGROUNDS = ('m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'mx', 'bg', 'bg5', 'mos')
+PPU_WINDOWS = ('win', 'cw', 'math')
+PPU_SPRITES = ('obj_basic', 'backdrop_bright', 'obj_limit32', 'obj_limit34', 'obj_midwrite',
+               'obj', 'backdrop')           # the limits and the writes before the eight sizes
+PPU_FIRST_SCENES = {
+    'ppu_bgfetch': PPU_BACKGROUNDS,
+    'ppu_bgpix': ('mos',) + PPU_BACKGROUNDS,
+    'ppu_mosaic': ('mos',),
+    'ppu_prio': ('obj_prio', 'backdrop_bright') + PPU_BACKGROUNDS + ('obj', 'backdrop'),
+    'ppu_obj': PPU_SPRITES,
+    'ppu_oam': PPU_SPRITES,
+    'ppu_win': PPU_WINDOWS,
+    'ppu_winsel': PPU_WINDOWS,
+    'ppu_blend': ('math', 'cw', 'win'),
+    'ppu_math': ('math', 'cw', 'backdrop', 'm5', 'm6'),
+}
+
 # faults that the demo ROM on the full system must find (make demo-mutation, needs iverilog)
 DEMO_MUTANTS = [
     ('cart_rom', "{addr[16], addr[14:0]}", "{1'b0, addr[14:0]}", "the second ROM bank is not reached"),
@@ -287,28 +308,43 @@ def ppu_registers_pass(files, work):
     return not ppu_regs_run.run(files, quiet=True, work=os.path.join(work, 'regs'))
 
 
-def scene_order(paths):
-    """The order of the scenes for a fault: one directed scene of each family in turn, then the
-    random scenes in the same way. A family is the name before the first "_", for example one video
-    mode. So a fault that only one mode shows is found early."""
-    ordered = []
-    for random in (False, True):
-        families = {}
-        for path in paths:
-            name = os.path.basename(path)
-            if ('random' in name) == random:
-                families.setdefault(name.split('_')[0], []).append(path)
-        for turn in itertools.zip_longest(*families.values()):
-            ordered += [path for path in turn if path]
-    return ordered
+def in_turn(paths):
+    """One scene of each family in turn. A family is the name before the first "_", for example one
+    video mode. The families keep the order in which they appear in paths."""
+    families = {}
+    for path in paths:
+        families.setdefault(os.path.basename(path).split('_')[0], []).append(path)
+    return [path for turn in itertools.zip_longest(*families.values()) for path in turn if path]
+
+
+def scene_order(paths, module=None):
+    """The order of the scenes for a fault of `module`. The directed scenes come before the random
+    ones. In each of these two groups, the scenes of PPU_FIRST_SCENES[module] come first. Each part
+    takes one scene of each family in turn, so a fault that only one mode shows is found early. The
+    result holds each scene of paths once: the order changes only the time to find a fault."""
+    wanted = PPU_FIRST_SCENES.get(module, ())
+
+    def place(path):
+        """The index in `wanted` of the scene or of its family; len(wanted) if it is not there."""
+        name = os.path.basename(path)[:-len('.scn')]
+        for n, entry in enumerate(wanted):
+            if entry in (name, name.split('_')[0]):
+                return n
+        return len(wanted)
+
+    groups = [[], [], [], []]       # directed: wanted, others; then random: wanted, others
+    for path in sorted(paths, key=place):                  # stable: the others keep their order
+        random = 'random' in os.path.basename(path)
+        groups[2 * random + (place(path) == len(wanted))].append(path)
+    return [path for group in groups for path in in_turn(group)]
 
 
 def ppu_tests(files, work, scene_files, module=None):
     """All the tests of the PPU on these sources, one tuple for each. For sources with a fault in
     `module`, the tests that probably find it come first. Without a module (no fault), the long
     bench comes first."""
-    jobs = ppu_run.scene_jobs(files, os.path.join(work, 'ppu'), scenes=scene_order(scene_files),
-                              all_patterns=False)
+    jobs = ppu_run.scene_jobs(files, os.path.join(work, 'ppu'),
+                              scenes=scene_order(scene_files, module), all_patterns=False)
     scenes = [('scene', job) for job in jobs]
     registers = [('registers', files, work)]
     benches = [('bench', files, bench, work) for bench in PPU_BENCHES]

@@ -52,9 +52,28 @@ The result lines keep the order of the lists.
 
 The tests that probably find a fault come first. The bench comes first for a fault of the timing. The
 register accesses come first for a fault of the registers or of the memories. For the other faults, the
-scenes come first: one directed scene of each family in turn, then the random scenes. A family is the
-name before the first `_`, for example one video mode. The line of a found fault names the test that
-found it. A fault is missed only when all its tests pass.
+scenes come first. The line of a found fault names the test that found it. A fault is missed only when
+all its tests pass.
+
+The directed scenes come before the random ones. The table `PPU_FIRST_SCENES` of
+`sim/mutation_check.py` gives the scenes that start each of these two groups:
+
+| Module of the fault | First scenes, the most probable first |
+|---|---|
+| `ppu_bgfetch` | the backgrounds: `m0` to `m6`, `mx`, and `mos`; in the random group, also `bg` and `bg5` |
+| `ppu_bgpix` | `mos`, then the backgrounds |
+| `ppu_mosaic` | `mos` |
+| `ppu_prio` | `obj_prio`, `backdrop_bright`, the backgrounds, the sprites, the backdrop |
+| `ppu_obj`, `ppu_oam` | `obj_basic`, `backdrop_bright`, `obj_limit32`, `obj_limit34`, `obj_midwrite`, the other sprite and backdrop scenes |
+| `ppu_win`, `ppu_winsel` | `win`, `cw`, `math` |
+| `ppu_blend` | `math`, `cw`, `win` |
+| `ppu_math` | `math`, `cw`, `backdrop`, `m5`, `m6` |
+
+A family is the name before the first `_`, for example one video mode. The runner takes one scene of
+each family in turn. All the other scenes follow. A module that is not in the table has no preference.
+Therefore the table changes only the time to find a fault.
+
+Rule: when you add a module or a family of scenes, add it to `PPU_FIRST_SCENES` and to this table.
 
 ### Parts of the PPU scenes and fault tests
 
@@ -235,6 +254,50 @@ and two of them find the fault. The scenes of `ppu` now have 2 parts, and the fa
 Step P8 added 30 scenes and 11 faults. The PPU alone went from 4050 to 4952 equivalent LUT4. The
 changed modules grow by less than 100 LUT4 when each one is synthesized alone. The rest comes from
 the mapping of the whole unit; the cause is not known.
+
+With 2 and 15 parts, three runs of 2026-11-29 gave these times. Two of them are of the same commit.
+The time of one job changes much from run to run.
+
+| Job | 46231009624 | 46235584317 | 46236428135 |
+|---|---|---|---|
+| whole run | 17 min 39 s | 11 min 13 s | 17 min 22 s |
+| `ppu-mutation`, 15 jobs, seconds | 154 to 1054 | 155 to 669 | 148 to 1038 |
+| `ppu`, 2 jobs, seconds | 364 and 355 | 553 and 353 | 368 and 479 |
+| `system`, seconds | 332 | 337 | 364 |
+| `unit`, seconds | 176 | 242 | 240 |
+| `cpu`, seconds | 139 | 174 | 134 |
+
+Then the PPU fault tests got the order by module of section 1. The CI did not measure this order yet.
+
+### Order by module, measured on single faults
+
+Each row runs one fault with the runner, 4 processes on the processors 0 to 3 (`taskset -c 0-3`). It
+stops at the first test that fails. "Tests" counts the tests that started. Measured on 2026-11-29 in
+WSL. Other test runs used the same computer at the same time, so the seconds are higher than on a free
+computer. Compare the tests first.
+
+| Fault | Module | Tests, before and after | Seconds, before and after |
+|---|---|---|---|
+| layer 3 priority bit of mode 1 ignored | `ppu_prio` | 57 and 9 | 661 and 110 |
+| 33 sprites on a line | `ppu_obj` | 51 and 6 | 421 and 44 |
+| black screen ignored by the tile fetch | `ppu_obj` | 54 and 23 | 938 and 526 |
+| sprite order reversed | `ppu_obj` | 14 and 4 | 107 and 87 |
+| the left pixel adds the wrong main pixel | `ppu_math` | 49 and 18 | 743 and 470 |
+| half with an empty sub screen | `ppu_math` | 38 and 14 | 483 and 130 |
+| an empty window 2 holds pixels | `ppu_win` | 37 and 12 | 279 and 147 |
+| gap between the two tile tables ignored | `ppu_obj` | not measured and 22 | not measured and 283 |
+| time flag at 34 tile lines | `ppu_obj` | not measured and 19 | not measured and 159 |
+| 35 tile lines on a line | `ppu_obj` | not measured and 8 | not measured and 83 |
+| tile fetch reads during a write | `ppu_obj` | not measured and 10 | not measured and 73 |
+| backdrop taken from CGRAM word 1 | `ppu_prio` | not measured and 4 | not measured and 20 |
+
+The first 7 faults have both values. Together they need 300 tests before and 86 after, in 3632 and
+1513 seconds. The load of the computer was from 4 to 15 and changed between the two runs of a fault.
+
+For the other faults, only one finding scene is known: the scene of the log of run 46236428135. For
+the 58 faults that a scene found, the sum of the positions of these scenes goes from 1138 to 480. This
+sum is computed from the two orders. No test measured it. The CI log gives the first test that failed,
+so another scene can find a fault earlier.
 
 The CI runs on `ubuntu-24.04` with Icarus Verilog 12.0 and Yosys 0.33. The simulation and CPU
 results are equal to the local results. The synthesis counts differ: after step C6, Yosys 0.33

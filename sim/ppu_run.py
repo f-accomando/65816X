@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ppu_run.py - run the PPU scenes in the RTL (Icarus Verilog) and in the reference model: the
-scenes of tests/ppu/, and the scenes that sim/ppu_bgscenes.py, sim/ppu_objscenes.py, and
-sim/ppu_winscenes.py make in build/ppu/gen/.
+scenes of tests/ppu/, and the scenes that sim/ppu_bgscenes.py, sim/ppu_objscenes.py,
+sim/ppu_winscenes.py, and sim/ppu_mosscenes.py make in build/ppu/gen/.
 
 For each scene: the RTL dump must equal the model dump, and each line of the model dump must have
 the CRC32 of tests/ppu/<name>.expect. The pictures are in build/ppu/<name>.png.
@@ -9,7 +9,7 @@ Option --update writes the .expect files from the model: check the difference be
 Option --shard <k>/<n> runs only each n-th scene, from the k-th: the n parts are the full list."""
 import os, subprocess, sys, zlib
 from concurrent.futures import ProcessPoolExecutor
-import ppu_bgscenes, ppu_cmp, ppu_objscenes, ppu_ref, ppu_scenes, ppu_winscenes
+import ppu_bgscenes, ppu_cmp, ppu_mosscenes, ppu_objscenes, ppu_ref, ppu_scenes, ppu_winscenes
 import run_tests
 
 ROOT = ppu_scenes.ROOT
@@ -32,7 +32,7 @@ def _scene_files():
     committed = sorted(os.path.join(ppu_scenes.DIR, f) for f in os.listdir(ppu_scenes.DIR) if f.endswith('.scn'))
     gen = os.path.join(BUILD, 'gen')
     return (committed + ppu_bgscenes.generate(gen, ROOT) + ppu_objscenes.generate(gen, ROOT)
-            + ppu_winscenes.generate(gen, ROOT))
+            + ppu_winscenes.generate(gen, ROOT) + ppu_mosscenes.generate(gen, ROOT))
 
 
 def compile_bench(sources, work):

@@ -1,7 +1,7 @@
 # PPU development plan
 
 Status: proposal. Date: 2026-11-28. This document plans the original PPU (part 1) and the enhanced PPU+ (part 2).
-It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P7 are done. The other steps have not started.
+It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P8 are done. The other steps have not started.
 The open work of the whole system is in [progress/system.md](../progress/system.md).
 
 ## 0. How to read this document
@@ -253,6 +253,25 @@ Check of 2026-11-29 for step P7 (windows and colour math):
   clipping this pixel; the design clips it as the main pixel before it.
 - No source gives the window position in the 512 modes. Both pixels of a pair use the same one.
 
+Check of 2026-11-29 for step P8 (mosaic):
+
+- Sources: <https://snes.nesdev.org/wiki/PPU_registers> (N), <https://wiki.superfamicom.org/registers>
+  (W), and <https://problemkaputt.de/fullsnes.htm> (F). The part of F about the mosaic was read only
+  as a summary.
+- N, W, and F agree on the register: bits 3-0 for the layers, bits 7-4 for the size. N gives only
+  the first and the last size. The design takes value + 1 pixels.
+- Vertical start: W starts the blocks at the first line of the picture, or at the line of a write
+  during the picture. W says that the same value does not start them again. F ends the current block
+  with the old size first. The design follows W: each change of the value starts new blocks.
+- 512 modes: W doubles the block in half pixels, and the left (sub screen) pixel hides the right one.
+  F counts whole pixels, with 2 half pixels for the size 0. The design shows the left pixel on both.
+- W puts the mosaic after the scroll, and before the windows and the colour math.
+- No source gives these points. The design chose them:
+  - The counters run also when no layer has the mosaic.
+  - The mosaic acts after the offset per tile.
+  - A write after the picture of a line counts for that line.
+  - Across, the size is read at each dot.
+
 Documents to read for these checks (read only, do not copy text): fullsnes by Martin Korth, anomie's register and timing documents, the SNESdev wiki. Their licenses: to check.
 
 ## 1.6 BRAM and fit
@@ -330,11 +349,14 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - The same agent wrote the Verilog and then the model, from the same notes. This check is weaker
   than in the earlier steps: see the open work.
 
-### P8. Mosaic
-- Content: `$2106` size and layer enables, vertical start at the register write line [C].
-- Done when: directed scenes (size 1-16, write in the middle of the frame) are equal.
-- Mutants: vertical counter not reset; mosaic on the sprites.
-- Depends on: P4. Risk: low. Agent: standard, N=2.
+### P8. Mosaic (done)
+- Result: `ppu_mosaic.v`, the held pixel in `ppu_bgpix.v`, the first line of the block in
+  `ppu_bgfetch.v`, and `sim/ppu_mosscenes.py`.
+- 10 directed and 20 random scenes give equal dumps.
+- Mutants: 11 new ones. The plan asked for 2. "Mosaic on the sprites" became "background 2 takes the
+  bit of background 1": the sprite path has no place for a block.
+- The scenes change `$2106` only outside dots 6 to 277 (see step P16).
+- The same agent wrote the Verilog and then the model. This check is weaker: see the open work.
 
 ### P9. Mode 7
 - Content: matrix path, 13-bit scroll and centre with their sign and clip rules [C]. Then `$211A` repeat, transparent, or tile 0 fill, flips, EXTBG (BG2 with priority bit), multiplier `$2134-$2136`.

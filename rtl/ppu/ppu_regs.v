@@ -41,6 +41,8 @@ module ppu_regs (
   output reg [7:0] wh0, output reg [7:0] wh1, output reg [7:0] wh2, output reg [7:0] wh3,
   output reg [7:0] wbglog, output reg [7:0] wobjlog, output reg [7:0] tmw, output reg [7:0] tsw,
   output reg [7:0] obsel,
+  output reg [7:0] mosaic,
+  output mosaic_write,       // a write changes $2106: the blocks start again
   output [6:0] first_sprite, // the sprite with the highest priority ($2102, $2103)
   input [7:0] obj_word,      // render port of the sprite memory
   input [4:0] obj_high,
@@ -62,8 +64,9 @@ module ppu_regs (
   wire blank = inidisp[7] || vblank;
 
   // ---- registers ----
-  reg [7:0] mosaic, m7sel, vmain;
+  reg [7:0] m7sel, vmain;
   reg [7:0] setini;
+  assign mosaic_write = w && (a == 6'h06) && (wdata != mosaic);
   reg [4:0] col_r, col_g, col_b;
   assign fixed_colour = {col_b, col_g, col_r};
   reg [12:0] m7hofs, m7vofs, m7x, m7y;

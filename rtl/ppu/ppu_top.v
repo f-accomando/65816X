@@ -1,7 +1,7 @@
 // ppu_top.v - PPU1 and PPU2: the line and frame timing (ppu_timing.v), the registers and the
-// memories (ppu_regs.v), the backgrounds of modes 0 to 6 (ppu_bgfetch.v, ppu_bgpix.v), the sprites
-// (ppu_obj.v), the windows (ppu_win.v), the priorities (ppu_prio.v), and the colour math with the
-// pixel stream (ppu_math.v).
+// memories (ppu_regs.v), the backgrounds of modes 0 to 6 (ppu_bgfetch.v, ppu_bgpix.v) with the
+// mosaic (ppu_mosaic.v), the sprites (ppu_obj.v), the windows (ppu_win.v), the priorities
+// (ppu_prio.v), and the colour math with the pixel stream (ppu_math.v).
 // docs/design/ppu-plan.md has the next steps.
 module ppu_top (
   input clk,
@@ -43,7 +43,8 @@ module ppu_top (
   wire [7:0] inidisp, bgmode, bg1sc, bg2sc, bg3sc, bg4sc, bg12nba, bg34nba, tm, ts, cgwsel;
   wire [9:0] bg1hofs, bg2hofs, bg3hofs, bg4hofs, bg1vofs, bg2vofs, bg3vofs, bg4vofs;
   wire [14:0] bg_vaddr, render_vaddr, colour;
-  wire [7:0] obsel, oam_qh;
+  wire [7:0] obsel, oam_qh, mosaic;
+  wire mosaic_write;
   wire [7:0] cgadsub, w12sel, w34sel, wobjsel, wh0, wh1, wh2, wh3, wbglog, wobjlog, tmw, tsw;
   wire [14:0] fixed_colour;
   wire [6:0] first_sprite;
@@ -63,8 +64,8 @@ module ppu_top (
     .bg_vaddr(render_vaddr), .bg_vdata(bg_vdata), .cg_raddr(cg_number), .cg_rdata(colour),
     .cgadsub(cgadsub), .fixed_colour(fixed_colour), .w12sel(w12sel), .w34sel(w34sel),
     .wobjsel(wobjsel), .wh0(wh0), .wh1(wh1), .wh2(wh2), .wh3(wh3), .wbglog(wbglog),
-    .wobjlog(wobjlog), .tmw(tmw), .tsw(tsw),
-    .obsel(obsel), .first_sprite(first_sprite), .obj_word(oam_word), .obj_high(oam_high),
+    .wobjlog(wobjlog), .tmw(tmw), .tsw(tsw), .mosaic(mosaic), .mosaic_write(mosaic_write),
+    .obsel(obsel),.first_sprite(first_sprite), .obj_word(oam_word), .obj_high(oam_high),
     .obj_q(oam_q), .obj_qh(oam_qh), .obj_oam_write(oam_write), .obj_vram_write(vram_write),
     .range_over(range_over), .time_over(time_over)
   );
@@ -88,12 +89,17 @@ module ppu_top (
   wire [4:0] attr;
   wire [63:0] planes;
   wire hires = (bgmode[2:0] == 3'd5) || (bgmode[2:0] == 3'd6);
+  wire mosaic_first;
+  wire [3:0] mosaic_line;
+  ppu_mosaic u_mosaic (.clk(clk), .rst(rst), .dot_en(dot_en), .hdot(hdot), .vcnt(vcnt),
+    .size(mosaic[7:4]), .restart(mosaic_write), .first(mosaic_first), .voffset(mosaic_line));
   ppu_bgfetch u_bgfetch (
     .clk(clk), .rst(rst), .dot_en(dot_en), .hdot(hdot), .vcnt(vcnt), .overscan(overscan),
     .bgmode(bgmode), .bg1sc(bg1sc), .bg2sc(bg2sc), .bg3sc(bg3sc), .bg4sc(bg4sc),
     .bg12nba(bg12nba), .bg34nba(bg34nba),
     .bg1hofs(bg1hofs), .bg2hofs(bg2hofs), .bg3hofs(bg3hofs), .bg4hofs(bg4hofs),
     .bg1vofs(bg1vofs), .bg2vofs(bg2vofs), .bg3vofs(bg3vofs), .bg4vofs(bg4vofs),
+    .mosaic_on(mosaic[3:0]), .mosaic_line(mosaic_line),
     .vaddr(bg_vaddr), .vdata(bg_vdata), .slot_start(slot_start), .load(load), .attr(attr),
     .planes(planes)
   );
@@ -105,16 +111,20 @@ module ppu_top (
   wire [3:0] pri = {pr4, pr3, pr2, pr1};
   wire [2:0] pal1, pal2, pal3, pal4;
   wire [7:0] m1, m2, m3, m4, s1, s2, s3, s4;
-  ppu_bgpix u_bg1 (.clk(clk), .slot_start(slot_start), .load(load[0]), .attr(attr), .planes(planes),
+  ppu_bgpix u_bg1 (.clk(clk), .dot_en(dot_en), .mosaic(mosaic[0]), .first(mosaic_first),
+    .slot_start(slot_start), .load(load[0]), .attr(attr), .planes(planes),
     .hires(hires), .hdot(hdot), .fine(bg1hofs[2:0]), .opaque_main(om1), .opaque_sub(os1),
     .priority_bit(pr1), .palette(pal1), .number_main(m1), .number_sub(s1));
-  ppu_bgpix u_bg2 (.clk(clk), .slot_start(slot_start), .load(load[1]), .attr(attr), .planes(planes),
+  ppu_bgpix u_bg2 (.clk(clk), .dot_en(dot_en), .mosaic(mosaic[1]), .first(mosaic_first),
+    .slot_start(slot_start), .load(load[1]), .attr(attr), .planes(planes),
     .hires(hires), .hdot(hdot), .fine(bg2hofs[2:0]), .opaque_main(om2), .opaque_sub(os2),
     .priority_bit(pr2), .palette(pal2), .number_main(m2), .number_sub(s2));
-  ppu_bgpix u_bg3 (.clk(clk), .slot_start(slot_start), .load(load[2]), .attr(attr), .planes(planes),
+  ppu_bgpix u_bg3 (.clk(clk), .dot_en(dot_en), .mosaic(mosaic[2]), .first(mosaic_first),
+    .slot_start(slot_start), .load(load[2]), .attr(attr), .planes(planes),
     .hires(hires), .hdot(hdot), .fine(bg3hofs[2:0]), .opaque_main(om3), .opaque_sub(os3),
     .priority_bit(pr3), .palette(pal3), .number_main(m3), .number_sub(s3));
-  ppu_bgpix u_bg4 (.clk(clk), .slot_start(slot_start), .load(load[3]), .attr(attr), .planes(planes),
+  ppu_bgpix u_bg4 (.clk(clk), .dot_en(dot_en), .mosaic(mosaic[3]), .first(mosaic_first),
+    .slot_start(slot_start), .load(load[3]), .attr(attr), .planes(planes),
     .hires(hires), .hdot(hdot), .fine(bg4hofs[2:0]), .opaque_main(om4), .opaque_sub(os4),
     .priority_bit(pr4), .palette(pal4), .number_main(m4), .number_sub(s4));
 

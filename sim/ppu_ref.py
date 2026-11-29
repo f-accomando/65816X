@@ -7,13 +7,14 @@ where they differ are in docs/design/ppu-plan.md, section 1.5.
 
 Two uses:
   ppu_ref.py <scene.scn> <dump.out>         the picture of a scene: backgrounds of modes 0 to 6,
-                                            sprites, windows, and colour math
+                                            mosaic, sprites, windows, and colour math
   ppu_ref.py --regs <seed> <count> <file>   random register accesses with the expected results,
                                             for tb/tb_ppu_regs.v
 
 Timing rules of the scene player: the colour of a dot uses the registers as they are before the
 writes of that dot. A write during dot H acts from dot H + 1. The background registers (mode, maps,
-tiles, scroll) are read while a line is fetched: the scenes change them only outside dots 6 to 277.
+tiles, scroll, mosaic) are read while a line is fetched: the scenes change them only outside dots 6
+to 277. A write that changes $2106 starts new blocks at its line, also after the picture of the line.
 Sprites: the sprites of screen line v + 1 are chosen on line v, at dot 0, and their tiles are read
 at dot 278. A black screen ($2100 bit 7) at one of these two moments gives a line without sprites.
 The scenes change the sprite registers ($2101-$2103) only in the dots 256 to 277.
@@ -103,6 +104,8 @@ class Ppu:
         self.obj_range_dot = None
         self.obj_time_pending = False
         self.range_over = self.time_over = 0
+        # mosaic: the line where the blocks start
+        self.mosaic_start = 1
         # colour math: the palette of the front sprite, and the choices of the pixel before this one
         self.found_high = False
         self.before = None
@@ -138,6 +141,8 @@ class Ppu:
     # ---- writes ----
     def write(self, addr, data):
         r = addr - 0x2100
+        if r == 0x06 and data != self.mosaic:      # a change starts new blocks at this line
+            self.mosaic_start = self.v
         if r in SIMPLE:
             setattr(self, SIMPLE[r], data)
         elif r == 0x00:
@@ -407,6 +412,11 @@ class Ppu:
         depth = DEPTHS[mode][n]
         hires = mode in HIRES_MODES
         big = (self.bgmode >> (4 + n)) & 1
+        if self.mosaic & (1 << n):             # the block shows its upper left pixel
+            size = (self.mosaic >> 4) + 1
+            x -= x % size
+            line -= (line - self.mosaic_start) % size
+            half = 0                           # 512 modes: the left pixel of the pair
         hofs, vofs = self.scrolls(n, x)
         px = (x + hofs) & 0x3FF
         py = (line + vofs) & 0x3FF
@@ -577,6 +587,8 @@ def render(scene, root=ppu_scenes.ROOT, flags=None):
     for frame in range(scene['compare'] + 1):
         for v in range(ppu_scenes.LINES[scene['region']]):
             ppu.v = v
+            if v == 1:                         # the first line of the picture starts the blocks
+                ppu.mosaic_start = 1
             row = []
             for h in range(ppu_scenes.DOTS):
                 before = (ppu.range_over, ppu.time_over)

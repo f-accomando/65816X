@@ -29,7 +29,7 @@ footer: 65816X PPU manual
 | Sprites, with their limits and flags | works |
 | Mode 7 picture | **[to be developed]** |
 | Windows and colour math | works |
-| Mosaic | **[to be developed]** |
+| Mosaic, backgrounds of modes 0 to 6 | works |
 | Interlace, overscan picture, 512 pixels in other modes | **[to be developed]** |
 | Video output on a screen (HDMI) | **[to be developed]** |
 | Enhanced 3D video (PPU+) | **[to be developed]** |
@@ -193,7 +193,7 @@ The first 512 bytes take one word at a time: the second byte stores both. The la
 | `$2102-$2103` | OAMADD | sprite memory address | works |
 | `$2104` | OAMDATA | sprite memory write | works |
 | `$2105` | BGMODE | background mode | works: modes 0 to 6 |
-| `$2106` | MOSAIC | mosaic | stored |
+| `$2106` | MOSAIC | mosaic | works: modes 0 to 6 |
 | `$2107-$210A` | BG1SC-BG4SC | background maps | works |
 | `$210B-$210C` | BG12NBA, BG34NBA | background tiles | works |
 | `$210D-$2114` | BGnHOFS, BGnVOFS | scroll | works |
@@ -273,6 +273,14 @@ A write to one of the two registers loads the address again. The address also lo
 | 5 | 4, 2; high resolution | no |
 | 6 | 4; high resolution | yes |
 | 7 | 8; one rotating layer | no |
+
+A mosaic shows a layer in blocks. All pixels of a block show its upper left pixel. Sprites never have blocks. Windows and colour math act after the mosaic.
+
+- Across, the blocks start at the left edge of the picture.
+- Down, they start at the first line of the picture. A write that changes `$2106` during the picture starts new blocks at its line. The same value again changes nothing.
+- A write in the horizontal blank, after the picture of a line, also counts for that line.
+- In modes 5 and 6, both pixels of a pair show the left pixel of the block. Thus the size 1 also has an effect.
+- Change `$2106` in the horizontal blank or the vertical blank.
 
 ## Background maps, tiles, and scroll: $2107-$2114
 
@@ -614,6 +622,17 @@ This code shows one tile: a white frame at the top left on a dark blue screen. R
         STA $2100
 :::
 
+## A first mosaic
+
+Run this box after the three boxes of "A first background". Layer 1 now has blocks of 4 x 4 pixels: the frame becomes three white blocks around a dark one.
+
+::: copy
+        LDA #$31
+        STA $2106           ; blocks of 4 x 4 pixels on layer 1
+:::
+
+![Each size of the mosaic, from 1 at the top to 16 at the bottom, in bands of 14 lines.](shots/ppu-mosaic.png)
+
 ![Mode 1: three layers.](shots/ppu-mode1.png)
 
 ![Mode 0: mirrored tiles and priorities.](shots/ppu-mirror.png)
@@ -811,13 +830,12 @@ rest:   STA $2104
         STA $2100           ; screen on
 :::
 
-# Mode 7 and mosaic
+# Mode 7 and the next steps
 
 All these parts are **[to be developed]**. Their registers already keep the values.
 
 | Step | Content |
 |---|---|
-| P8 | mosaic |
 | P9 | Mode 7 |
 | P10 to P12 | interlace, overscan, video interrupts, transfers in each line |
 | P13, P14 | video output and HDMI |
@@ -842,14 +860,14 @@ The enhanced video acts only in extended mode. It is **[to be developed]** and a
 
 | Command | What it checks |
 |---|---|
-| `make ppu` | 223 test pictures against a reference model; pictures in `build/ppu/` |
+| `make ppu` | 253 test pictures against a reference model; pictures in `build/ppu/` |
 | `make ppu-unit` | the timing, and 30,000 random register accesses against the model |
 | `make ppu-mutation` | that these tests find faults that a script puts into the design |
 | `make synth-ppu` | the FPGA resources of the video part |
 
-| Resource, video part alone | Measured on 2026-11-28 |
+| Resource, video part alone | Measured on 2026-11-29 |
 |---|---|
-| Logic (equivalent LUT4), yosys 0.52 | 3,820 |
+| Logic (equivalent LUT4), yosys 0.52 | 4,952 |
 | Block RAM | 36 |
 | Multipliers | 1 |
 
@@ -868,5 +886,7 @@ The video part with all original functions needs about 9,000 to 11,000 LUT4 (est
 - The tiles are fetched in another order than on the real chip. A change of a background register inside a line can act differently.
 - The priority rotation of the sprites takes the sprite from `$2102`. The real chip uses its internal address.
 - A black screen inside a line does not stop the sprite unit.
+- The sources differ about a change of the mosaic during the picture. The design starts new blocks at once. One source ends the current block first.
+- A change of `$2106` inside a line can act in another way than on the real chip.
 - The sprite interlace (`$2133` bit 1) is **[to be developed]**.
 - No chip was measured, and no picture was compared with a console or an emulator.

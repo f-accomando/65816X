@@ -127,7 +127,8 @@ Check the device numbers in the script against the Lattice datasheet.
 
 ## 5. Results measured on 2026-11-29
 
-In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52, after step P7 of the PPU.
+In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52. After step P8 of the PPU, the rows
+`test`, `ppu`, and the synthesis were measured again. The CI runs the other targets and all faults.
 Older results are in the git history of this file.
 
 | Check | Result |
@@ -139,13 +140,13 @@ Older results are in the git history of this file.
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
 | `make cpu-int` | the core test and the system NMI test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the NMI after 306,962 clocks |
 | `make cpu-mutation` | 32 of 32 faults found |
-| `make ppu` | 223 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 16 directed and 60 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
-| `make ppu-mutation` | 75 of 75 faults found |
+| `make ppu` | 253 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 16 directed and 60 random; mosaic: 10 directed and 20 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
+| `make ppu-mutation` | 86 faults; the 11 faults of step P8 fail the mosaic scenes |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
-| `make synth-ppu` | PPU alone: 4050 equivalent LUT4, 36 `DP16KD`, 1 multiplier |
+| `make synth-ppu` | PPU alone: 4952 equivalent LUT4, 36 `DP16KD`, 1 multiplier |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 | 5855 (7% of the 85F); the system does not use the pixel outputs yet |
+| equivalent LUT4 | 5765 (7% of the 85F); the system does not use the pixel outputs yet |
 | `DP16KD` | 128 (62% of the 85F); yosys puts the decode table in one block |
 | `MULT18X18D` | 2 |
 | `TRELLIS_FF` | 974 |
@@ -230,6 +231,10 @@ faults, and raised the number of parts to 12. A run then took 19 min 8 s (run 46
 took 1143 s: no directed scene found the fault "mode 4 ignores bit 15 of the offset". The directed
 scenes with an offset table did not set `$2109`, so the PPU did not read their table. They set it now,
 and two of them find the fault. The scenes of `ppu` now have 2 parts, and the faults 15 parts.
+
+Step P8 added 30 scenes and 11 faults. The PPU alone went from 4050 to 4952 equivalent LUT4. The
+changed modules grow by less than 100 LUT4 when each one is synthesized alone. The rest comes from
+the mapping of the whole unit; the cause is not known.
 
 The CI runs on `ubuntu-24.04` with Icarus Verilog 12.0 and Yosys 0.33. The simulation and CPU
 results are equal to the local results. The synthesis counts differ: after step C6, Yosys 0.33

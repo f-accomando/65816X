@@ -11,6 +11,8 @@
 // Words of a tile line: one for each pair of bit planes. In the 512 modes (5 and 6) a column has
 // two tiles, n and n + 1.
 // A layer takes 2 clk and 1 clk for each word (at most 6). A slot has at least 32 clk.
+// Mosaic: a layer with its bit of $2106 reads the first line of the block (ppu_mosaic.v). The
+// offset table does not change.
 // The registers are read while the sequencer works.
 module ppu_bgfetch (
   input clk,
@@ -24,7 +26,9 @@ module ppu_bgfetch (
   input [7:0] bg12nba, input [7:0] bg34nba,
   input [9:0] bg1hofs, input [9:0] bg2hofs, input [9:0] bg3hofs, input [9:0] bg4hofs,
   input [9:0] bg1vofs, input [9:0] bg2vofs, input [9:0] bg3vofs, input [9:0] bg4vofs,
-  output reg [14:0] vaddr,      // render port of the video memory
+  input [3:0] mosaic_on,        // $2106 bits 3 to 0
+  input [3:0] mosaic_line,      // the number of this line in its block
+  output reg [14:0] vaddr,     // render port of the video memory
   input [15:0] vdata,           // the word at vaddr, one clk later
   output slot_start,            // the first clk of a slot: the layers take over the fetched tile
   output reg [3:0] load,        // one pulse: the tile of a layer is ready on the next outputs
@@ -59,15 +63,16 @@ module ppu_bgfetch (
   reg [7:0] sc;
   reg [3:0] nba;
   reg [9:0] hofs, vofs;
-  reg big;
+  reg big, blocks;
   always @* begin
     case (layer)
-      2'd0: begin sc = bg1sc; nba = bg12nba[3:0]; hofs = bg1hofs; vofs = bg1vofs; big = bgmode[4]; end
-      2'd1: begin sc = bg2sc; nba = bg12nba[7:4]; hofs = bg2hofs; vofs = bg2vofs; big = bgmode[5]; end
-      2'd2: begin sc = bg3sc; nba = bg34nba[3:0]; hofs = bg3hofs; vofs = bg3vofs; big = bgmode[6]; end
-      default: begin sc = bg4sc; nba = bg34nba[7:4]; hofs = bg4hofs; vofs = bg4vofs; big = bgmode[7]; end
+      2'd0: begin sc = bg1sc; nba = bg12nba[3:0]; hofs = bg1hofs; vofs = bg1vofs; big = bgmode[4]; blocks = mosaic_on[0]; end
+      2'd1: begin sc = bg2sc; nba = bg12nba[7:4]; hofs = bg2hofs; vofs = bg2vofs; big = bgmode[5]; blocks = mosaic_on[1]; end
+      2'd2: begin sc = bg3sc; nba = bg34nba[3:0]; hofs = bg3hofs; vofs = bg3vofs; big = bgmode[6]; blocks = mosaic_on[2]; end
+      default: begin sc = bg4sc; nba = bg34nba[7:4]; hofs = bg4hofs; vofs = bg4vofs; big = bgmode[7]; blocks = mosaic_on[3]; end
     endcase
   end
+  wire [8:0] line = vcnt - (blocks ? {5'd0, mosaic_line} : 9'd0);
 
   // pairs of bit planes: 1, 2, or 4
   wire [2:0] pairs = (mode == 3'd0) ? 3'd1 :
@@ -87,7 +92,7 @@ module ppu_bgfetch (
 
   // ---- map address: for the current layer, or for the offset table in background 3 ----
   wire [9:0] px = {1'b0, column, 3'b000} + {coarse, 3'b000};
-  wire [9:0] py = {1'b0, vcnt} + vscroll;
+  wire [9:0] py = {1'b0, line} + vscroll;
   wire [5:0] left_column = column - 6'd1;
   wire [9:0] ox = {1'b0, left_column, 3'b000} + {bg3hofs[9:3], 3'b000};
   wire [9:0] oy = bg3vofs + ((phase == 3'd0) ? 10'd0 : 10'd8);

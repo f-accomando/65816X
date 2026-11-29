@@ -14,14 +14,19 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52
   (7277 against 5411 after step C6)
   (see [VERIFICATION.md](../VERIFICATION.md), section 5).
+- **PPU logic**: step P8 added about 900 equivalent LUT4 to the PPU alone, far more than its modules
+  alone. Find the cause ([VERIFICATION.md](../VERIFICATION.md), section 5).
 - **Assembler**: `sim/asm.py` knows only part of the instructions and addressing modes of the core.
 - **Test programs**: try free test ROMs with `make run` (ask the owner before a download). Record
   what stops each one. The loader accepts only LoROM files of up to 64 KB.
 - **IRQ timers**: the H and V timers of the 5A22 (`$4207-$420A`) and their IRQ.
 - **F1b**: minimal board top, pins, nextpnr in the CI. It depends on the choice of the board.
-- **PPU**: do step P8 of [ppu-plan.md](../design/ppu-plan.md): mosaic. Then P9, Mode 7. The owner
-  answered Q1. Q2-Q10 are open.
-- **Colour math**: have a second agent check step P7 against the sources, as for step P6.
+- **PPU**: do step P9 of [ppu-plan.md](../design/ppu-plan.md): Mode 7. The owner answered Q1.
+  Q2-Q10 are open.
+- **Colour math and mosaic**: have a second agent check the steps P7 and P8 against the sources, as
+  for step P6.
+- **Mosaic**: find what a change of `$2106` during the picture does to the blocks. The sources
+  differ ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Sprite rotation**: the design takes the first sprite from `$2102`. Find the rule of the real chip,
   which uses its internal address ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Overscan** (before step P10): the model of the PPU draws 224 lines. The Verilog also has 239.

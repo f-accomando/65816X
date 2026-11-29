@@ -4,8 +4,13 @@
 // Pixels of the screen start at dot 22, thus the dot in a slot gives the pixel in the column.
 // In the 512 modes (hires) a column holds 16 pixels of two tiles; each dot gives two of them: the
 // even one for the sub screen and the odd one for the main screen. Else both screens get the same.
+// Mosaic: each pixel of a block shows the first one (ppu_mosaic.v). In the 512 modes this is the
+// even pixel of the first dot, on both screens.
 module ppu_bgpix (
   input clk,
+  input dot_en,
+  input mosaic,                 // $2106: this layer shows blocks
+  input first,                  // the pixel of this dot is the first one of its block
   input slot_start,             // first clk of a slot: the columns move on
   input load,                   // the tile of this layer is on the inputs
   input [4:0] attr,             // horizontal mirror, priority, palette (3 bits)
@@ -47,7 +52,7 @@ module ppu_bgpix (
 
   // 512 modes: pixel 0 to 15 of the column; the first tile holds 0 to 7
   wire [3:0] even_at = {sum[2:0], 1'b0};
-  wire [3:0] odd_at = {sum[2:0], 1'b1};
+  wire [3:0] odd_at = {sum[2:0], !mosaic};  // a block shows the left pixel on both screens
   wire [3:0] even_f = mirror ? (4'd15 - even_at) : even_at;
   wire [3:0] odd_f = mirror ? (4'd15 - odd_at) : odd_at;
   wire [31:0] even_tile = even_f[3] ? bits[63:32] : bits[31:0];
@@ -59,10 +64,20 @@ module ppu_bgpix (
   wire [7:0] even_number = {4'd0, se[24], se[16], se[8], se[0]};
   wire [7:0] odd_number = {4'd0, so[24], so[16], so[8], so[0]};
 
-  assign number_main = hires ? odd_number : plain;
-  assign number_sub = hires ? even_number : plain;
+  // the pixel of this dot
+  wire [7:0] live_main = hires ? odd_number : plain;
+  wire [7:0] live_sub = hires ? even_number : plain;
+
+  // mosaic: {priority, palette, number} of the first pixel of the block, for its other pixels
+  wire take = dot_en && first;
+  wire hold = mosaic && !take;
+  reg [11:0] held;
+  always @(posedge clk) if (take) held <= {column_attr[3:0], live_sub};
+
+  assign number_main = hold ? held[7:0] : live_main;
+  assign number_sub = hold ? held[7:0] : live_sub;
   assign opaque_main = (number_main != 8'd0);
   assign opaque_sub = (number_sub != 8'd0);
-  assign priority_bit = column_attr[3];
-  assign palette = column_attr[2:0];
+  assign priority_bit = hold ? held[11] : column_attr[3];
+  assign palette = hold ? held[10:8] : column_attr[2:0];
 endmodule

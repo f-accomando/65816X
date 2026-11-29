@@ -12,15 +12,17 @@ module tb_ppu_regs;
   reg [7:0] wdata = 8'h00;
   reg [8:0] hdot = 9'd0, vcnt = 9'd0;
   reg field = 1'b0, pal = 1'b0;
-  wire vblank = (vcnt >= 9'd225);
+  wire [7:0] setini;
+  reg hv_gate = 1'b1;
+  reg vblank = 1'b0;           // set at a new position, as the timing unit does at a line start
   wire [7:0] rdata, inidisp;
   wire hit;
   wire [14:0] cg_rdata;
 
   ppu_regs dut (
     .clk(clk), .rst(rst), .addr(addr), .rd(rd), .wr(wr), .wdata(wdata), .rdata(rdata), .hit(hit),
-    .hdot(hdot), .vcnt(vcnt), .field(field), .vblank(vblank), .overscan(1'b0), .pal(pal),
-    .hv_gate(1'b1), .inidisp(inidisp), .cg_raddr(8'd0), .cg_rdata(cg_rdata),
+    .hdot(hdot), .vcnt(vcnt), .field(field), .vblank(vblank), .overscan(setini[2]), .pal(pal),
+    .hv_gate(hv_gate), .setini(setini), .inidisp(inidisp), .cg_raddr(8'd0), .cg_rdata(cg_rdata),
     .obj_word(8'd0), .obj_high(5'd0), .range_over(1'b0), .time_over(1'b0)
   );
 
@@ -101,6 +103,7 @@ module tb_ppu_regs;
         "P": begin
           code = $fscanf(f, "%h %h %h %h", p0, p1, p2, p3);
           vcnt = p0; hdot = p1; field = p2; pal = p3;
+          vblank = (vcnt >= (setini[2] ? 9'd240 : 9'd225));
           repeat (2) @(negedge clk);
         end
         "W": begin
@@ -117,6 +120,11 @@ module tb_ppu_regs;
           if (rdata !== p1[7:0]) bad("read", rdata, p1);
           @(negedge clk);
           reads = reads + 1;
+        end
+        "H": begin
+          code = $fscanf(f, "%h", p0);
+          hv_gate = p0;
+          repeat (2) @(negedge clk);
         end
         "C": begin
           code = $fscanf(f, "%h %h", p0, p1);

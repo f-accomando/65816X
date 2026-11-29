@@ -32,7 +32,7 @@ module tb_ppu;
   wire [2:0] dbg_sub;
 
   ppu_top dut (
-    .clk(clk), .rst(rst), .mce(mce), .pal(pal), .interlace(1'b0), .overscan(1'b0), .hv_gate(1'b1),
+    .clk(clk), .rst(rst), .mce(mce), .pal(pal), .hv_gate(1'b1),
     .addr(addr), .rd(rd), .wr(wr), .wdata(wdata), .rdata(rdata), .hit(hit), .vblank(vblank),
     .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even), .pix_odd(pix_odd),
     .pix_hires(pix_hires), .bright(bright), .dbg_layer(dbg_layer), .dbg_sub(dbg_sub)
@@ -42,6 +42,7 @@ module tb_ppu;
 
   localparam MAXW = 32768;
   integer wv [0:MAXW-1], wh [0:MAXW-1], wa [0:MAXW-1], wd [0:MAXW-1];
+  integer lines;
   integer nw, next, frame, frames, compare, mode, seed, count, x, y, f, code, v, h, a, d;
   reg [8*512-1:0] cmd_file, cgram_file, vraml_file, vramh_file, out_file, oaml_file, oamh_file, flags_file;
   integer ff = 0;
@@ -160,14 +161,16 @@ module tb_ppu;
     rst = 1'b0;
     running = 1'b1;
     // the compared frame ends the run as soon as its last visible line is over
-    while (frame < frames && !(frame == compare && line_now > 224)) @(negedge clk);
+    while (frame < frames && !(frame == compare && line_now > (dut.u_regs.setini[2] ? 239 : 224)))
+      @(negedge clk);
     running = 1'b0;
-    if (count != 256 * 224) begin
-      $display("FAIL: %0d pixels in the compared frame, expected %0d", count, 256 * 224);
+    lines = dut.u_regs.setini[2] ? 239 : 224;     // $2133 bit 2: overscan
+    if (count != 256 * lines) begin
+      $display("FAIL: %0d pixels in the compared frame, expected %0d", count, 256 * lines);
       $fatal(1);
     end
     f = $fopen(out_file, "w");
-    for (y = 0; y < 224; y = y + 1) begin
+    for (y = 0; y < lines; y = y + 1) begin
       for (x = 0; x < 256; x = x + 1) begin
         if (x != 0) $fwrite(f, " ");
         $fwrite(f, "%b:%h:%0d:%0d %b:%h:%0d:%0d", even[y*256+x], br[y*256+x], layer[y*256+x], under[y*256+x],

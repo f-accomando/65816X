@@ -30,7 +30,7 @@ footer: 65816X PPU manual
 | Mode 7 picture, with its second layer | works |
 | Windows and colour math | works |
 | Mosaic, backgrounds | works |
-| Interlace, overscan picture, 512 pixels in other modes | **[to be developed]** |
+| Overscan, interlace, 512 pixels in the other modes | works in the simulator |
 | Video output on a screen (HDMI) | **[to be developed]** |
 | Enhanced 3D video (PPU+) | **[to be developed]** |
 
@@ -56,16 +56,16 @@ The video part counts master clocks with the enable `mce`. In the simulation, on
 | Dots in a line | 340 | 340 |
 | Master clocks in a line | 1364 | 1364 |
 | Lines in a frame | 262 | 312 |
-| Visible lines | 1 to 224 | 1 to 224 |
+| Visible lines | 1 to 224, or 239 with overscan | the same |
 | Visible dots | 22 to 277 | 22 to 277 |
-| Vertical blank | from line 225 | from line 225 |
+| Vertical blank | from line 225, or 240 with overscan | the same |
 | Horizontal blank | dot 274 to the end of dot 0 | the same |
 
 - With interlace, the first field has one line more.
 - NTSC without interlace: line 240 of the second field has 1360 master clocks.
 - PAL with interlace: line 311 of the second field has 1368 master clocks and 341 dots.
-- With overscan, the vertical blank starts at line 240.
-- The system uses NTSC without interlace and without overscan today.
+- `$2133` selects interlace and overscan.
+- The system uses NTSC today.
 
 # Memories
 
@@ -210,7 +210,7 @@ The first 512 bytes take one word at a time: the second byte stores both. The la
 | `$212C-$212D` | TM, TS | main and sub screen | works |
 | `$212E-$212F` | TMW, TSW | window masks | works |
 | `$2130-$2132` | CGWSEL, CGADSUB, COLDATA | colour math | works |
-| `$2133` | SETINI | screen settings | bit 6 works; the others are stored |
+| `$2133` | SETINI | screen settings | works; bit 7 is stored |
 | `$2134-$2136` | MPY | product | works |
 | `$2137` | SLHV | latch the counters | works |
 | `$2138` | OAMDATAREAD | sprite memory read | works |
@@ -407,9 +407,27 @@ Each of `$2123-$2125` holds two groups of 4 bits. The low group serves layer 1, 
 | 1 | sprite interlace |
 | 0 | screen interlace |
 
+| Bit | What the design does |
+|---|---|
+| 3 | The sub screen gives the left pixel of each pair, and the main screen the right one. Colour math acts as in modes 5 and 6. |
+| 2 | The picture has 239 lines. The vertical blank, the sprites, and the NMI follow. |
+| 1 | A sprite is half as high. Field 0 draws its even rows, field 1 its odd rows. |
+| 0 | A frame of field 0 has one line more. In modes 5 and 6, line v of field f shows row 2v + f of a layer. |
+
+- Change the bits 2 and 0 in the vertical blank.
+- In interlace, a mosaic block of modes 5 and 6 shows its first row in both fields.
+- In the other modes, both fields show the same picture.
+
+This code splits each pair of pixels. Run it after the boxes of "A first background". The left pixel of each pair is black: the sub screen is empty.
+
+::: copy
+        LDA #$08
+        STA $2133           ; 512 pixels in a line
+:::
+
 ## Counters and status: $2137, $213C-$213F
 
-A read of `$2137` stores the dot and the line. Read each counter two times: the low byte, then bit 8.
+A read of `$2137` stores the dot and the line. They are stored also when bit 7 of `$4201` goes from 1 to 0. Read each counter two times: the low byte, then bit 8.
 
 ::: copy
         LDA $213F           ; the next read of a counter gives its low byte
@@ -939,7 +957,7 @@ All these parts are **[to be developed]**. Their registers already keep the valu
 
 | Step | Content |
 |---|---|
-| P10 to P12 | interlace, overscan, video interrupts, transfers in each line |
+| P11, P12 | video interrupts, transfers in each line |
 | P13, P14 | video output and HDMI |
 | P15, P16 | full test and fine corrections |
 
@@ -962,14 +980,14 @@ The enhanced video acts only in extended mode. It is **[to be developed]** and a
 
 | Command | What it checks |
 |---|---|
-| `make ppu` | 323 test pictures against a reference model; pictures in `build/ppu/` |
+| `make ppu` | 371 test pictures against a reference model; pictures in `build/ppu/` |
 | `make ppu-unit` | the timing, and 30,000 random register accesses against the model |
 | `make ppu-mutation` | that these tests find faults that a script puts into the design |
 | `make synth-ppu` | the FPGA resources of the video part |
 
 | Resource, video part alone | Measured on 2026-11-29 |
 |---|---|
-| Logic (equivalent LUT4), yosys 0.52 | 5,353 |
+| Logic (equivalent LUT4), yosys 0.52 | 5,581 |
 | Block RAM | 36 |
 | Multipliers | 2 |
 
@@ -993,6 +1011,8 @@ The video part with all original functions needs about 9,000 to 11,000 LUT4 (est
 - In mode 7, one source limits the field instead of a repeat. The design repeats it.
 - The colour 0 of the second layer of mode 7 is transparent. No source says it.
 - The product `$2134-$2136` stays usable during the picture of mode 7. The real chip uses its multiplier then.
-- The sprite interlace (`$2133` bit 1) is **[to be developed]**.
+- No source gives the rows of each field in interlace. The design draws row 2v + f.
+- The sources differ about the screen of the left pixel with bit 3 of `$2133`. The design takes the sub screen.
+- A change of overscan or interlace during the picture was not checked on a chip.
 - No chip was measured, and no picture was compared with a console.
 - Three pictures of one game that uses mode 7 equal the pictures of one emulator, after a move of one line.

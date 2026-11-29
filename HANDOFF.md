@@ -238,8 +238,8 @@ Questions 2 and 3 block F8 and F10; question 4 blocks the import of third-party 
 ## 10. Suggested next step
 
 The work rules are in `CLAUDE.md`, and the open work is in `docs/progress/`. The CPU waits for the decisions of
-`docs/design/cpu-extensions.md`. Steps P1 to P9 of the PPU plan (`docs/design/ppu-plan.md`) are done.
-The next step of the PPU is P10.
+`docs/design/cpu-extensions.md`. Steps P1 to P10 of the PPU plan (`docs/design/ppu-plan.md`) are done.
+The next step of the PPU is P11.
 Criteria for each step:
 - The affected targets pass, and the CI of the branch is green.
 - Each new function has a check and at least one fault in `sim/mutation_check.py`.

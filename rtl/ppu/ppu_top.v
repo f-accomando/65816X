@@ -8,8 +8,6 @@ module ppu_top (
   input rst,
   input mce,          // master clock enable
   input pal,
-  input interlace,
-  input overscan,
   input hv_gate,      // bit 7 of $4201: 1 lets $2137 latch the counters
   input [23:0] addr,
   input rd,
@@ -29,7 +27,12 @@ module ppu_top (
   output [3:0] dbg_layer,
   output [2:0] dbg_sub
 );
-  // The other outputs get their readers with the next steps (counters, H/V IRQ, HDMA).
+  // The other outputs get their readers with the next steps (H/V IRQ, HDMA).
+  wire [7:0] setini;                    // $2133
+  wire interlace = setini[0];
+  wire obj_interlace = setini[1];
+  wire overscan = setini[2];
+  wire pseudo_hires = setini[3];
   wire [10:0] hclk;
   wire [8:0] hdot, vcnt;
   wire field, dot_en, hblank, frame_start;
@@ -45,7 +48,7 @@ module ppu_top (
   wire [14:0] bg_vaddr, render_vaddr, colour;
   wire [7:0] obsel, oam_qh, mosaic;
   wire mosaic_write;
-  wire [7:0] m7sel, setini;
+  wire [7:0] m7sel;
   wire [15:0] m7a, m7b, m7c, m7d;
   wire [12:0] m7x, m7y, m7hofs, m7vofs;
   wire [7:0] cgadsub, w12sel, w34sel, wobjsel, wh0, wh1, wh2, wh3, wbglog, wobjlog, tmw, tsw;
@@ -84,6 +87,7 @@ module ppu_top (
     .inidisp(inidisp), .obsel(obsel), .first_sprite(first_sprite),
     .oam_word(oam_word), .oam_high(oam_high), .oam_q(oam_q), .oam_qh(oam_qh),
     .oam_write(oam_write), .vram_write(vram_write), .vaddr(obj_vaddr), .busy(obj_busy), .vdata(bg_vdata),
+    .interlace(obj_interlace), .field(field),
     .range_over(range_over), .time_over(time_over), .pixel(sprite_pixel)
   );
   wire m7_busy;
@@ -106,7 +110,7 @@ module ppu_top (
     .bg12nba(bg12nba), .bg34nba(bg34nba),
     .bg1hofs(bg1hofs), .bg2hofs(bg2hofs), .bg3hofs(bg3hofs), .bg4hofs(bg4hofs),
     .bg1vofs(bg1vofs), .bg2vofs(bg2vofs), .bg3vofs(bg3vofs), .bg4vofs(bg4vofs),
-    .mosaic_on(mosaic[3:0]), .mosaic_line(mosaic_line),
+    .mosaic_on(mosaic[3:0]), .mosaic_line(mosaic_line), .interlace(interlace), .field(field),
     .vaddr(bg_vaddr), .vdata(bg_vdata), .slot_start(slot_start), .load(load), .attr(attr),
     .planes(planes)
   );
@@ -189,7 +193,7 @@ module ppu_top (
 
   ppu_math u_math (
     .clk(clk), .rst(rst), .dot_en(dot_en), .hdot(hdot), .vcnt(vcnt), .overscan(overscan),
-    .inidisp(inidisp), .hires(hires), .cgwsel(cgwsel), .cgadsub(cgadsub),
+    .inidisp(inidisp), .hires(hires || pseudo_hires), .cgwsel(cgwsel), .cgadsub(cgadsub),
     .fixed_colour(fixed_colour), .colour_window(in_win[5]), .main_obj_high(main_index[6]),
     .main_layer(main_layer), .sub_layer(sub_layer),
     .main_direct(main_direct), .main_dcolour(main_dcolour), .sub_direct(sub_direct),

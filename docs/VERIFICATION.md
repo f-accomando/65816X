@@ -74,6 +74,10 @@ A family is the name before the first `_`, for example one video mode. The runne
 each family in turn. All the other scenes follow. A module that is not in the table has no preference.
 Therefore the table changes only the time to find a fault.
 
+Words in the text of a fault put families before those of its module (`PPU_FIRST_BY_TEXT`): `mode 7`
+gives `m7`; `mosaic` and `block` give `mos`; `interlace`, `pseudo`, and `$2133` give `il`, `objil`,
+`pseudo`, and `ov`.
+
 Rule: when you add a module or a family of scenes, add it to `PPU_FIRST_SCENES` and to this table.
 
 ### Parts of the PPU scenes and fault tests
@@ -147,7 +151,7 @@ Check the device numbers in the script against the Lattice datasheet.
 
 ## 5. Results measured on 2026-11-29
 
-In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52. After step P9 of the PPU, the rows
+In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52. After step P10 of the PPU, the rows
 `test`, `ppu`, and the synthesis were measured again. The CI runs the other targets and all faults.
 Older results are in the git history of this file.
 
@@ -160,13 +164,13 @@ Older results are in the git history of this file.
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
 | `make cpu-int` | the core test and the system NMI test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the NMI after 306,962 clocks |
 | `make cpu-mutation` | 32 of 32 faults found |
-| `make ppu` | 323 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 16 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 20 directed and 50 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
-| `make ppu-mutation` | 100 faults; the 14 faults of step P9 fail the scenes of mode 7 |
+| `make ppu` | 371 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 16 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 20 directed and 50 random; screen settings: 18 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
+| `make ppu-mutation` | 110 faults; the 10 faults of step P10 fail the new scenes or the register test |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
-| `make synth-ppu` | PPU alone: 5353 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
+| `make synth-ppu` | PPU alone: 5581 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 | 6078 (7% of the 85F); the system does not use the pixel outputs yet |
+| equivalent LUT4 | 5914 (7% of the 85F); the system does not use the pixel outputs yet |
 | `DP16KD` | 128 (62% of the 85F); yosys puts the decode table in one block |
 | `MULT18X18D` | 2 |
 | `TRELLIS_FF` | 974 |
@@ -271,7 +275,10 @@ The time of one job changes much from run to run.
 Then the PPU fault tests got the order by module of section 1. One run of `main` with this order and
 253 scenes took 9 min 15 s (run 46257756007). The 15 jobs of `ppu-mutation` took 131 to 464 s.
 The 2 jobs of `ppu` took 551 and 425 s. Step P9 added 70 scenes and 14 faults. The workflow now has 4 jobs
-of `ppu` and 13 of `ppu-mutation`.
+of `ppu` and 13 of `ppu-mutation`. Two runs of step P9 then took 16 min 9 s (run 46259621926) and
+14 min 28 s (run 46261019361). The longest job of `ppu-mutation` took 964 and 863 s. Faults of mode 7
+and of the mosaic in `ppu_top` had no first scenes. Since step P10, the words of a fault also choose
+its first scenes (`PPU_FIRST_BY_TEXT`).
 
 ### Order by module, measured on single faults
 

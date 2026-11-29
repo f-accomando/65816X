@@ -1,7 +1,7 @@
 # PPU development plan
 
 Status: proposal. Date: 2026-11-28. This document plans the original PPU (part 1) and the enhanced PPU+ (part 2).
-It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P9 are done. The other steps have not started.
+It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P10 are done. The other steps have not started.
 The open work of the whole system is in [progress/system.md](../progress/system.md).
 
 ## 0. How to read this document
@@ -289,6 +289,22 @@ Check of 2026-11-29 for step P9 (Mode 7):
   gave the video state of 3 pictures. The Verilog and the model give equal pictures. The model
   equals the emulator when its picture moves by one line (223 lines compared, exact colours).
 
+Check of 2026-11-29 for step P10 (screen settings and counters):
+
+- Sources: <https://snes.nesdev.org/wiki/PPU_registers>, <https://snes.nesdev.org/wiki/Backgrounds>,
+  <https://snes.nesdev.org/wiki/Timing> (N), <https://wiki.superfamicom.org/registers> (W), and
+  <https://problemkaputt.de/fullsnes.htm> (F). Parts of W and F were read only as summaries.
+- Overscan: N and F start the vertical blank at line 240. The design uses line 240.
+- Pseudo high resolution: two pages of N give the two screens in different places. The design takes
+  the sub screen for the left pixel, as in the modes 5 and 6.
+- Counter latch: W and F gate it with `$4201` bit 7, and give the change from 1 to 0. N latches at
+  each read. The design keeps the gate of step P3 and adds the change.
+- No source gives these points. The design chose them:
+  - Interlace in modes 5 and 6: row 2v + f. A mosaic block shows its first row.
+  - Sprite interlace: half the height on the screen, row 2r + f, then the vertical mirror.
+  - The sprite interlace is taken at dot 0 of the line of the choice.
+  - Colour math in pseudo high resolution acts as in the modes 5 and 6.
+
 Documents to read for these checks (read only, do not copy text): fullsnes by Martin Korth, anomie's register and timing documents, the SNESdev wiki. Their licenses: to check.
 
 ## 1.6 BRAM and fit
@@ -390,7 +406,18 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - Mutants: wrong sign extension of the scroll; screen-over fill ignored; horizontal flip ignored.
 - Depends on: P4. Risk: high (bit exact arithmetic). Agent: expensive, N=4.
 
-### P10. Interlace, overscan, pseudo-hires, counters
+### P10. Interlace, overscan, pseudo-hires, counters (done)
+- Result: the bits of `$2133` act inside `ppu_top.v`, which lost two inputs. The rows of each field
+  are in `ppu_bgfetch.v` and `ppu_obj.v`, and the latch pin is in `ppu_regs.v`.
+  The scenes are in `sim/ppu_p10scenes.py`.
+- 18 directed and 30 random scenes give equal dumps. The register test checks the latch pin and the
+  overscan.
+- Mutants: 10 new ones. The plan asked for 3.
+- The plan asked for scenes over 2 fields: the directed scenes compare field 0 or field 1.
+- The plan asked for latched counters at 200 random positions: the register test gives random
+  positions, reads, and pin changes.
+- The same agent wrote the Verilog and the model. This check is weaker: see the open work.
+- The first plan of this step:
 - Also the sprite interlace (`$2133` bit 1), moved from step P6.
 - Content: `$2133` bits 0-3 and 6, interlace in modes 5 and 6 [C], 239 lines. Then `$2137` latch, `$213C/$213D` two reads each, `$213F` field, latch flag, PAL bit; input `hv_latch`.
 - Done when: scenes for each `$2133` bit are equal over 2 frames (both fields). `tb_ppu_regs` checks latched counters at 200 random (V, H) positions.

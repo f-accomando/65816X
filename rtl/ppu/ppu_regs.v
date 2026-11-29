@@ -23,7 +23,7 @@ module ppu_regs (
   input vblank,
   input overscan,
   input pal,
-  input hv_gate,             // bit 7 of $4201: 1 lets $2137 latch the counters
+  input hv_gate,             // bit 7 of $4201: 1 lets $2137 latch the counters; 1 to 0 latches
   // render side
   output reg [7:0] inidisp,
   output reg [7:0] bgmode,
@@ -81,7 +81,7 @@ module ppu_regs (
   // ---- latches ----
   reg [7:0] bgofs_latch, bghofs_latch, m7_latch, oam_latch, mul_b;
   reg [8:0] ophct, opvct;
-  reg ophct_byte, opvct_byte, latched, vblank_q;
+  reg ophct_byte, opvct_byte, latched, vblank_q, gate_q;
   reg [7:0] mdr1, mdr2;
 
   // ---- video memory ----
@@ -178,6 +178,9 @@ module ppu_regs (
   always @(posedge clk) begin
     rdata <= rb;
     vblank_q <= vblank;
+    gate_q <= !rst && hv_gate;
+    // the counters latch also when the pin goes from 1 to 0 ($4201 bit 7, or a light gun)
+    if (!rst && gate_q && !hv_gate) begin ophct <= hdot; opvct <= vcnt; latched <= 1'b1; end
     if (rst) begin
       inidisp <= 8'h80; obsel <= 8'd0; bgmode <= 8'd0; mosaic <= 8'd0;
       bg1sc <= 8'd0; bg2sc <= 8'd0; bg3sc <= 8'd0; bg4sc <= 8'd0; bg12nba <= 8'd0; bg34nba <= 8'd0;

@@ -250,7 +250,9 @@ def random_scene(k):
         elif x < 0.9:
             s.at(line, dot, rng.choice((0x212C, 0x212D)), rng.randrange(4))
         else:
-            s.at(line, dot, rng.choice((0x2130, 0x2131, 0x2132, 0x2133)), rng.getrandbits(8) & 0xFB)
+            register = rng.choice((0x2130, 0x2131, 0x2132, 0x2133))
+            value = rng.getrandbits(8) & 0xFB       # of $2133 only the second layer: step P10 has the rest
+            s.at(line, dot, register, value & 0x40 if register == 0x2133 else value)
     return s
 
 

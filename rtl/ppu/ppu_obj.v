@@ -9,8 +9,8 @@
 // A black screen ($2100 bit 7) at dot 0 or at dot 278 gives a line without sprites.
 // A render port does not read in the clk of a write of its memory (a write in a black screen).
 // Then the choice and the fetch wait for the next clk.
-// The sizes ($2101 bits 7-5) and the first sprite of the rotation are taken at dot 0 of the line of
-// the choice. The tile addresses ($2101 bits 4-0) are read during the fetch.
+// The sizes ($2101 bits 7-5), the sprite interlace ($2133 bit 1), and the first sprite of the
+// rotation are taken at dot 0 of the line of the choice. The tile addresses ($2101 bits 4-0) are read during the fetch.
 // Sources and open points: docs/design/ppu-plan.md, section 1.5.
 module ppu_obj (
   input clk,
@@ -28,6 +28,8 @@ module ppu_obj (
   input [7:0] oam_qh,
   input oam_write,              // the sprite memory takes a write: its render port does not read
   input vram_write,             // the same for the video memory
+  input interlace,              // $2133 bit 1: half as high, each field draws one row of two
+  input field,
   output [14:0] vaddr,          // render port of the video memory
   output busy,                  // 1: the sprites use that port
   input [15:0] vdata,           // the word at vaddr, one clk later
@@ -49,6 +51,7 @@ module ppu_obj (
   reg want_a, want_b, kept;     // a read that waits for the end of a write
   reg [6:0] idx_q, first_q;
   reg [2:0] sizes;
+  reg half_line;                // sprite interlace of this line of the choice
   wire [6:0] idx = (line_start ? first_sprite : first_q) + hdot[7:1];
 
   // the render port: word 0 of the sprite (position) in the first clk, then word 1 (tile)
@@ -87,7 +90,9 @@ module ppu_obj (
   wire [7:0] row = vcnt[7:0] - oam_q[15:8];
   wire [7:0] height = 8'd8 << hc;
   wire [9:0] width = 10'd8 << wc;
-  wire in_rows = (row < height);
+  wire in_rows = (row < (half_line ? {1'b0, height[7:1]} : height));
+  // the field of the frame: it changes after dot 0 of line 0, where the first sprite is chosen
+  wire field_now = ((vcnt == 9'd0) && (hdot == 9'd0)) ? !field : field;
   wire [9:0] right_end = {1'b0, x9} + width;
   wire in_columns = (x9 <= 9'd256) || (right_end > 10'd512);
   wire found = s1 && in_rows && in_columns;
@@ -115,7 +120,8 @@ module ppu_obj (
 
   // the row inside the sprite after the vertical mirror: a high sprite mirrors as two squares
   wire [5:0] mirror_mask = (wc_q == 2'd0) ? 6'd7 : (wc_q == 2'd1) ? 6'd15 : (wc_q == 2'd2) ? 6'd31 : 6'd63;
-  wire [5:0] fine_row = oam_q[15] ? (row_q[5:0] ^ mirror_mask) : row_q[5:0];
+  wire [5:0] whole_row = half_line ? {row_q[4:0], field_now} : row_q[5:0];
+  wire [5:0] fine_row = oam_q[15] ? (whole_row ^ mirror_mask) : whole_row;
 
   reg [39:0] list [0:31];       // x 9, row 6, tile 9, attributes 7, width 2, first column 3, number 4
   wire [39:0] entry = {x_q, fine_row, oam_q[8:0], oam_q[15:9], wc_q, first_column, number};
@@ -249,6 +255,7 @@ module ppu_obj (
         slivers <= 9'd0;
         first_q <= first_sprite;
         sizes <= obsel[7:5];
+        half_line <= interlace;
         if (time_pending) time_over <= 1'b1;
         time_pending <= 1'b0;
         if ((vcnt == 9'd0) && !black) begin       // the end of the vertical blank

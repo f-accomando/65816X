@@ -13,6 +13,7 @@
 // A layer takes 2 clk and 1 clk for each word (at most 6). A slot has at least 32 clk.
 // Mosaic: a layer with its bit of $2106 reads the first line of the block (ppu_mosaic.v). The
 // offset table does not change.
+// Interlace ($2133 bit 0) in the modes 5 and 6: line v of field f shows row 2v + f.
 // The registers are read while the sequencer works.
 module ppu_bgfetch (
   input clk,
@@ -28,6 +29,8 @@ module ppu_bgfetch (
   input [9:0] bg1vofs, input [9:0] bg2vofs, input [9:0] bg3vofs, input [9:0] bg4vofs,
   input [3:0] mosaic_on,        // $2106 bits 3 to 0
   input [3:0] mosaic_line,      // the number of this line in its block
+  input interlace,              // $2133 bit 0
+  input field,
   output reg [14:0] vaddr,     // render port of the video memory
   input [15:0] vdata,           // the word at vaddr, one clk later
   output slot_start,            // the first clk of a slot: the layers take over the fetched tile
@@ -92,7 +95,11 @@ module ppu_bgfetch (
 
   // ---- map address: for the current layer, or for the offset table in background 3 ----
   wire [9:0] px = {1'b0, column, 3'b000} + {coarse, 3'b000};
-  wire [9:0] py = {1'b0, line} + vscroll;
+  // with interlace, the 512 modes have 448 rows: each field draws one row of two. A mosaic block
+  // shows its first row in both fields.
+  wire double_down = hires && interlace;
+  wire [9:0] down_line = double_down ? {line, field && !blocks} : {1'b0, line};
+  wire [9:0] py = down_line + vscroll;
   wire [5:0] left_column = column - 6'd1;
   wire [9:0] ox = {1'b0, left_column, 3'b000} + {bg3hofs[9:3], 3'b000};
   wire [9:0] oy = bg3vofs + ((phase == 3'd0) ? 10'd0 : 10'd8);

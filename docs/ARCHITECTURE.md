@@ -137,7 +137,8 @@ value, as on the real chip. A division by 0 gives the quotient `$FFFF` and the d
 | Vertical blank | from line 225 (240 with overscan) to the end of the frame |
 | Horizontal blank | from dot 274 to the end of dot 0 |
 
-The system uses NTSC without interlace and without overscan. `$2133` is stored but does not act yet. The sources of the values are in [design/ppu-plan.md](design/ppu-plan.md), section 1.5.
+The system uses NTSC. `$2133` selects interlace (bit 0), sprite interlace (bit 1), overscan (bit 2),
+and pseudo high resolution (bit 3). The sources of the values are in [design/ppu-plan.md](design/ppu-plan.md), section 1.5.
 
 ## PPU registers
 
@@ -231,7 +232,10 @@ and the colour math.
 - The 5A22 has no automatic controller read (`$4218-$421F`).
 - Here, a DMA from WRAM to `$2180` copies the data. On the real SNES it does not work (fix in phase F7).
 - The APU is a placeholder.
-- No sprite interlace (`$2133` bit 1): step P10.
+- No source gives the rows of each field in interlace. In modes 5 and 6, line v of field f shows
+  row 2v + f. A sprite with interlace shows row 2r + f of its line r.
+- Pseudo high resolution takes the left pixel from the sub screen. The sources differ.
+- The test bench of the system keeps 224 lines of a picture.
 - The priority rotation of the sprites takes the sprite from `$2102`. The real chip uses its
   internal address, which later writes can move.
 - A black screen between dot 0 and dot 278 does not stop the sprite unit.

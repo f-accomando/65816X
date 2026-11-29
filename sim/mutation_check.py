@@ -250,6 +250,18 @@ PPU_MUTANTS = [
     ('ppu_top', "{1'b0, m7_two[6:0]} : m2;", "m7_two : m2;", "mode 7: bit 7 is part of the colour of layer 2"),
     ('ppu_top', "wire extbg = mode7 && setini[6];", "wire extbg = mode7;", "mode 7: layer 2 without $2133 bit 6"),
     ('ppu_prio', "(mode == 3'd4) || (mode == 3'd7);", "(mode == 3'd4);", "mode 7: no direct colour, 4-bit numbers"),
+    ('ppu_bgfetch', "{line, field && !blocks}", "{line, 1'b0}", "interlace: both fields show the even rows"),
+    ('ppu_bgfetch', "{line, field && !blocks}", "{line, field}", "interlace: a mosaic block shows the row of the field"),
+    ('ppu_bgfetch', "wire double_down = hires && interlace;", "wire double_down = interlace;",
+     "interlace: the rows double in all modes"),
+    ('ppu_obj', "(half_line ? {1'b0, height[7:1]} : height)", "height", "sprite interlace: sprites stay as high"),
+    ('ppu_obj', "{row_q[4:0], field_now}", "{row_q[4:0], 1'b0}", "sprite interlace: both fields show the even rows"),
+    ('ppu_obj', "? !field : field;", "? field : field;", "sprite interlace: the first sprite takes the old field"),
+    ('ppu_top', "wire overscan = setini[2];", "wire overscan = 1'b0;", "$2133 gives no overscan"),
+    ('ppu_top', ".hires(hires || pseudo_hires)", ".hires(hires)", "no pseudo high resolution"),
+    ('ppu_regs', "if (!rst && gate_q && !hv_gate)", "if (!rst && !gate_q && hv_gate)",
+     "the counters latch when the pin goes up"),
+    ('ppu_regs', "gate_q <= !rst && hv_gate;", "gate_q <= 1'b0;", "the latch pin latches nothing"),
 ]
 PPU_BENCHES = ['tb_ppu_timing']
 
@@ -274,6 +286,28 @@ PPU_FIRST_SCENES = {
     'ppu_blend': ('math', 'cw', 'win'),
     'ppu_math': ('math', 'cw', 'backdrop', 'm5', 'm6'),
 }
+
+# Words of the text of a fault, and the families that find such a fault: they come before the
+# families of its module. A function of a later step often changes an old module, for example
+# ppu_top: its scenes then come first.
+PPU_SCREEN = ('il', 'objil', 'pseudo', 'ov')
+PPU_FIRST_BY_TEXT = (
+    ('mode 7', ('m7',)),
+    ('block', ('mos',)),
+    ('mosaic', ('mos',)),
+    ('interlace', PPU_SCREEN),
+    ('pseudo', PPU_SCREEN),
+    ('$2133', PPU_SCREEN),
+)
+
+
+def first_scenes(module, text):
+    """The first families and scenes of a fault: from the words of its text, then from its module."""
+    wanted = []
+    for word, families in PPU_FIRST_BY_TEXT:
+        if word in text:
+            wanted += [family for family in families if family not in wanted]
+    return tuple(wanted) + tuple(entry for entry in PPU_FIRST_SCENES.get(module, ()) if entry not in wanted)
 
 # faults that the demo ROM on the full system must find (make demo-mutation, needs iverilog)
 DEMO_MUTANTS = [
@@ -336,12 +370,12 @@ def in_turn(paths):
     return [path for turn in itertools.zip_longest(*families.values()) for path in turn if path]
 
 
-def scene_order(paths, module=None):
-    """The order of the scenes for a fault of `module`. The directed scenes come before the random
-    ones. In each of these two groups, the scenes of PPU_FIRST_SCENES[module] come first. Each part
+def scene_order(paths, module=None, text=''):
+    """The order of the scenes for a fault of `module` with this text. The directed scenes come
+    before the random ones. In each of these two groups, the scenes of first_scenes(module, text) come first. Each part
     takes one scene of each family in turn, so a fault that only one mode shows is found early. The
     result holds each scene of paths once: the order changes only the time to find a fault."""
-    wanted = PPU_FIRST_SCENES.get(module, ())
+    wanted = first_scenes(module, text)
 
     def place(path):
         """The index in `wanted` of the scene or of its family; len(wanted) if it is not there."""
@@ -358,12 +392,13 @@ def scene_order(paths, module=None):
     return [path for group in groups for path in in_turn(group)]
 
 
-def ppu_tests(files, work, scene_files, module=None):
+def ppu_tests(files, work, scene_files, module=None, text=''):
     """All the tests of the PPU on these sources, one tuple for each. For sources with a fault in
     `module`, the tests that probably find it come first. Without a module (no fault), the long
     bench comes first."""
     jobs = ppu_run.scene_jobs(files, os.path.join(work, 'ppu'),
-                              scenes=scene_order(scene_files, module), all_patterns=False)
+                              scenes=scene_order(scene_files, module, text),
+                              all_patterns=False)
     scenes = [('scene', job) for job in jobs]
     registers = [('registers', files, work)]
     benches = [('bench', files, bench, work) for bench in PPU_BENCHES]
@@ -475,7 +510,7 @@ def run_ppu(shard=(1, 1)):
 
     def prepare(item):
         mutant, (faulty, folder) = item
-        return Fault(mutant[3], folder, ppu_tests(faulty, folder, scene_files, mutant[0]))
+        return Fault(mutant[3], folder, ppu_tests(faulty, folder, scene_files, mutant[0], mutant[3]))
 
     faults = list(in_parallel(ThreadPoolExecutor, prepare, chosen))    # compiles the scene player
     if parts > 1:

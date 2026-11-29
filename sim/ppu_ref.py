@@ -100,9 +100,11 @@ class Ppu:
         self.ophct = self.opvct = 0x1FF
         self.ophct_byte = self.opvct_byte = 0
         self.latched = 0
+        self.gate = 1                          # the latch pin: $4201 bit 7
         self.mdr1 = self.mdr2 = 0
         # position, given by the timing unit
         self.v = self.h = self.field = self.pal = 0
+        self.vblank = False
         # sprites: the chosen ones, the pixels of the next line and of this line, the flags
         self.obj_chosen = []
         self.obj_next, self.obj_now = {}, {}
@@ -116,12 +118,23 @@ class Ppu:
         self.before = None
 
     # ---- position ----
+    def last_line(self):
+        """The last line of the picture: 224, or 239 with overscan ($2133 bit 2)."""
+        return 239 if self.setini & 4 else 224
+
     def in_vblank(self):
-        return self.v >= 225                   # overscan comes with step P10
+        return self.vblank                     # set at the start of a line
+
+    def set_gate(self, gate):
+        """The latch pin. From 1 to 0 it latches the counters."""
+        if self.gate and not gate:
+            self.ophct, self.opvct, self.latched = self.h, self.v, 1
+        self.gate = gate
 
     def position(self, v, h, field=0, pal=0):
         was = self.in_vblank()
         self.v, self.h, self.field, self.pal = v, h, field, pal
+        self.vblank = v > self.last_line()
         if self.in_vblank() and not was and not self.inidisp & 0x80:
             self.reload_oam()
 
@@ -151,7 +164,7 @@ class Ppu:
         if r in SIMPLE:
             setattr(self, SIMPLE[r], data)
         elif r == 0x00:
-            if self.v == 225 and self.inidisp & 0x80:      # first line of the vertical blank
+            if self.v == self.last_line() + 1 and self.inidisp & 0x80:      # first line of the vertical blank
                 self.reload_oam()
             self.inidisp = data
         elif r == 0x02:
@@ -224,8 +237,9 @@ class Ppu:
                 self.col_b = data & 31
 
     # ---- reads ----
-    def read(self, addr, gate=1):
-        """gate: bit 7 of $4201, which lets the counters latch."""
+    def read(self, addr, gate=None):
+        """gate: bit 7 of $4201, which lets the counters latch. Without it: the pin (set_gate)."""
+        gate = self.gate if gate is None else gate
         r = addr - 0x2100
         if r in (0x34, 0x35, 0x36):
             product = signed(self.m7a, 16) * signed(self.mul_b, 8) & 0xFFFFFF
@@ -306,14 +320,15 @@ class Ppu:
         for k in range(128):
             s = self.sprite((first + k) & 127)
             row = (line - s['y']) & 255
-            if row >= s['height']:
+            interlace = (self.setini >> 1) & 1       # sprite interlace: half as high
+            if row >= s['height'] >> interlace:
                 continue
             if not (s['x'] <= 256 or s['x'] + s['width'] > 512):      # fully left or right of the screen
                 continue
             if len(chosen) == OBJ_RANGE:
                 self.obj_range_dot = 2 * k
                 break
-            s['row'] = row
+            s['row'] = 2 * row + self.field if interlace else row
             chosen.append(s)
         self.obj_chosen = chosen
         self.obj_time_pending = sum(len(self.sliver_places(s)) for s in chosen) > OBJ_TILES
@@ -358,7 +373,7 @@ class Ppu:
         return pixels
 
     def sprite_dot(self, v, h):
-        """The work of the sprite unit at the start of dot h of line v (224 visible lines)."""
+        """The work of the sprite unit at the start of dot h of line v."""
         black = bool(self.inidisp & 0x80)
         if h == 0:
             self.obj_now, self.obj_next = self.obj_next, {}
@@ -367,7 +382,7 @@ class Ppu:
             if v == 0 and not black:           # the end of the vertical blank
                 self.range_over = self.time_over = 0
             self.obj_chosen, self.obj_range_dot = [], None
-            if v < 224 and not black:
+            if v < self.last_line() and not black:
                 self.choose_sprites(v)
         if h == self.obj_range_dot:
             self.range_over = 1
@@ -426,6 +441,8 @@ class Ppu:
             half = 0                           # 512 modes: the left pixel of the pair
         hofs, vofs = self.scrolls(n, x)
         px = (x + hofs) & 0x3FF
+        if hires and self.setini & 1:          # interlace in the 512 modes: row 2v + field
+            line = 2 * line + (0 if self.mosaic & (1 << n) else self.field)
         py = (line + vofs) & 0x3FF
         entry = self.map_word(n, px, py)
         tile, palette, priority = entry & 0x3FF, (entry >> 10) & 7, (entry >> 13) & 1
@@ -580,7 +597,7 @@ class Ppu:
     def pixel(self, x, line):
         """(left colour, right colour, brightness, main layer + 8 with math, sub layer)."""
         bright = self.inidisp & 15
-        hires = (self.bgmode & 7) in HIRES_MODES
+        hires = (self.bgmode & 7) in HIRES_MODES or bool(self.setini & 8)     # pseudo hires: $2133 bit 3
         window = self.windows(x)
         hidden = sum(1 << n for n in range(5) if window[n])
         main, main_layer = self.screen(x, line, self.tm & ~(self.tmw & hidden), 1)
@@ -628,11 +645,17 @@ def render(scene, root=ppu_scenes.ROOT, flags=None):
     at = {}
     for v, h, a, d in scene['writes']:
         at.setdefault((v, h), []).append((a, d))
-    last_visible = 224                 # overscan comes with step P10
     lines = []
     for frame in range(scene['compare'] + 1):
-        for v in range(ppu_scenes.LINES[scene['region']]):
+        ppu.field = frame & 1
+        v = -1
+        while True:
+            # with interlace, field 0 has one line more
+            if v >= ppu_scenes.LINES[scene['region']] - 1 + (ppu.setini & 1 and not ppu.field):
+                break
+            v += 1
             ppu.v = v
+            ppu.vblank = v > ppu.last_line()
             if v == 1:                         # the first line of the picture starts the blocks
                 ppu.mosaic_start = 1
             row = []
@@ -641,7 +664,7 @@ def render(scene, root=ppu_scenes.ROOT, flags=None):
                 ppu.sprite_dot(v, h)
                 if flags is not None and frame == scene['compare'] and before != (ppu.range_over, ppu.time_over):
                     flags.append("%d %d %d %d" % (v, h, ppu.range_over, ppu.time_over))
-                if 1 <= v <= last_visible and FIRST_DOT <= h < FIRST_DOT + WIDTH:
+                if 1 <= v <= ppu.last_line() and FIRST_DOT <= h < FIRST_DOT + WIDTH:
                     left, right, bright, main, sub = ppu.pixel(h - FIRST_DOT, v)
                     row += ["%s:%x:%d:%d" % (format(colour, '015b'), bright, main, sub) for colour in (left, right)]
                 for a, d in at.get((v, h), []):
@@ -679,6 +702,11 @@ def register_stimulus(seed, count):
         value = ppu.read(a)
         out.append("R %x %x" % (a, value))
         done[0] += 1
+
+    def pin():
+        gate = int(rng.random() < 0.6)
+        ppu.set_gate(gate)
+        out.append("H %x" % gate)
 
     def check():
         for n, name in enumerate(REGISTERS):
@@ -742,6 +770,8 @@ def register_stimulus(seed, count):
             move()
         if rng.random() < 0.25:
             screen(rng.random() < 0.5)
+        if rng.random() < 0.15:
+            pin()
         rng.choice((vram_burst, oam_burst, cg_burst, mixed, mixed))()
         if done[0] // 200 > checks:
             checks = done[0] // 200

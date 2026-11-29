@@ -29,6 +29,17 @@ RTL = rtl_files()
 def module_name(path):
     return os.path.splitext(os.path.basename(path))[0]
 
+def shard_of(text):
+    """The text "k/n" as the pair (k, n)."""
+    try:
+        part, parts = (int(number) for number in text.split('/'))
+    except ValueError:
+        part = parts = 0
+    if not 1 <= part <= parts:
+        raise SystemExit("a shard is <k>/<n> with 1 <= k <= n, not " + repr(text))
+    return part, parts
+
+
 def jobs():
     """Number of tests that the runners start at the same time. The environment variable SIM_JOBS
     sets it; without it, one for each processor that this process can use."""

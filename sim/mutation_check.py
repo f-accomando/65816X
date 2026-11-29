@@ -426,17 +426,6 @@ def run_ppu(shard=(1, 1)):
     return 1 if missed else 0
 
 
-def shard_of(text):
-    """The text "k/n" as the pair (k, n)."""
-    try:
-        part, parts = (int(number) for number in text.split('/'))
-    except ValueError:
-        part = parts = 0
-    if not 1 <= part <= parts:
-        raise SystemExit("a shard is <k>/<n> with 1 <= k <= n, not " + repr(text))
-    return part, parts
-
-
 def cpu_bench(sources, work, vectors):
     """Compile the CPU test bench with these sources; return the number of failing vectors."""
     root = run_tests.ROOT
@@ -569,7 +558,7 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['--ppu']:
         sys.exit(run_ppu())
     if sys.argv[1:3] == ['--ppu', '--shard'] and len(sys.argv) == 4:
-        sys.exit(run_ppu(shard_of(sys.argv[3])))
+        sys.exit(run_ppu(run_tests.shard_of(sys.argv[3])))
     if sys.argv[1:] == ['--demo']:
         sys.exit(run_demo())
     if sys.argv[1:]:                           # do not run another list than the one asked for

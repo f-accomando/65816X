@@ -56,7 +56,10 @@ scenes come first: one directed scene of each family in turn, then the random sc
 name before the first `_`, for example one video mode. The line of a found fault names the test that
 found it. A fault is missed only when all its tests pass.
 
-### Parts of the PPU fault tests
+### Parts of the PPU scenes and fault tests
+
+`make ppu PPU_SHARD=<k>/<n>` runs each `n`-th scene, from the `k`-th. The `n` parts together are the
+full list.
 
 `make ppu-mutation PPU_SHARD=<k>/<n>` runs the part `k` of `n`. The part holds each `n`-th fault and
 each `n`-th test without a fault, from the `k`-th. The `n` parts together are the full lists. The
@@ -73,8 +76,8 @@ Its jobs run at the same time.
 | `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `manual-check`, `synth` | `demo-picture`, `manual`, `sintesi` |
 | `cpu` | `cpu`, `cpu-int`, `cpu-mutation` | `pagella-cpu` |
 | `unit` | `unit` | none |
-| `ppu` | `ppu` | `ppu-pictures` |
-| `ppu-mutation` (12 jobs) | `ppu-mutation`, one part in each job | none |
+| `ppu` (2 jobs) | `ppu`, one part in each job | `ppu-pictures-0`, `ppu-pictures-1` |
+| `ppu-mutation` (15 jobs) | `ppu-mutation`, one part in each job | none |
 
 Put each target of `check` in exactly one job. The job `ppu-mutation` is a matrix: the number and the
 count of its jobs give `PPU_SHARD`. To change the number of parts, change only the list `part`.
@@ -222,7 +225,10 @@ Step P6 added 50 scenes and 18 faults, and used 5 parts. Two runs of 2026-11-29 
 | `system` | 262 and 342 |
 
 Rule: if a job of `ppu-mutation` takes more than 6 min, add parts. Step P7 added 76 scenes and 18
-faults, and raised the number of parts to 12. The job `ppu` is not divided in parts.
+faults, and raised the number of parts to 12. A run then took 19 min 8 s (run 46229145330). One job
+took 1143 s: no directed scene found the fault "mode 4 ignores bit 15 of the offset". The directed
+scenes with an offset table did not set `$2109`, so the PPU did not read their table. They set it now,
+and two of them find the fault. The scenes of `ppu` now have 2 parts, and the faults 15 parts.
 
 The CI runs on `ubuntu-24.04` with Icarus Verilog 12.0 and Yosys 0.33. The simulation and CPU
 results are equal to the local results. The synthesis counts differ: after step C6, Yosys 0.33

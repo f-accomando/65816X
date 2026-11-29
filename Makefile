@@ -58,17 +58,19 @@ ppu-unit:
 	$(VVP) -n build/tb_ppu_timing.vvp
 	$(PY) sim/ppu_regs_run.py
 
+# PPU_SHARD=<k>/<n> runs only the part k of n of "ppu" and of "ppu-mutation". The CI runs all the
+# parts, each in its own job.
+PPU_SHARD ?=
+
 # Scenes of the PPU: the RTL against the reference model, pictures in build/ppu (needs iverilog)
 ppu:
-	$(PY) sim/ppu_run.py
+	$(PY) sim/ppu_run.py $(if $(PPU_SHARD),--shard $(PPU_SHARD))
 
 # writes the CRC lists of the scenes from the model: check the difference before you keep it
 ppu-update:
 	$(PY) sim/ppu_run.py --update
 
 # Faults in the PPU: its benches must find each one (needs iverilog).
-# PPU_SHARD=<k>/<n> runs only the part k of n. The CI runs all the parts, each in its own job.
-PPU_SHARD ?=
 ppu-mutation:
 	$(PY) sim/mutation_check.py --ppu $(if $(PPU_SHARD),--shard $(PPU_SHARD))
 

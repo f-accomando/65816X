@@ -5,7 +5,8 @@ sim/ppu_winscenes.py make in build/ppu/gen/.
 
 For each scene: the RTL dump must equal the model dump, and each line of the model dump must have
 the CRC32 of tests/ppu/<name>.expect. The pictures are in build/ppu/<name>.png.
-Option --update writes the .expect files from the model: check the difference before you keep it."""
+Option --update writes the .expect files from the model: check the difference before you keep it.
+Option --shard <k>/<n> runs only each n-th scene, from the k-th: the n parts are the full list."""
 import os, subprocess, sys, zlib
 from concurrent.futures import ProcessPoolExecutor
 import ppu_bgscenes, ppu_cmp, ppu_objscenes, ppu_ref, ppu_scenes, ppu_winscenes
@@ -141,9 +142,15 @@ def scene_jobs(sources, work, update=False, all_patterns=True, scenes=None):
     return jobs
 
 
-def run(update=False):
-    """All the scenes, run_tests.jobs() at a time. Return the number of failing scenes."""
+def run(update=False, shard=(1, 1)):
+    """The scenes of the part shard (all of them without parts), run_tests.jobs() at a time. Return
+    the number of failing scenes."""
+    part, parts = shard
     jobs = scene_jobs(None, BUILD, update)
+    if parts > 1:
+        total = len(jobs)
+        jobs = jobs[part - 1::parts]
+        print("PPU scenes, part %d of %d: %d of %d scenes" % (part, parts, len(jobs), total), flush=True)
     fails = 0
     with ProcessPoolExecutor(max_workers=run_tests.jobs()) as pool:
         for name, lines, patterns, problems in pool.map(one_scene, jobs):
@@ -156,6 +163,14 @@ def run(update=False):
 
 
 if __name__ == '__main__':
-    fails = run(update='--update' in sys.argv[1:])
+    args = sys.argv[1:]
+    shard = (1, 1)
+    if '--shard' in args:
+        at = args.index('--shard')
+        shard = run_tests.shard_of(''.join(args[at + 1:at + 2]))
+        del args[at:at + 2]
+    if args not in ([], ['--update']):        # do not run another list than the one asked for
+        raise SystemExit("unknown options: " + " ".join(args))
+    fails = run(update=bool(args), shard=shard)
     print("PPU scenes: %s" % ('PASS' if not fails else '%d FAILED' % fails))
     sys.exit(1 if fails else 0)

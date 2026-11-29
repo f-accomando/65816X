@@ -230,6 +230,7 @@ def directed_scenes():
 
 def offset_table(s, entry):
     """The map of background 3 as the offset table: entry(column, row) for the rows 0 and 1."""
+    s.set(0x2109, MAP_BASE[2] >> 10 << 2)          # the video part reads the table through $2109
     for row in range(2):
         for column in range(32):
             s.vram[MAP_BASE[2] + 32 * row + column] = entry(column, row)

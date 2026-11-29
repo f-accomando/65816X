@@ -39,7 +39,7 @@ Verification done (measured, `make check`):
 - `make demo`: a ROM of the project runs on the full system and shows the expected picture. `make run` runs a small LoROM.
 - `make unit`: no differences.
 - `make cpu`: all 256 opcodes, cycle by cycle. `make cpu-int`: the interrupt tests pass. The public vectors run locally with `make cpu-public`.
-- `make cpu-mutation`: 32 of 32 faults found.
+- `make cpu-mutation`: 39 of 39 faults found.
 - yosys synthesis: 128 BRAM blocks; about 5,700 LUT with Yosys 0.52.
 - The CI on GitHub passes.
 
@@ -152,7 +152,7 @@ about 20-30k triangles for each frame. Cel-shaded look: toon table (~1k LUT), 2-
 
 1. Verification with real tools: `make iverilog`, `make synth`, and the CI done; remaining: nextpnr (real frequency).
 2. Done (2026-11-28): sequential dividers.
-3. Interrupts: done (2026-11-28). The H and V timer IRQ of the 5A22 is still missing.
+3. Interrupts: done (2026-11-28). The H and V timer IRQ of the 5A22: done (2026-11-29).
 4. Done (2026-11-28): full opcode set and verification with test vectors for each instruction (public 65816 suites, if available) and with the reference of section 8.
 5. Prefetch and one clock with enable for the 6/8/12 master clock cycles.
 6. Real memory: SDRAM controller, ROM from SD, boot ROM overlay.
@@ -238,8 +238,8 @@ Questions 2 and 3 block F8 and F10; question 4 blocks the import of third-party 
 ## 10. Suggested next step
 
 The work rules are in `CLAUDE.md`, and the open work is in `docs/progress/`. The CPU waits for the decisions of
-`docs/design/cpu-extensions.md`. Steps P1 to P10 of the PPU plan (`docs/design/ppu-plan.md`) are done.
-The next step of the PPU is P11.
+`docs/design/cpu-extensions.md`. Steps P1 to P11 of the PPU plan (`docs/design/ppu-plan.md`) are done.
+The next step of the PPU is P12.
 Criteria for each step:
 - The affected targets pass, and the CI of the branch is green.
 - Each new function has a check and at least one fault in `sim/mutation_check.py`.

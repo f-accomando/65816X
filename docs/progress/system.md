@@ -18,10 +18,10 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Assembler**: `sim/asm.py` knows only part of the instructions and addressing modes of the core.
 - **Test programs**: try free test ROMs with `make run` (ask the owner before a download). Record
   what stops each one. The loader accepts only LoROM files of up to 64 KB.
-- **IRQ timers**: the H and V timers of the 5A22 (`$4207-$420A`) and their IRQ.
+- **Timer IRQ**: find on a chip the delay from the dot to the IRQ ([ppu-plan.md](../design/ppu-plan.md),
+  section 1.5).
 - **F1b**: minimal board top, pins, nextpnr in the CI. It depends on the choice of the board.
-- **PPU**: do step P11 of [ppu-plan.md](../design/ppu-plan.md): the H and V interrupts of the 5A22
-  and `$4212`. The owner answered Q1. Q2-Q10 are open.
+- **PPU**: do step P12 of [ppu-plan.md](../design/ppu-plan.md): HDMA. The owner answered Q1. Q2-Q10 are open.
 - **Mode 7**: find on a chip the field with `$211A` bit 7 clear, and the product during the picture
   ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Colour math and mosaic**: have a second agent check the steps P7 and P8 against the sources, as

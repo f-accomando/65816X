@@ -8,6 +8,7 @@ rtl/cpu/c816_alu.v
 rtl/cpu/c816_addr.v
 rtl/cpu/c816_ext.v
 rtl/cpu/c816_core.v
+rtl/s5a22_timer.v
 rtl/s_cpu_5a22.v
 rtl/ppu/ppu_timing.v
 rtl/ppu/ppu_cgram.v

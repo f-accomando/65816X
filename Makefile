@@ -24,10 +24,14 @@ cpu-int: rom.hex
 	$(VVP) -n build/tb_cpu_int.vvp
 	$(IVERILOG) -g2012 -s tb_snes_nmi -o build/tb_snes_nmi.vvp $(RTL) tb/tb_snes_nmi.v
 	$(VVP) -n build/tb_snes_nmi.vvp
+	$(PY) sim/asm.py tests/irq_program.asm build/irq.hex
+	$(IVERILOG) -g2012 -s tb_snes_irq -o build/tb_snes_irq.vvp $(RTL) tb/tb_snes_irq.v
+	$(VVP) -n build/tb_snes_irq.vvp
 
 # Faults in the new core: the CPU test bench must find each one (needs iverilog)
 cpu-mutation: rom.hex
 	$(PY) sim/mutation_check.py --cpu
+	$(PY) sim/mutation_check.py --irq
 
 # Assembla il programma di collaudo in rom.hex (letto da cart_rom.v con $$readmemh)
 rom: rom.hex

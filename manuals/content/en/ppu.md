@@ -987,7 +987,7 @@ The enhanced video acts only in extended mode. It is **[to be developed]** and a
 
 | Resource, video part alone | Measured on 2026-11-29 |
 |---|---|
-| Logic (equivalent LUT4), yosys 0.52 | 5,581 |
+| Logic (equivalent LUT4), yosys 0.52 | 5,605 |
 | Block RAM | 36 |
 | Multipliers | 2 |
 

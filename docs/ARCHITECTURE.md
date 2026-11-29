@@ -43,7 +43,7 @@ The reference model for `make unit` is `tb/wram_ref.v`.
 | `$2100-$213F` | PPU registers: writes `$2100-$2133`, reads `$2134-$213F` (see "PPU registers") |
 | `$2140-$217F` | APU ports (mirrored every 4 bytes) |
 | `$2180-$2183` | WRAM port (data and 17-bit address with auto-increment) |
-| `$4200-$421F` | 5A22 registers: NMITIMEN, mul/div, `$420B` MDMAEN, `$4210/$4212` status |
+| `$4200-$421F` | 5A22 registers: NMITIMEN, timer `$4207-$420A`, mul/div, `$420B` MDMAEN, `$4210-$4212` status |
 | `$4300-$437F` | DMA registers for each channel (`$43x0-$43x6`) |
 | `$5F00-$5FFF` | **SNES+ extensions**: `$5F00` ID (`$58`), `$5F01` mode (0 SNES, 1 accelerated, 2 extended), `$5F02` speed, `$5F03` version of the CPU extensions (`$02`) |
 | `$8000-$FFFF` | LoROM ROM |
@@ -82,8 +82,10 @@ All 256 opcodes run, with the cycle counts of the real chip.
   the 8 cycles of the interrupt (7 in emulation mode).
 - The first instruction of a handler always runs. `CLI`, `SEI`, and `PLP` act one instruction later.
 - `WAI` waits for a request. With I = 1, an IRQ ends the wait without an interrupt. `STP` waits for reset.
-- In the system, the vertical blank gives the NMI when `$4200` bit 7 is 1. The IRQ input is not
-  connected: the H and V timers do not exist.
+- In the system, the vertical blank gives the NMI when `$4200` bit 7 is 1. The flag of `$4210`
+  also clears at the end of the vertical blank.
+- `s5a22_timer.v` gives the IRQ of `$4200` bits 5-4. It checks the position of the PPU in the first
+  clock of each dot. A read of `$4211` or a write that turns the timer off clears the flag.
 
 ### Enhanced extensions through `WDM #sub`
 
@@ -221,7 +223,9 @@ and the colour math.
 
 ## Known limits
 
-- No `ABORT`. No IRQ from the system: the H and V timers of the 5A22 do not exist.
+- No `ABORT`.
+- The timer IRQ comes with its dot. The sources give no delay of the real chip. `$4212` bit 0 (the
+  controller read) is always 0.
 - Interrupt sampling and the wake up of `WAI` can differ from the real chip by a cycle.
 - The cycle counts match the real chip for all opcodes. The 6/8/12 master clocks of the original bus are not emulated.
 - The reset sequence (7 cycles) follows the data sheet and was not compared with a chip.

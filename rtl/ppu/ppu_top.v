@@ -16,6 +16,11 @@ module ppu_top (
   output [7:0] rdata,
   output hit,
   output vblank,
+  // position, for the timer of the 5A22
+  output [8:0] pos_dot,
+  output [8:0] pos_line,
+  output pos_new,       // first clk of a new dot
+  output pos_hblank,
   // pixel stream, one pulse for each visible dot (ppu_math.v)
   output pix_valid,
   output [8:0] pix_x,
@@ -36,6 +41,11 @@ module ppu_top (
   wire [10:0] hclk;
   wire [8:0] hdot, vcnt;
   wire field, dot_en, hblank, frame_start;
+
+  assign pos_dot = hdot;
+  assign pos_line = vcnt;
+  assign pos_new = dot_en;
+  assign pos_hblank = hblank;
 
   ppu_timing u_timing (
     .clk(clk), .rst(rst), .mce(mce), .pal(pal), .interlace(interlace), .overscan(overscan),

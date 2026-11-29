@@ -1,6 +1,6 @@
 // s_cpu_5a22.v - equivalente del Ricoh 5A22: core + registri $42xx + DMA ($43xx)
 // Moltiplicazione e divisione: un bit per ciclo di CPU, 8 e 16 cicli come l'originale; il
-// risultato letto prima e' quello parziale. Semplificazioni:
+// risultato letto prima e' quello parziale. Timer H/V: s5a22_timer.v. Semplificazioni:
 // DMA generale con modi 0-7 (niente HDMA), registri joypad assenti.
 module s_cpu_5a22 (
   input clk,
@@ -12,6 +12,11 @@ module s_cpu_5a22 (
   output [7:0] bus_wdata,
   input [7:0] bus_rdata,
   input vblank,
+  // position of the picture, for the timer
+  input hblank,
+  input dot_en,
+  input [8:0] hdot,
+  input [8:0] vcnt,
   output reg [7:0] regs_rdata,
   output regs_hit,
   output [15:0] dbg_pc,
@@ -21,6 +26,7 @@ module s_cpu_5a22 (
   output dbg_illegal
 );
   wire [23:0] c_addr;
+  wire timeup;
   wire c_rd, c_wr;
   wire [7:0] c_wdata;
   reg dma_pending, dma_active;
@@ -29,7 +35,7 @@ module s_cpu_5a22 (
   // the core stops at the next CPU cycle while halt = 1, also inside an instruction
   wire c_vda, c_vpa, c_sync, c_cyc_end;
   c816_core u_core (
-    .clk(clk), .rst(rst), .halt(halt), .bus_wait(1'b0), .ext_en(ext_en), .nmi(nmi_flag && nmitimen[7]), .irq(1'b0),
+    .clk(clk), .rst(rst), .halt(halt), .bus_wait(1'b0), .ext_en(ext_en), .nmi(nmi_flag && nmitimen[7]), .irq(timeup),
     .din(bus_rdata), .addr(c_addr), .rd(c_rd), .wr(c_wr), .wdata(c_wdata),
     .vda(c_vda), .vpa(c_vpa), .sync(c_sync), .cyc_end(c_cyc_end), .dbg_illegal(dbg_illegal),
     .dbg_pc(dbg_pc), .dbg_a(dbg_a), .dbg_x(dbg_x), .dbg_y(dbg_y)
@@ -105,7 +111,8 @@ module s_cpu_5a22 (
     if (bus_addr[15:5] == 11'h210) begin
       case (bus_addr[4:0])
         5'h10: rb = {nmi_flag, 3'b000, 4'h2};
-        5'h12: rb = {vblank, 7'h00};
+        5'h11: rb = {timeup, 7'h00};
+        5'h12: rb = {vblank, hblank, 6'h00};       // bit 0, the joypad read, is always 0
         5'h14: rb = rddiv[7:0];
         5'h15: rb = rddiv[15:8];
         5'h16: rb = rdmpy[7:0];
@@ -126,6 +133,15 @@ module s_cpu_5a22 (
     end
   end
 
+  // ---- H and V timer: $4207-$420A, $4211 ----
+  reg [8:0] htime, vtime;
+  wire wr_4200 = bus_wr && bus_addr[22] == 1'b0 && bus_addr[15:0] == 16'h4200;
+  s5a22_timer u_timer (
+    .clk(clk), .rst(rst), .dot_en(dot_en), .hdot(hdot), .vcnt(vcnt), .mode(nmitimen[5:4]),
+    .htime(htime), .vtime(vtime), .off(wr_4200 && bus_wdata[5:4] == 2'd0),
+    .ack(bus_rd && bus_addr[22] == 1'b0 && bus_addr[15:0] == 16'h4211), .timeup(timeup)
+  );
+
   always @(posedge clk) begin
     regs_rdata <= rb;
     if (rst) begin
@@ -133,10 +149,11 @@ module s_cpu_5a22 (
       dch <= 3'd0; dph <= 1'b0; dpat <= 2'd0;
       wrmpya <= 8'd0; wrdiv_l <= 8'd0; wrdiv_h <= 8'd0; rddiv <= 16'd0; rdmpy <= 16'd0;
       alu_shift <= 24'd0; mpy_left <= 4'd0; div_left <= 5'd0; alu_wait <= 1'b0;
-      nmi_flag <= 1'b0; vblank_q <= 1'b0;
+      nmi_flag <= 1'b0; vblank_q <= 1'b0; htime <= 9'h1FF; vtime <= 9'h1FF;
     end else begin
       vblank_q <= vblank;
       if (vblank && !vblank_q) nmi_flag <= 1'b1;
+      if (!vblank && vblank_q) nmi_flag <= 1'b0;    // the flag ends with the vertical blank
       if (bus_rd && bus_addr[22] == 1'b0 && bus_addr[15:0] == 16'h4210) nmi_flag <= 1'b0;
 
       // motore DMA
@@ -194,6 +211,10 @@ module s_cpu_5a22 (
             end
             5'h04: wrdiv_l <= bus_wdata;
             5'h05: wrdiv_h <= bus_wdata;
+            5'h07: htime[7:0] <= bus_wdata;
+            5'h08: htime[8] <= bus_wdata[0];
+            5'h09: vtime[7:0] <= bus_wdata;
+            5'h0A: vtime[8] <= bus_wdata[0];
             5'h06: begin
               rdmpy <= {wrdiv_h, wrdiv_l}; alu_shift <= {bus_wdata, 16'd0};
               div_left <= 5'd16; mpy_left <= 4'd0; alu_wait <= 1'b1;

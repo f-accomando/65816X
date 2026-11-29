@@ -1,7 +1,7 @@
 # PPU development plan
 
 Status: proposal. Date: 2026-11-28. This document plans the original PPU (part 1) and the enhanced PPU+ (part 2).
-It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P10 are done. The other steps have not started.
+It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P11 are done. The other steps have not started.
 The open work of the whole system is in [progress/system.md](../progress/system.md).
 
 ## 0. How to read this document
@@ -305,6 +305,17 @@ Check of 2026-11-29 for step P10 (screen settings and counters):
   - The sprite interlace is taken at dot 0 of the line of the choice.
   - Colour math in pseudo high resolution acts as in the modes 5 and 6.
 
+Check of 2026-11-29 for step P11 (timer IRQ):
+
+- Sources: <https://snes.nesdev.org/wiki/MMIO_registers>, <https://snes.nesdev.org/wiki/Timing> (N),
+  <https://wiki.superfamicom.org/registers> (W), and <https://problemkaputt.de/fullsnes.htm> (F).
+  Parts of W and F were read only as summaries.
+- N gives the modes of `$4200` bits 5-4, the reset value `$1FF`, and the flags of `$4210-$4212`.
+- A write that turns the timer off clears the flag: only F. The design does it.
+- A write of `$4211` clears the flag: only W. The design does not do it.
+- No source gives the dot delay of the IRQ. The design sets the flag with the dot.
+- The horizontal blank of `$4212`: the design uses the flag of the timing unit (dots 274 to 0).
+
 Documents to read for these checks (read only, do not copy text): fullsnes by Martin Korth, anomie's register and timing documents, the SNESdev wiki. Their licenses: to check.
 
 ## 1.6 BRAM and fit
@@ -424,7 +435,13 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - Mutants: field not toggled; overscan ignored by the vblank; latch flag not cleared.
 - Depends on: P5, P6. Risk: medium. Agent: standard, N=3.
 
-### P11. 5A22 H/V IRQ and `$4212`
+### P11. 5A22 H/V IRQ and `$4212` (done)
+- Result: `rtl/s5a22_timer.v`, the registers in `rtl/s_cpu_5a22.v`, the position outputs of
+  `ppu_top.v`, `tests/irq_program.asm`, and `tb/tb_snes_irq.v` (in `make cpu-int`).
+- The bench checks the position of each event, the flags, and `$4212` in 256 reads.
+- Mutants: 7 new ones (`make cpu-mutation`). The plan asked for 3.
+- The joypad busy bit stays 0.
+- The first plan of this step:
 - Content: `s5a22_timer.v` with HTIME, VTIME, `$4200` bits 4-5, `$4211` (read clears), `$4212` bits 7, 6, and 0 (joypad busy as a stub). Connect `irq` of the core. Use the PPU timing outputs.
 - Files: `rtl/s5a22_timer.v`, `rtl/s_cpu_5a22.v` (one instance, one wire), `tb/tb_snes_irq.v`, `tests/irq_program.asm`.
 - Done when: the test program latches the counters in the IRQ handler. WRAM holds the expected (V, H) for V-only, H-only, and V+H modes. The trigger signal positions equal the model. Do not test the CPU entry time before F3.

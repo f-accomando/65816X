@@ -643,6 +643,50 @@ def run_demo():
     return 1 if missed else 0
 
 
+# faults that the IRQ test of the system must find (make cpu-mutation, needs iverilog)
+IRQ_MUTANTS = [
+    ('s5a22_timer', "wire across = mode[0] ? (hdot == htime) : (hdot == 9'd0);", "wire across = (hdot == htime);",
+     "the V timer waits for HTIME"),
+    ('s5a22_timer', "wire down = !mode[1] || (vcnt == vtime);", "wire down = 1'b1;", "the timer ignores VTIME"),
+    ('s5a22_timer', "else if (ack) timeup <= 1'b0;", "", "a read of $4211 keeps the flag"),
+    ('s5a22_timer', "if (rst || off) timeup", "if (rst) timeup", "the flag stays when the timer goes off"),
+    ('s_cpu_5a22', ".irq(timeup),", ".irq(1'b0),", "the timer does not reach the core"),
+    ('s_cpu_5a22', "5'h12: rb = {vblank, hblank, 6'h00};", "5'h12: rb = {vblank, 1'b0, 6'h00};",
+     "$4212 without the horizontal blank"),
+    ('s_cpu_5a22', "5'h08: htime[8] <= bus_wdata[0];", "5'h08: htime[8] <= 1'b1;", "bit 8 of HTIME stuck"),
+]
+
+
+def irq_problem(sources, work):
+    """True if the IRQ test of the system fails on these sources."""
+    root = run_tests.ROOT
+    os.makedirs(work, exist_ok=True)
+    vvp = os.path.join(work, 'tb_snes_irq.vvp')
+    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', 'tb_snes_irq', '-o', vvp]
+                   + sources + [os.path.join(root, 'tb', 'tb_snes_irq.v')], check=True, cwd=root)
+    done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', vvp], stdout=subprocess.DEVNULL, cwd=root,
+                          timeout=1800)
+    return done.returncode != 0
+
+
+def run_irq():
+    root = run_tests.ROOT
+    work = os.path.join(root, 'build', 'mut', 'irq')
+    sources = [os.path.join(root, p) for p in run_tests.RTL]
+    faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(IRQ_MUTANTS)]
+    subprocess.run([sys.executable, 'sim/asm.py', 'tests/irq_program.asm', 'build/irq.hex'], check=True, cwd=root,
+                   stdout=subprocess.DEVNULL)
+    if irq_problem(sources, os.path.join(work, 'clean')):
+        print("ERROR: the IRQ test fails without any fault")
+        return 1
+    missed = 0
+    for m, found in zip(IRQ_MUTANTS, in_parallel(ThreadPoolExecutor, lambda f: irq_problem(*f), faults)):
+        missed += not found
+        print("%-8s %s" % ('FOUND' if found else 'MISSED', m[3]), flush=True)
+    print("irq: %d faults of %d missed" % (missed, len(IRQ_MUTANTS)))
+    return 1 if missed else 0
+
+
 def run_system():
     for m in MUTANTS:
         mutated_sources(m)                     # stop at once if a pattern is not there
@@ -664,6 +708,8 @@ if __name__ == '__main__':
         sys.exit(run_ppu())
     if sys.argv[1:3] == ['--ppu', '--shard'] and len(sys.argv) == 4:
         sys.exit(run_ppu(run_tests.shard_of(sys.argv[3])))
+    if sys.argv[1:] == ['--irq']:
+        sys.exit(run_irq())
     if sys.argv[1:] == ['--demo']:
         sys.exit(run_demo())
     if sys.argv[1:]:                           # do not run another list than the one asked for

@@ -160,7 +160,8 @@ them. Bit 7 of `$4201` lets the counters latch. The system ties it to 1.
 
 ## Pixel path
 
-The PPU draws the backgrounds of the modes 0 to 6 and the sprites. Mode 7 and the effects come later.
+The PPU draws the backgrounds of the modes 0 to 6 and the sprites, with the windows and the colour
+math. Mode 7 and the mosaic come later.
 
 - `ppu_bgfetch.v` reads the video memory for one layer at a time. A line is cut in slots of 8 dots, from
   dot 6. In slot p it reads tile column p of each layer: the map word, then 1 word for each pair of bit
@@ -185,11 +186,13 @@ The PPU draws the backgrounds of the modes 0 to 6 and the sprites. Mode 7 and th
   then the high byte. Then the address advances. Bit 15 is not stored.
 - `ppu_math.v` gives one pixel for each visible dot: lines 1-224 (239 with overscan), dots 22-277.
 - `$2100` bit 7 makes the picture black (forced blank). Bits 3-0 give the brightness.
-- `ppu_math.v` reads the colour of the main screen and then the colour of the sub screen. The pixel
-  leaves it 3 FPGA clocks after the start of the dot.
+- `ppu_win.v` tells for each pixel the layers that the two windows hide (`$212E`, `$212F`), and the
+  colour window.
+- `ppu_math.v` reads the colour of the main screen and then the colour of the sub screen. It clips,
+  adds or subtracts, and halves (`$2130-$2132`, `ppu_blend.v`). The pixel leaves it 4 FPGA clocks
+  after the start of the dot.
 - In the modes 5 and 6 the stream carries two colours: `pix_even` (left, sub screen) and `pix_odd`
   (right, main screen), with `pix_hires` high. In the other modes the two colours are equal.
-- The colour math of the two screens comes with step P7.
 - A register write during a dot acts from the next dot.
 - The pixel stream carries the colour before the brightness, and the brightness. The video output
   will scale the colour.
@@ -220,7 +223,7 @@ The PPU draws the backgrounds of the modes 0 to 6 and the sprites. Mode 7 and th
 - The cartridge holds 64 KB of LoROM. It has no save memory and no extra chip.
 - The 5A22 has no automatic controller read (`$4218-$421F`).
 - Here, a DMA from WRAM to `$2180` copies the data. On the real SNES it does not work (fix in phase F7).
-- The PPU draws the backgrounds of the modes 0 to 6 and the sprites: no Mode 7, no effects. The
+- The PPU draws the backgrounds of the modes 0 to 6 and the sprites: no Mode 7, no mosaic. The
   APU is a placeholder.
 - No sprite interlace (`$2133` bit 1): step P10.
 - The priority rotation of the sprites takes the sprite from `$2102`. The real chip uses its
@@ -228,7 +231,9 @@ The PPU draws the backgrounds of the modes 0 to 6 and the sprites. Mode 7 and th
 - A black screen between dot 0 and dot 278 does not stop the sprite unit.
 - In the modes 5 and 6, the sources differ about the screen that gives the left pixel. The design
   takes the sub screen.
-- In the modes 5 and 6, a left pixel without a layer shows colour 0. This was not checked on a chip.
+- In the modes 5 and 6, a left pixel without a layer shows the fixed colour. The first left pixel
+  of a line has no colour math. Both were not checked on a chip.
+- The sources differ about halving the backdrop of the main screen. The design halves it.
 - In mode 4, no source says clearly that the bits 13 and 14 of an offset entry count. The design
   uses them.
 - The fetch of the backgrounds does not follow the access slots of the real chip.

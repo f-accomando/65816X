@@ -19,13 +19,14 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
   what stops each one. The loader accepts only LoROM files of up to 64 KB.
 - **IRQ timers**: the H and V timers of the 5A22 (`$4207-$420A`) and their IRQ.
 - **F1b**: minimal board top, pins, nextpnr in the CI. It depends on the choice of the board.
-- **PPU**: do step P7 of [ppu-plan.md](../design/ppu-plan.md): windows and colour math. The owner
+- **PPU**: do step P8 of [ppu-plan.md](../design/ppu-plan.md): mosaic. Then P9, Mode 7. The owner
   answered Q1. Q2-Q10 are open.
+- **Colour math**: have a second agent check step P7 against the sources, as for step P6.
 - **Sprite rotation**: the design takes the first sprite from `$2102`. Find the rule of the real chip,
   which uses its internal address ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Overscan** (before step P10): the model of the PPU draws 224 lines. The Verilog also has 239.
-- **High resolution** (step P7): find the screen of the left pixel on a chip or in one more source.
-  Find also the colour of a left pixel without a layer.
+- **High resolution**: check on a chip the screen of the left pixel, its math, and the first left
+  pixel of a line ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Offset per tile**: check that the bits 13 and 14 of an entry also count in mode 4.
 - **Backgrounds**: model a change of the background registers inside a line (step P16).
 - **Brightness**: find the formula of the output for each value. Today the pictures use N / 15.

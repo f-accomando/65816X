@@ -1,7 +1,7 @@
 # PPU development plan
 
 Status: proposal. Date: 2026-11-28. This document plans the original PPU (part 1) and the enhanced PPU+ (part 2).
-It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P6 are done. The other steps have not started.
+It changes no decision of `HANDOFF.md`, section 3. Steps P1 to P7 are done. The other steps have not started.
 The open work of the whole system is in [progress/system.md](../progress/system.md).
 
 ## 0. How to read this document
@@ -232,6 +232,27 @@ Check of 2026-11-29 for step P6 (sprites):
   - A black screen between these dots does not stop the unit.
   - The time flag comes at dot 0 also when a black screen stops the fetch.
 
+Check of 2026-11-29 for step P7 (windows and colour math):
+
+- Sources: <https://snes.nesdev.org/wiki/Windows> (N), <https://snes.nesdev.org/wiki/Color_math> (C),
+  <https://snes.nesdev.org/wiki/PPU_registers> (R), <https://wiki.superfamicom.org/windows>,
+  <https://wiki.superfamicom.org/transparency> (T),
+  <https://wiki.superfamicom.org/rendering-the-screen> (S), and
+  <https://problemkaputt.de/fullsnes.htm> (F).
+- Window registers `$2123-$2125`: N and R give an invert bit and an enable bit for each window. F
+  gives another layout. The design follows N and R.
+- `$2130` bit 1: C and S give 0 to the fixed colour and 1 to the sub screen. F differs. The design
+  follows C and S.
+- Codes of `$2130` bits 7-4: only F gives numbers. The design uses 0 nowhere, 1 outside, 2 inside,
+  and 3 everywhere, for the black pixels and for no math.
+- Half: T halves nothing where a screen is empty. S halves the fixed colour. The design halves the
+  backdrop of the main screen. It does not halve a clipped pixel, or an empty sub screen with bit 1.
+- An empty sub screen shows the fixed colour (T, S). This replaces colour 0 of step P5.
+- Left pixel of the modes 5 and 6: S gives it the choices of the main pixel before it. No source
+  gives the first pixel of a line; the design adds no math there. The sources are not clear about
+  clipping this pixel; the design clips it as the main pixel before it.
+- No source gives the window position in the 512 modes. Both pixels of a pair use the same one.
+
 Documents to read for these checks (read only, do not copy text): fullsnes by Martin Korth, anomie's register and timing documents, the SNESdev wiki. Their licenses: to check.
 
 ## 1.6 BRAM and fit
@@ -300,11 +321,14 @@ Each step closes with `make check` passing. Each step adds its mutants to the li
   behaviour against the sources, and found the fault of the reads during a write.
 - The sprite interlace moved to step P10.
 
-### P7. Windows and color math
-- Content: W1 and W2, inversion, OR/AND/XOR/XNOR, `$212E/$212F`, color window (clip, prevent), add, subtract, half, fixed color `$2132`, sub screen backdrop.
-- Done when: directed scenes and 60 random scenes are equal, with `dbg_math` equal.
-- Mutants: XNOR as XOR; half applied to the fixed color; no clamp; color math on OBJ palettes 0-3.
-- Depends on: P4, P6. Risk: medium. Agent: standard, N=3.
+### P7. Windows and color math (done)
+- Result: `ppu_win.v`, `ppu_winsel.v`, `ppu_blend.v`, the new `ppu_math.v`, and
+  `sim/ppu_winscenes.py`.
+- 16 directed and 60 random scenes give equal dumps. Bit 3 of the layer of the main screen in the
+  dump shows that the math acts.
+- Mutants: 18 new ones. The plan asked for 4.
+- The same agent wrote the Verilog and then the model, from the same notes. This check is weaker
+  than in the earlier steps: see the open work.
 
 ### P8. Mosaic
 - Content: `$2106` size and layer enables, vertical start at the register write line [C].

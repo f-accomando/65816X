@@ -28,7 +28,8 @@ footer: 65816X PPU manual
 | 512 pixels in a line, modes 5 and 6 | works |
 | Sprites, with their limits and flags | works |
 | Mode 7 picture | **[to be developed]** |
-| Windows, colour math, mosaic | **[to be developed]** |
+| Windows and colour math | works |
+| Mosaic | **[to be developed]** |
 | Interlace, overscan picture, 512 pixels in other modes | **[to be developed]** |
 | Video output on a screen (HDMI) | **[to be developed]** |
 | Enhanced 3D video (PPU+) | **[to be developed]** |
@@ -203,12 +204,12 @@ The first 512 bytes take one word at a time: the second byte stores both. The la
 | `$211B-$2120` | M7A-M7D, M7X, M7Y | Mode 7 matrix and centre | stored; product works |
 | `$2121` | CGADD | colour number | works |
 | `$2122` | CGDATA | colour write | works |
-| `$2123-$2125` | W12SEL, W34SEL, WOBJSEL | window selection | stored |
-| `$2126-$2129` | WH0-WH3 | window edges | stored |
-| `$212A-$212B` | WBGLOG, WOBJLOG | window logic | stored |
-| `$212C-$212D` | TM, TS | main and sub screen | works; the sub screen is visible in modes 5 and 6 |
-| `$212E-$212F` | TMW, TSW | window masks | stored |
-| `$2130-$2132` | CGWSEL, CGADSUB, COLDATA | colour math | stored; `$2130` bit 0 works |
+| `$2123-$2125` | W12SEL, W34SEL, WOBJSEL | window selection | works |
+| `$2126-$2129` | WH0-WH3 | window edges | works |
+| `$212A-$212B` | WBGLOG, WOBJLOG | window logic | works |
+| `$212C-$212D` | TM, TS | main and sub screen | works |
+| `$212E-$212F` | TMW, TSW | window masks | works |
+| `$2130-$2132` | CGWSEL, CGADSUB, COLDATA | colour math | works |
 | `$2133` | SETINI | screen settings | stored |
 | `$2134-$2136` | MPY | product | works |
 | `$2137` | SLHV | latch the counters | works |
@@ -663,6 +664,61 @@ The flags stay until the next frame starts with the screen on.
 
 ![Sprites of all priorities over the layers, with a new mode in each band.](shots/ppu-sprites.png)
 
+## Windows
+
+There are two windows. A window holds the pixels from its left edge to its right edge. Each layer, the sprites, and the colour window can use none, one, or both.
+
+- With the left edge after the right one, a window holds no pixel.
+- With two windows, `$212A` and `$212B` join them: OR, AND, XOR, or XNOR.
+- `$212E` hides the chosen layers inside their windows on the main screen. `$212F` does the same on the sub screen.
+
+## Colour math
+
+The video part can add a colour to a pixel of the main screen, or subtract it. It works on red, green, and blue apart. Each part stays from 0 to 31.
+
+| Choice | Register |
+|---|---|
+| which layers take part, add or subtract, half | `$2131` |
+| the colour to add: the fixed colour, or the sub screen | `$2130` bit 1 |
+| the fixed colour | `$2132` |
+| black pixels, and places without math, by the colour window | `$2130` bits 7-4 |
+
+- Sprites take part with the colour groups 4 to 7 only.
+- Where the sub screen shows no layer, the fixed colour takes its place, and nothing is halved.
+- A black pixel of the colour window is not halved.
+- In the modes 5 and 6, the left pixel of a pair takes the choices of the main pixel before it.
+
+![Colour math with the sub screen, over the layers and the sprites.](shots/ppu-math.png)
+
+## A first window
+
+This code makes a purple band in the middle of a dark blue screen: red is added inside the colour window. Run it in native mode.
+
+::: copy
+        SEP #$20
+        LDA #$80
+        STA $2100           ; black screen
+        LDA #$00
+        STA $2121           ; colour 0 (backdrop)
+        STA $2122
+        LDA #$30
+        STA $2122           ; dark blue
+        LDA #$40
+        STA $2126           ; window 1 from x = 64
+        LDA #$BF
+        STA $2127           ; to x = 191
+        LDA #$20
+        STA $2125           ; the colour window uses window 1
+        LDA #$10
+        STA $2130           ; no math outside the colour window
+        LDA #$20
+        STA $2131           ; add, on the backdrop
+        LDA #$3F
+        STA $2132           ; fixed colour: red 31
+        LDA #$0F
+        STA $2100           ; screen on
+:::
+
 ## A first sprite
 
 This code shows one sprite: a white square frame in the middle of a dark blue screen. Run the four boxes in their order, in native mode.
@@ -755,13 +811,13 @@ rest:   STA $2104
         STA $2100           ; screen on
 :::
 
-# Mode 7 and effects
+# Mode 7 and mosaic
 
 All these parts are **[to be developed]**. Their registers already keep the values.
 
 | Step | Content |
 |---|---|
-| P7, P8 | windows, colour math, mosaic |
+| P8 | mosaic |
 | P9 | Mode 7 |
 | P10 to P12 | interlace, overscan, video interrupts, transfers in each line |
 | P13, P14 | video output and HDMI |
@@ -786,7 +842,7 @@ The enhanced video acts only in extended mode. It is **[to be developed]** and a
 
 | Command | What it checks |
 |---|---|
-| `make ppu` | 147 test pictures against a reference model; pictures in `build/ppu/` |
+| `make ppu` | 223 test pictures against a reference model; pictures in `build/ppu/` |
 | `make ppu-unit` | the timing, and 30,000 random register accesses against the model |
 | `make ppu-mutation` | that these tests find faults that a script puts into the design |
 | `make synth-ppu` | the FPGA resources of the video part |
@@ -806,7 +862,8 @@ The video part with all original functions needs about 9,000 to 11,000 LUT4 (est
 - The horizontal scroll uses two latches. One source describes one latch.
 - A change of `$2100` inside a line acts at the next dot. The real chip can lag or fade.
 - In modes 5 and 6, the sources differ about the screen of the left pixel. The design takes the sub screen.
-- In modes 5 and 6, a left pixel without a layer shows colour 0. This was not checked on a chip.
+- In modes 5 and 6, a left pixel without a layer shows the fixed colour, and the first one of a line has no math. This was not checked on a chip.
+- The sources differ about halving the backdrop. The design halves it.
 - The accesses outside a blank period are simpler: see the chapter "Memories".
 - The tiles are fetched in another order than on the real chip. A change of a background register inside a line can act differently.
 - The priority rotation of the sprites takes the sprite from `$2102`. The real chip uses its internal address.

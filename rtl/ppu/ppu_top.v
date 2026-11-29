@@ -1,6 +1,7 @@
 // ppu_top.v - PPU1 and PPU2: the line and frame timing (ppu_timing.v), the registers and the
 // memories (ppu_regs.v), the backgrounds of modes 0 to 6 (ppu_bgfetch.v, ppu_bgpix.v), the sprites
-// (ppu_obj.v), the priorities (ppu_prio.v), and the pixel stream (ppu_math.v).
+// (ppu_obj.v), the windows (ppu_win.v), the priorities (ppu_prio.v), and the colour math with the
+// pixel stream (ppu_math.v).
 // docs/design/ppu-plan.md has the next steps.
 module ppu_top (
   input clk,
@@ -25,7 +26,7 @@ module ppu_top (
   output [14:0] pix_odd,
   output pix_hires,
   output [3:0] bright,
-  output [2:0] dbg_layer,
+  output [3:0] dbg_layer,
   output [2:0] dbg_sub
 );
   // The other outputs get their readers with the next steps (counters, H/V IRQ, HDMA).
@@ -43,6 +44,8 @@ module ppu_top (
   wire [9:0] bg1hofs, bg2hofs, bg3hofs, bg4hofs, bg1vofs, bg2vofs, bg3vofs, bg4vofs;
   wire [14:0] bg_vaddr, render_vaddr, colour;
   wire [7:0] obsel, oam_qh;
+  wire [7:0] cgadsub, w12sel, w34sel, wobjsel, wh0, wh1, wh2, wh3, wbglog, wobjlog, tmw, tsw;
+  wire [14:0] fixed_colour;
   wire [6:0] first_sprite;
   wire [7:0] oam_word;
   wire [4:0] oam_high;
@@ -58,6 +61,9 @@ module ppu_top (
     .bg1hofs(bg1hofs), .bg2hofs(bg2hofs), .bg3hofs(bg3hofs), .bg4hofs(bg4hofs),
     .bg1vofs(bg1vofs), .bg2vofs(bg2vofs), .bg3vofs(bg3vofs), .bg4vofs(bg4vofs), .tm(tm), .ts(ts), .cgwsel(cgwsel),
     .bg_vaddr(render_vaddr), .bg_vdata(bg_vdata), .cg_raddr(cg_number), .cg_rdata(colour),
+    .cgadsub(cgadsub), .fixed_colour(fixed_colour), .w12sel(w12sel), .w34sel(w34sel),
+    .wobjsel(wobjsel), .wh0(wh0), .wh1(wh1), .wh2(wh2), .wh3(wh3), .wbglog(wbglog),
+    .wobjlog(wobjlog), .tmw(tmw), .tsw(tsw),
     .obsel(obsel), .first_sprite(first_sprite), .obj_word(oam_word), .obj_high(oam_high),
     .obj_q(oam_q), .obj_qh(oam_qh), .obj_oam_write(oam_write), .obj_vram_write(vram_write),
     .range_over(range_over), .time_over(time_over)
@@ -112,14 +118,23 @@ module ppu_top (
     .hires(hires), .hdot(hdot), .fine(bg4hofs[2:0]), .opaque_main(om4), .opaque_sub(os4),
     .priority_bit(pr4), .palette(pal4), .number_main(m4), .number_sub(s4));
 
+  // ---- windows: for the pixel of this dot ----
+  wire [8:0] x_now = hdot - 9'd22;
+  wire [5:0] in_win;
+  ppu_win u_win (.x(x_now[7:0]), .wh0(wh0), .wh1(wh1), .wh2(wh2), .wh3(wh3), .w12sel(w12sel),
+    .w34sel(w34sel), .wobjsel(wobjsel), .wbglog(wbglog), .wobjlog(wobjlog), .in_win(in_win));
+  // $212E and $212F: a window hides a layer on the main or on the sub screen
+  wire [4:0] main_on = tm[4:0] & ~(tmw[4:0] & in_win[4:0]);
+  wire [4:0] sub_on = ts[4:0] & ~(tsw[4:0] & in_win[4:0]);
+
   wire [2:0] main_layer, sub_layer;
   wire main_direct, sub_direct;
   wire [14:0] main_dcolour, sub_dcolour;
-  ppu_prio u_main (.mode(bgmode[2:0]), .bg3_front(bgmode[3]), .direct_on(cgwsel[0]), .enable(tm[4:0]),
+  ppu_prio u_main (.mode(bgmode[2:0]), .bg3_front(bgmode[3]), .direct_on(cgwsel[0]), .enable(main_on),
     .opaque(opaque_main), .pri(pri), .pal1(pal1), .pal2(pal2), .pal3(pal3), .pal4(pal4),
     .num1(m1), .num2(m2), .num3(m3), .num4(m4), .sprite(sprite_pixel), .layer(main_layer), .index(main_index),
     .direct(main_direct), .direct_colour(main_dcolour));
-  ppu_prio u_sub (.mode(bgmode[2:0]), .bg3_front(bgmode[3]), .direct_on(cgwsel[0]), .enable(ts[4:0]),
+  ppu_prio u_sub (.mode(bgmode[2:0]), .bg3_front(bgmode[3]), .direct_on(cgwsel[0]), .enable(sub_on),
     .opaque(opaque_sub), .pri(pri), .pal1(pal1), .pal2(pal2), .pal3(pal3), .pal4(pal4),
     .num1(s1), .num2(s2), .num3(s3), .num4(s4), .sprite(sprite_pixel), .layer(sub_layer), .index(sub_index),
     .direct(sub_direct), .direct_colour(sub_dcolour));
@@ -131,7 +146,9 @@ module ppu_top (
 
   ppu_math u_math (
     .clk(clk), .rst(rst), .dot_en(dot_en), .hdot(hdot), .vcnt(vcnt), .overscan(overscan),
-    .inidisp(inidisp), .hires(hires), .main_layer(main_layer), .sub_layer(sub_layer),
+    .inidisp(inidisp), .hires(hires), .cgwsel(cgwsel), .cgadsub(cgadsub),
+    .fixed_colour(fixed_colour), .colour_window(in_win[5]), .main_obj_high(main_index[6]),
+    .main_layer(main_layer), .sub_layer(sub_layer),
     .main_direct(main_direct), .main_dcolour(main_dcolour), .sub_direct(sub_direct),
     .sub_dcolour(sub_dcolour), .colour_in(colour),
     .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even), .pix_odd(pix_odd),

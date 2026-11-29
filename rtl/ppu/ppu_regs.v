@@ -34,6 +34,12 @@ module ppu_regs (
   output reg [7:0] tm,
   output reg [7:0] ts,
   output reg [7:0] cgwsel,
+  output reg [7:0] cgadsub,
+  output [14:0] fixed_colour, // $2132: blue, green, red
+  // windows
+  output reg [7:0] w12sel, output reg [7:0] w34sel, output reg [7:0] wobjsel,
+  output reg [7:0] wh0, output reg [7:0] wh1, output reg [7:0] wh2, output reg [7:0] wh3,
+  output reg [7:0] wbglog, output reg [7:0] wobjlog, output reg [7:0] tmw, output reg [7:0] tsw,
   output reg [7:0] obsel,
   output [6:0] first_sprite, // the sprite with the highest priority ($2102, $2103)
   input [7:0] obj_word,      // render port of the sprite memory
@@ -57,9 +63,9 @@ module ppu_regs (
 
   // ---- registers ----
   reg [7:0] mosaic, m7sel, vmain;
-  reg [7:0] w12sel, w34sel, wobjsel, wh0, wh1, wh2, wh3, wbglog, wobjlog, tmw, tsw;
-  reg [7:0] cgadsub, setini;
+  reg [7:0] setini;
   reg [4:0] col_r, col_g, col_b;
+  assign fixed_colour = {col_b, col_g, col_r};
   reg [12:0] m7hofs, m7vofs, m7x, m7y;
   reg [15:0] m7a, m7b, m7c, m7d;
   reg [15:0] vmadd;

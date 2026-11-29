@@ -18,6 +18,9 @@ rtl/ppu/ppu_bgfetch.v
 rtl/ppu/ppu_bgpix.v
 rtl/ppu/ppu_obj.v
 rtl/ppu/ppu_prio.v
+rtl/ppu/ppu_win.v
+rtl/ppu/ppu_winsel.v
+rtl/ppu/ppu_blend.v
 rtl/ppu/ppu_math.v
 rtl/ppu/ppu_top.v
 rtl/apu_stub.v

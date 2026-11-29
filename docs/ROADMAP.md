@@ -26,7 +26,7 @@ clock cycles) stays in F3. The measurement of the maximum frequency waits for F1
 ## Next steps
 
 1. Owner decisions on the extensions (C7b) and on the PPU plan.
-2. PPU, step P7 of [design/ppu-plan.md](design/ppu-plan.md): windows and colour math.
+2. PPU, step P8 of [design/ppu-plan.md](design/ppu-plan.md): mosaic.
 
 ## To decide: host port
 

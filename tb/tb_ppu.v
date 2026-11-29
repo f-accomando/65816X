@@ -28,7 +28,8 @@ module tb_ppu;
   wire [8:0] pix_x, pix_y;
   wire [14:0] pix_even, pix_odd;
   wire [3:0] bright;
-  wire [2:0] dbg_layer, dbg_sub;
+  wire [3:0] dbg_layer;
+  wire [2:0] dbg_sub;
 
   ppu_top dut (
     .clk(clk), .rst(rst), .mce(mce), .pal(pal), .interlace(1'b0), .overscan(1'b0), .hv_gate(1'b1),
@@ -47,7 +48,8 @@ module tb_ppu;
   reg [1:0] flags_before = 2'b00;
   reg [14:0] even [0:256*239-1], odd [0:256*239-1];
   reg [3:0] br [0:256*239-1];
-  reg [2:0] layer [0:256*239-1], under [0:256*239-1];
+  reg [3:0] layer [0:256*239-1];
+  reg [2:0] under [0:256*239-1];
 
   // the pattern of mce
   always @(negedge clk) begin

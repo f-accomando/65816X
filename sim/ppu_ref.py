@@ -7,7 +7,7 @@ where they differ are in docs/design/ppu-plan.md, section 1.5.
 
 Two uses:
   ppu_ref.py <scene.scn> <dump.out>         the picture of a scene: backgrounds of modes 0 to 6,
-                                            and sprites
+                                            sprites, windows, and colour math
   ppu_ref.py --regs <seed> <count> <file>   random register accesses with the expected results,
                                             for tb/tb_ppu_regs.v
 
@@ -20,7 +20,7 @@ The scenes change the sprite registers ($2101-$2103) only in the dots 256 to 277
 Dump: one line for each screen line, 512 values "bbbbbgggggrrrrr:bright:main:sub". In a 256-wide
 mode each pixel appears twice. In the modes 5 and 6, the first value of a pair is the sub screen
 and the second one the main screen. main and sub: the layer of each screen: 0 backdrop, 1 to 4 a
-background, 5 the sprites, 7 forced blank.
+background, 5 the sprites, 7 forced blank. main has 8 more where the colour math acts.
 The sprite flags of $213E go to a second list: "line dot range time", one entry at each change in
 the compared frame."""
 import os, random, sys
@@ -103,6 +103,9 @@ class Ppu:
         self.obj_range_dot = None
         self.obj_time_pending = False
         self.range_over = self.time_over = 0
+        # colour math: the palette of the front sprite, and the choices of the pixel before this one
+        self.found_high = False
+        self.before = None
 
     # ---- position ----
     def in_vblank(self):
@@ -447,6 +450,41 @@ class Ppu:
             return n * 32 + palette * 4 + number
         return palette * (1 << depth) + number
 
+    # ---- windows ----
+    def windows(self, x):
+        """For screen pixel x: one value for the backgrounds 1 to 4, the sprites, and the colour window."""
+        in1 = self.wh0 <= x <= self.wh1
+        in2 = self.wh2 <= x <= self.wh3
+        out = []
+        for sel, how in ((self.w12sel, self.wbglog), (self.w12sel >> 4, self.wbglog >> 2),
+                         (self.w34sel, self.wbglog >> 4), (self.w34sel >> 4, self.wbglog >> 6),
+                         (self.wobjsel, self.wobjlog), (self.wobjsel >> 4, self.wobjlog >> 2)):
+            use1, use2 = sel & 2, sel & 8
+            v1 = in1 != bool(sel & 1)
+            v2 = in2 != bool(sel & 4)
+            if use1 and use2:
+                value = (v1 or v2, v1 and v2, v1 != v2, v1 == v2)[how & 3]
+            elif use1:
+                value = v1
+            elif use2:
+                value = v2
+            else:
+                value = False
+            out.append(value)
+        return out
+
+    @staticmethod
+    def blend(a, b, subtract, half):
+        """Colour math on the three parts: add or subtract, halve, keep from 0 to 31."""
+        out = 0
+        for shift in (0, 5, 10):
+            x, y = (a >> shift) & 31, (b >> shift) & 31
+            value = max(x - y, 0) if subtract else x + y
+            if half:
+                value >>= 1
+            out |= min(value, 31) << shift
+        return out
+
     def screen(self, x, line, enabled, half):
         """(colour, layer) of one screen: enabled is $212C or $212D."""
         mode = self.bgmode & 7
@@ -465,6 +503,7 @@ class Ppu:
             if n == O:
                 found = self.obj_now.get(x) if enabled & 16 else None
                 if found and found[0] == priority:
+                    self.found_high = found[1] >= 4
                     return self.cgram[128 + found[1] * 16 + found[2]], LAYER_OBJ
                 continue
             if not enabled & (1 << n):
@@ -483,14 +522,38 @@ class Ppu:
         return self.cgram[0], LAYER_BACKDROP
 
     def pixel(self, x, line):
-        """(left colour, right colour, brightness, main layer, sub layer) of a screen pixel."""
+        """(left colour, right colour, brightness, main layer + 8 with math, sub layer)."""
         bright = self.inidisp & 15
+        hires = (self.bgmode & 7) in HIRES_MODES
+        window = self.windows(x)
+        hidden = sum(1 << n for n in range(5) if window[n])
+        main, main_layer = self.screen(x, line, self.tm & ~(self.tmw & hidden), 1)
+        high = main_layer == LAYER_OBJ and self.found_high
+        sub, sub_layer = self.screen(x, line, self.ts & ~(self.tsw & hidden), 0)
+        fixed = self.col_r | (self.col_g << 5) | (self.col_b << 10)
+        under = sub if sub_layer else fixed                 # an empty sub screen: the fixed colour
+        inside = window[5]
+        clip = (False, not inside, inside, True)[self.cgwsel >> 6]
+        prevent = (False, not inside, inside, True)[(self.cgwsel >> 4) & 3]
+        bit = (5, 0, 1, 2, 3, 4)[main_layer]
+        math = bool(self.cgadsub & (1 << bit)) and not prevent
+        if main_layer == LAYER_OBJ and not high:            # the sprite groups 0 to 3 never take part
+            math = False
+        from_sub = bool(self.cgwsel & 2)
+        base = 0 if clip else main
+        subtract = bool(self.cgadsub & 0x80)
+        half = bool(self.cgadsub & 0x40) and not clip and not (from_sub and not sub_layer)
+        right = self.blend(base, under if from_sub else fixed, subtract, half) if math else base
+        left = right
+        if hires:                       # the left pixel takes the choices of the main pixel before it
+            before = self.before if x else None
+            left = 0 if before and before['clip'] else under
+            if before and before['math']:
+                left = self.blend(left, before['base'] if from_sub else fixed, subtract, before['half'])
+        self.before = {'clip': clip, 'math': math, 'half': half, 'base': base}
         if self.inidisp & 0x80:
             return (0, 0, bright, LAYER_BLANK, LAYER_BLANK)
-        hires = (self.bgmode & 7) in HIRES_MODES
-        main, main_layer = self.screen(x, line, self.tm, 1)
-        sub, sub_layer = self.screen(x, line, self.ts, 0)
-        return (sub if hires else main, main, bright, main_layer, sub_layer)
+        return (left, right, bright, main_layer + 8 * math, sub_layer)
 
 
 def render(scene, root=ppu_scenes.ROOT, flags=None):

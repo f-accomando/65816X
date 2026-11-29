@@ -74,7 +74,7 @@ Its jobs run at the same time.
 | `cpu` | `cpu`, `cpu-int`, `cpu-mutation` | `pagella-cpu` |
 | `unit` | `unit` | none |
 | `ppu` | `ppu` | `ppu-pictures` |
-| `ppu-mutation` (5 jobs) | `ppu-mutation`, one part in each job | none |
+| `ppu-mutation` (12 jobs) | `ppu-mutation`, one part in each job | none |
 
 Put each target of `check` in exactly one job. The job `ppu-mutation` is a matrix: the number and the
 count of its jobs give `PPU_SHARD`. To change the number of parts, change only the list `part`.
@@ -121,9 +121,9 @@ Trap: with `iverilog -g2012`, the word `ref` is reserved. Do not use it as an in
 
 Check the device numbers in the script against the Lattice datasheet.
 
-## 5. Results measured on 2026-11-28
+## 5. Results measured on 2026-11-29
 
-In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52, after step P6 of the PPU.
+In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52, after step P7 of the PPU.
 Older results are in the git history of this file.
 
 | Check | Result |
@@ -135,13 +135,13 @@ Older results are in the git history of this file.
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
 | `make cpu-int` | the core test and the system NMI test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the NMI after 306,962 clocks |
 | `make cpu-mutation` | 32 of 32 faults found |
-| `make ppu` | 147 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
-| `make ppu-mutation` | 57 of 57 faults found |
+| `make ppu` | 223 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 16 directed and 60 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
+| `make ppu-mutation` | 75 of 75 faults found |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
-| `make synth-ppu` | PPU alone: 3820 equivalent LUT4, 36 `DP16KD`, 1 multiplier |
+| `make synth-ppu` | PPU alone: 4050 equivalent LUT4, 36 `DP16KD`, 1 multiplier |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 | 6023 (7% of the 85F); the system does not use the pixel outputs yet |
+| equivalent LUT4 | 5855 (7% of the 85F); the system does not use the pixel outputs yet |
 | `DP16KD` | 128 (62% of the 85F); yosys puts the decode table in one block |
 | `MULT18X18D` | 2 |
 | `TRELLIS_FF` | 974 |
@@ -212,11 +212,17 @@ before step P5. The time of each job in these two runs:
 Step P5 added 40 scenes and 9 faults. A run then takes 23 min (runs 46193751427 and 46195754700).
 The job `ppu-mutation` takes 1391 and 1375 seconds. The other jobs take at most 246 seconds.
 
-Step P6 raised the number of parts from 3 to 5, for its 50 scenes and 18 faults.
-With the new order of the PPU fault tests and 3 parts, a run should take about 5 to 6 minutes
-(estimate; not measured). The longest `ppu-mutation` job should take about 5 minutes. The estimate
-multiplies the times of the parts here by 0.68. This factor is the ratio of `make ppu` on GitHub (210 s,
-run 46195754700) to the same command here with 4 processors (308 s).
+Step P6 added 50 scenes and 18 faults, and used 5 parts. Two runs of 2026-11-29 took 10 min 7 s
+(run 46215988740) and 11 min 45 s (run 46216807577). The time of the longest jobs:
+
+| Job | Seconds |
+|---|---|
+| `ppu-mutation`, 5 parts | 346 to 602, and 594 to 702 |
+| `ppu` | 432 and 420 |
+| `system` | 262 and 342 |
+
+Rule: if a job of `ppu-mutation` takes more than 6 min, add parts. Step P7 added 76 scenes and 18
+faults, and raised the number of parts to 12. The job `ppu` is not divided in parts.
 
 The CI runs on `ubuntu-24.04` with Icarus Verilog 12.0 and Yosys 0.33. The simulation and CPU
 results are equal to the local results. The synthesis counts differ: after step C6, Yosys 0.33

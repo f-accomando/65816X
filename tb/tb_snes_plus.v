@@ -11,7 +11,14 @@ module tb_snes_plus;
   integer cycles = 0;
   integer hits = 0;
 
-  snes_plus_top dut (.clk(clk), .rst(rst), .mce(1'b1), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y), .dbg_vblank(vb), .dbg_illegal(illegal));
+`ifdef SDRAM
+  `include "sdram_sim.vh"
+`endif
+  snes_plus_top dut (
+`ifdef SDRAM
+    `SDRAM_PINS,
+`endif
+    .clk(clk), .rst(rst), .mce(1'b1), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y), .dbg_vblank(vb), .dbg_illegal(illegal));
   always #5 clk = ~clk;
 
 `include "checks.vh"
@@ -19,6 +26,9 @@ module tb_snes_plus;
 
   initial begin
     repeat (4) @(posedge clk);
+`ifdef SDRAM
+    sdram_start;
+`endif
     rst = 1'b0;
     while (hits <= 8 && cycles < MAX_CYCLES) begin
       @(posedge clk);

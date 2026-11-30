@@ -20,6 +20,7 @@ module sdram_ctrl (
   input col10,                  // 1: a chip of 64 MB, with 10 column bits
   input windowed,
   input window,
+  output reg started,           // the start is over: the controller takes requests
   // the memory port
   input mp_req,
   output reg mp_rdy,
@@ -100,6 +101,7 @@ module sdram_ctrl (
       since <= 8'd0; we <= 1'b0; be <= 2'b00; first_word <= 16'd0; len <= 4'd0; n <= 4'd0;
       bank <= 2'd0; column <= 10'd0; sd_cke <= 1'b1; sd_csn <= 1'b1; sd_ba <= 2'd0; sd_a <= 13'd0;
       sd_dqm <= 2'b00; sd_dq_o <= 16'd0; mp_rvalid <= 1'b0; mp_rdata <= 16'd0; read_due <= 1'b0;
+      started <= 1'b0;
     end else begin
       sd_csn <= 1'b0;
       // ---- the refreshes that wait
@@ -132,7 +134,7 @@ module sdram_ctrl (
             end else if (step == 4'd9) begin              // CAS latency 2, bursts of 1 word
               cmd <= C_LMR; sd_a <= 13'h0020; sd_ba <= 2'd0; busy <= 3'd1;
             end else begin
-              state <= S_IDLE; mp_rdy <= 1'b1;
+              state <= S_IDLE; mp_rdy <= 1'b1; started <= 1'b1;
             end
           end
         end

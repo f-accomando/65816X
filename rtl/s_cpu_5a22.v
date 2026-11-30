@@ -27,6 +27,7 @@ module s_cpu_5a22 (
   input [7:0] bus_rdata,
   input mem_pending,            // a read of the memory port is under way
   input mem_valid,              // its byte is on bus_rdata in this clk
+  output ref_window,            // the processor stands still for the memory refresh
   input vblank,
   // position of the picture, for the timer
   input hblank,
@@ -133,6 +134,7 @@ module s_cpu_5a22 (
   wire ref_point = tick && (first_frame ? (hclk == 11'd538) :
                             (mphase == 3'd0 && hclk >= 11'd532 && hclk <= 11'd539));
   wire ref_hold = refresh && !cpu_busy;                // the processor stands still for it
+  assign ref_window = ref_hold;
 
   wire slot_end = mce && !hd_own && !ref_hold && sc == 3'd7;   // the last master clock of a slot
   wire byte_end = dma_active && dph == 2'd2 && slot_end;    // the write of a byte

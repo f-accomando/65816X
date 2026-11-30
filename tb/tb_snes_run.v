@@ -11,7 +11,14 @@ module tb_snes_run;
   wire [15:0] pc, a, x, y;
   wire vb, illegal;
 
-  snes_plus_top dut (.clk(clk), .rst(rst), .mce(1'b1), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y),
+`ifdef SDRAM
+  `include "sdram_sim.vh"
+`endif
+  snes_plus_top dut (
+`ifdef SDRAM
+    `SDRAM_PINS,
+`endif
+    .clk(clk), .rst(rst), .mce(1'b1), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y),
                      .dbg_vblank(vb), .dbg_illegal(illegal));
   always #5 clk = ~clk;
 
@@ -62,6 +69,9 @@ module tb_snes_run;
     end
     for (i = 0; i < 32; i = i + 1) dut.u_ppu.u_regs.u_oam.high[i] = 8'h00;
     repeat (4) @(posedge clk);
+`ifdef SDRAM
+    sdram_start;
+`endif
     rst = 1'b0;
     // the picture after vertical blank n is complete at vertical blank n + 1
     wait (frame == frames + 1);

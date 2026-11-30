@@ -246,6 +246,26 @@ module sdram_model #(
     mask_1 = dqm;
   end
 
+  // a word in the chip without a command, for the benches that load a program: the place of the word
+  // as rtl/sdram_ctrl.v maps it
+  task poke;
+    input [24:0] place;
+    input [15:0] value;
+    integer k, p;
+    begin
+      k = ((place >> COL_BITS) & 3) * 8192 + ((place >> (COL_BITS + 2)) & 8191);
+      if (page_of[k] < 0) begin
+        if (pages_used == PAGES) fail(E_PAGES);
+        else begin
+          page_of[k] = pages_used;
+          pages_used = pages_used + 1;
+          for (p = 0; p < WORDS; p = p + 1) store[page_of[k] * WORDS + p] = 16'hxxxx;
+        end
+      end
+      if (page_of[k] >= 0) store[page_of[k] * WORDS + (place & (WORDS - 1))] = value;
+    end
+  endtask
+
   // the rows that no refresh reached in time: a bench calls it at its end
   task check_refresh;
     begin

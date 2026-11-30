@@ -23,7 +23,14 @@ module tb_hdma;
   integer pattern, seed = 3;
   always @(negedge clk) mce <= (pattern == 0) || (($unsigned($random(seed)) % 4) != 0);
 
-  snes_plus_top dut (.clk(clk), .rst(rst), .mce(mce), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y),
+`ifdef SDRAM
+  `include "sdram_sim.vh"
+`endif
+  snes_plus_top dut (
+`ifdef SDRAM
+    `SDRAM_PINS,
+`endif
+    .clk(clk), .rst(rst), .mce(mce), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y),
                      .dbg_vblank(vb), .dbg_illegal(illegal));
   always #5 clk = ~clk;
 
@@ -112,6 +119,9 @@ module tb_hdma;
     // a known content of the work memory
     for (i = 0; i < 131072; i = i + 1) dut.u_wram.mem[i] = i[7:0] ^ i[15:8] ^ 8'h5A;
     repeat (4) @(posedge clk);
+`ifdef SDRAM
+    sdram_start;
+`endif
     rst = 1'b0;
     wait (done == 1'b1);
     for (i = 0; i < 8; i = i + 1)

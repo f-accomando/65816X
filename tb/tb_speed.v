@@ -82,7 +82,7 @@ module tb_speed;
 
   initial begin
     #1;                                   // after the ROM file of the cartridge is loaded
-    $readmemh("build/speed.hex", dut.u_mem.mem);
+    $readmemh("build/speed.hex", dut.u_mem.u_bram.mem);
     for (i = 'h100; i < 'h108; i = i + 1) dut.u_wram.mem[i] = 8'h00;
     repeat (4) @(posedge clk);
     rst = 1'b0;

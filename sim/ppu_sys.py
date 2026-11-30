@@ -150,7 +150,7 @@ def check(sources, work):
     log['R'] = [r for r in log['R'] if r[0] in (1, 2, 3)]
     problems += hdma_run.check_model(rom, channels(), log, order)
     problems += hdma_run.check_picture(log, os.path.join(work, 'frame.out'), work)
-    wrong = snes_speed.problem(os.path.join(work, 'speed.txt'))
+    wrong = snes_speed.problem(os.path.join(work, 'speed.txt'), bool(run_tests.defines(sources)))
     if wrong:
         problems.append(wrong)
     moved = len(log['G'])
@@ -162,7 +162,7 @@ def check(sources, work):
 def main():
     work = os.path.join(ROOT, 'build', 'ppu-sys')
     os.makedirs(work, exist_ok=True)
-    problems = check([os.path.join(ROOT, p) for p in run_tests.RTL], work)
+    problems = check(run_tests.sdram_sources(), work)
     for problem in problems:
         print('     ' + problem)
     print('PPU system picture: %s (picture in build/ppu-sys/picture.png)' % ('FAIL' if problems else 'PASS'))

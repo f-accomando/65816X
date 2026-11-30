@@ -2,14 +2,14 @@
 """snes_speed.py - the length of a processor cycle of the SNES, in master clocks. Written from the
 facts of docs/design/snes-timing.md, section 1, without looking at the Verilog.
 
-Use: snes_speed.py <log> [--regions]
+Use: snes_speed.py <log> [--regions] [--sdram]
 Each line of the log: "<address> <vda> <vpa> <memsel> <fast> <pulses> <clocks> <end> [<read>]", the
 address in hexadecimal. "pulses" counts the master clocks of the cycle, "clocks" the clocks of the
 circuit, "end" is 1 if the last clock holds a master clock, and "read" is 1 for a read. In
 accelerated mode (fast = 1) a cycle takes 3 clocks, except an access to the video and I/O chips,
 which keeps its master clocks, and a read of the cartridge, which takes 6 clocks: the memory answers
 in the fifth one (docs/design/memory.md, section 2.5). A line without "read" is no read of a
-cartridge.
+cartridge. With the SDRAM (--sdram), a refresh can make such a read wait: up to 2 clocks more.
 The program fails if a cycle has another length, or if the log is empty. With --regions it also
 fails if one region, one kind of cycle, one value of MEMSEL, or one speed of the accelerated mode
 never appears."""
@@ -27,6 +27,7 @@ SYSTEM = [
 IO_CLOCKS = 6                           # a cycle without a memory access
 QUICK_CLOCKS = 3                        # clocks of the circuit in accelerated mode
 CARTRIDGE_CLOCKS = 6                    # the same for a read of the cartridge
+REFRESH_CLOCKS = 2                      # what a refresh of the SDRAM can add to it
 WINDOWS = ((0x2100, 0x21FF), (0x4000, 0x43FF))   # of the system banks: the video and I/O chips
 
 
@@ -71,7 +72,7 @@ def cartridge(address):
     return address & 0x8000 != 0 and (address >> 16) not in (0x7E, 0x7F)
 
 
-def check_line(line):
+def check_line(line, sdram=False):
     """(None or a text about a wrong length, the kind of the cycle for the coverage)."""
     fields = line.split()
     address = int(fields[0], 16)
@@ -79,7 +80,8 @@ def check_line(line):
     read = len(fields) > 8 and int(fields[8]) == 1
     if fast and not keeps_time(address, vda, vpa):
         expected = CARTRIDGE_CLOCKS if read and cartridge(address) else QUICK_CLOCKS
-        right = clocks == expected
+        slack = REFRESH_CLOCKS if sdram and expected == CARTRIDGE_CLOCKS else 0
+        right = expected <= clocks <= expected + slack
         want = "%d clocks" % expected
         kind = ('quick',)
     else:
@@ -97,13 +99,13 @@ def check_line(line):
         address, vda, vpa, memsel, fast, pulses, clocks, end, want), kind
 
 
-def problem(path):
+def problem(path, sdram=False):
     """None if each cycle of the log has its length, or a text about the first wrong one."""
     total = 0
     with open(path) as log:
         for number, line in enumerate(log, 1):
             try:
-                wrong, _ = check_line(line)
+                wrong, _ = check_line(line, sdram)
             except (ValueError, IndexError):
                 return "line %d of the cycle log is not readable: %s" % (number, line.strip())
             total += 1
@@ -113,13 +115,15 @@ def problem(path):
 
 
 def main(argv):
+    sdram = '--sdram' in argv[2:]
+    argv = [word for word in argv if word != '--sdram']
     if len(argv) not in (2, 3) or (len(argv) == 3 and argv[2] != '--regions'):
         raise SystemExit(__doc__)
     total = bad = 0
     seen = set()
     with open(argv[1]) as log:
         for number, line in enumerate(log, 1):
-            wrong, kind = check_line(line)
+            wrong, kind = check_line(line, sdram)
             total += 1
             seen.add(kind)
             if wrong:

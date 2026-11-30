@@ -38,7 +38,7 @@ module tb_snes_nmi;
 
   initial begin
     #1;                                   // after the ROM file of the cartridge is loaded
-    $readmemh("build/nmi.hex", dut.u_mem.mem);
+    $readmemh("build/nmi.hex", dut.u_mem.u_bram.mem);
     for (cycles = 'h101; cycles < 'h130; cycles = cycles + 1) dut.u_wram.mem[cycles] = 8'h00;
     cycles = 0;
     repeat (4) @(posedge clk);

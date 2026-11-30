@@ -1,6 +1,6 @@
 # Real memory: plan of phase F4
 
-Status: steps S1, S2, and S3 done; the other steps are not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
+Status: steps S1 to S4 done; the other steps are not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
 ULX3S. It adds the memory port `mp_*`, an SDRAM controller, an arbiter, a loader, and a boot ROM.
 The plan follows the form of [snes-timing.md](snes-timing.md). Open work: [system.md](../progress/system.md).
 
@@ -246,6 +246,12 @@ to 8 MB of the SDRAM and gives `$2180` its own address counter.
 - **S3** (2026-11-30): `rtl/sdram_ctrl.v` and `tb/tb_sdram.v`, 10 faults. The controller waits
   2,600 clocks after reset, then sends PRECHARGE ALL, 8 refreshes, and the mode register. An access
   of `n` words keeps `mp_rdy` at 0 for `n + 2` clocks. No system uses the controller yet (S4).
+
+- **S4** (2026-11-30): `rtl/sys_mem_sdram.v`, `rtl/mp_arb.v`, and the two builds of `sys_mem`.
+  `make iverilog`, `dma`, `demo`, and `ppu-sys` run with the model: each processor cycle in SNES
+  mode keeps its length. The SDRAM has its own reset, so that a host port can load it while the
+  system is in reset. In accelerated mode a read of the cartridge takes 6 to 8 clocks. 4 faults of
+  the arbiter and 3 of the system.
 
 ## 6. Risks
 

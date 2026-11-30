@@ -833,7 +833,7 @@ DMA_MUTANTS = [
     ('s_cpu_5a22', "if (mem_valid || (rd_q && !mem_pending)) din_q <= bus_rdata;",
      "if (rd_q) din_q <= bus_rdata;", "the read data loads at the strobe, before the memory answers"),
     ('s5a22_bus', "|| hold;", ";", "bus_wait ignores the memory"),
-    ('snes_plus_top', "mem_latency = 3'd4;", "mem_latency = 3'd5;", "the memory answers one clock late"),
+    ('sys_mem_bram', "mem_latency = 3'd4;", "mem_latency = 3'd5;", "the memory answers one clock late"),
     ('s_cpu_5a22', "mphase == 3'd7) begin", "hclk[2:0] == 3'd7) begin", "the alignment to the line"),
     ('s_cpu_5a22', "D_HEAD: if (slot_end) dstate", "D_HEAD: if (1'b1) dstate", "no time for the whole transfer"),
     ('s_cpu_5a22', "D_CHANNEL: if (slot_end) begin", "D_CHANNEL: if (!hd_own) begin", "no time for a channel"),
@@ -949,6 +949,51 @@ SDRAM_CTRL_MUTANTS = [
     ('sdram_ctrl', "? mp_addr[24:12] : mp_addr[23:11];", "? mp_addr[24:12] : mp_addr[24:12];",
      "the row of a chip of 32 MB from the wrong bits"),
 ]
+
+
+# faults that the test of the arbiter must find (make sdram-mutation)
+ARB_MUTANTS = [
+    ('mp_arb', "sel <= (only_cpu || c0_req) ? 2'd0 :", "sel <= c0_req ? 2'd0 :",
+     "another client gets the port while the system runs in SNES mode"),
+    ('mp_arb', "c1_req ? 2'd1 : c2_req ? 2'd2 : 2'd0;", "c2_req ? 2'd2 : c1_req ? 2'd1 : 2'd0;",
+     "client 2 goes before client 1"),
+    ('mp_arb', "if (mp_req && mp_rdy) owner <= sel;", "if (mp_req) owner <= sel;",
+     "the words go to a client that waits"),
+    ('mp_arb', "wire [1:0] data_from = mp_wnext ? owner : sel;", "wire [1:0] data_from = sel;",
+     "the data of a write comes from another client"),
+]
+
+# faults of the system with the SDRAM that the DMA test must find (make sdram-mutation)
+SYS_MUTANTS = [
+    ('sys_mem_sdram', ".windowed(running_snes),", ".windowed(1'b0),",
+     "the SDRAM refreshes outside the refresh stop"),
+    ('sys_mem_sdram', ".window(window),", ".window(1'b0),", "no refresh in the refresh stop"),
+    ('sdram_ctrl', "sd_a <= 13'h0020;", "sd_a <= 13'h0030;", "CAS latency 3: the data comes too late"),
+]
+
+
+def run_system_sdram():
+    root = run_tests.ROOT
+    work = os.path.join(root, 'build', 'mut', 'sys')
+    sources = run_tests.sdram_sources()
+    faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(SYS_MUTANTS)]
+
+    def fails(item):
+        files, folder = item
+        try:
+            return dma_time.run(files, folder, report=None) != 0
+        except (subprocess.TimeoutExpired, ValueError, IndexError, KeyError):
+            return True
+
+    if fails((sources, os.path.join(work, 'clean'))):
+        print("ERROR: the DMA test with the SDRAM fails without any fault")
+        return 1
+    missed = 0
+    for m, found in zip(SYS_MUTANTS, in_parallel(ThreadPoolExecutor, fails, faults)):
+        missed += not found
+        print("%-8s %s" % ('FOUND' if found else 'MISSED', m[3]), flush=True)
+    print("system with the SDRAM: %d faults of %d missed" % (missed, len(SYS_MUTANTS)))
+    return 1 if missed else 0
 
 
 def run_bench(name, bench, files, mutants):
@@ -1227,8 +1272,9 @@ if __name__ == '__main__':
         sys.exit(run_video())
     if sys.argv[1:] == ['--sdram']:
         bad = run_bench('sdram', 'tb_sdram_model', ['tb/sdram_model.v'], SDRAM_MUTANTS)
-        sys.exit(run_bench('sdramctl', 'tb_sdram', ['rtl/sdram_ctrl.v', 'tb/sdram_model.v'],
-                           SDRAM_CTRL_MUTANTS) or bad)
+        bad += run_bench('sdramctl', 'tb_sdram', ['rtl/sdram_ctrl.v', 'tb/sdram_model.v'], SDRAM_CTRL_MUTANTS)
+        bad += run_bench('arb', 'tb_mp_arb', ['rtl/mp_arb.v'], ARB_MUTANTS)
+        sys.exit(1 if run_system_sdram() or bad else 0)
     if sys.argv[1:] == ['--cart']:
         sys.exit(run_bench('cart', 'tb_cart', ['rtl/cart_map.v', 'rtl/mp_bram.v'], CART_MUTANTS))
     if sys.argv[1:] == ['--demo']:

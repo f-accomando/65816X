@@ -33,6 +33,6 @@ rtl/apu_stub.v
 rtl/wram.v
 rtl/cart_map.v
 rtl/mp_bram.v
-rtl/sdram_ctrl.v
+rtl/sys_mem_bram.v
 rtl/ext_regs.v
 rtl/snes_plus_top.v

@@ -12,7 +12,7 @@
                  +-------------------------------+        |        |        |        |
                                                        cart_map  wram   ppu_top  apu_stub ext_regs
                                                            | memory port mp_*
-                                                       mp_bram (stands in for the SDRAM)
+                                                       sys_mem (block memory, or the SDRAM)
 ```
 
 Each peripheral has two outputs: `hit` (the address is its own) and `rdata` (registered data).
@@ -47,6 +47,24 @@ of block memory, answers 4 clocks later, as the SDRAM controller will do.
 - In the clock of `valid`, only the byte of the cartridge is on the read bus.
 - A request that the memory does not take waits in `cart_map.v`.
 - In SNES mode, each cycle keeps its length: the byte arrives before the shortest cycle ends.
+
+### Behind the port: sys_mem
+
+The module `sys_mem` has two files with the same ports. A build takes one of the two.
+
+| File | Memory | Used by |
+|---|---|---|
+| `rtl/sys_mem_bram.v` (in `rtl/files.f`) | `mp_bram.v`, 64 KB of block memory | `make test`, the fault tests, the board today |
+| `rtl/sys_mem_sdram.v` (in `rtl/sdram.f`) | `mp_arb.v` and `sdram_ctrl.v`, an SDRAM outside | `make iverilog`, `make dma`, `make demo`, `make ppu-sys`, with the model `tb/sdram_model.v` |
+
+- `sdram_ctrl.v` runs on the system clock. A 1-word read answers 4 clocks after the request.
+- The SDRAM has its own reset, `mem_rst`. Its start takes about 105 us. Keep the system in reset
+  until `mem_ready`.
+- In SNES mode the controller refreshes only in the refresh stop of the processor, 9 times in each
+  one. Else it refreshes each 7.8 us. Such a refresh can add 2 clocks to a read in accelerated mode.
+- The HDMA never meets the refresh stop: its work of a line ends long before it.
+- `mp_arb.v` gives the port to the processor, then the host port, then the memory test. In SNES mode
+  only the processor gets it. The two other clients come with the steps S5 and S6.
 
 ## WRAM and BRAM
 
@@ -359,7 +377,7 @@ models of `EHXPLLL` and `ODDRX1F` for the simulation.
 
 `make run ROM=<file>` runs a small program on the full system (`sim/snes_run.py`, Icarus Verilog).
 
-- `sim/rom_load.py` makes `rom.hex` for `mp_bram.v`. It accepts a LoROM file of up to 64 KB.
+- `sim/rom_load.py` makes `rom.hex` for `mp_bram.v`, or for the model of the SDRAM. It accepts a LoROM file of up to 64 KB.
   A file of 32 KB or less appears in both banks. A copier header of 512 bytes is removed.
 - `tb/tb_snes_run.v` keeps one picture from the pixel stream of `ppu_top`. The stream is inside the
   system: no top level output has it yet. `FRAMES=<n>` selects the picture.

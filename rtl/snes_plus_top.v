@@ -22,7 +22,21 @@ module snes_plus_top (
   output vid_frame_start,       // one clk pulse: first clk of line 0
   output vid_field,
   output vid_interlace,
-  output vid_overscan
+  output vid_overscan,
+  // the memory (sys_mem.v): the SDRAM in a build with sys_mem_sdram.v; else its pins rest
+  input mem_rst,                // the reset of the SDRAM
+  output mem_ready,             // the memory takes requests: keep rst until then
+  output sd_cke,
+  output sd_csn,
+  output sd_rasn,
+  output sd_casn,
+  output sd_wen,
+  output [1:0] sd_ba,
+  output [12:0] sd_a,
+  output [1:0] sd_dqm,
+  output [15:0] sd_dq_o,
+  output sd_dq_oe,
+  input [15:0] sd_dq_i
 );
   wire [23:0] bus_addr;
   wire bus_rd, bus_wr;
@@ -35,17 +49,17 @@ module snes_plus_top (
   wire [10:0] hclk;
   wire [8:0] vcnt;
 
-  // the cartridge behind the memory port; block memory stands in for the SDRAM
+  // the cartridge behind the memory port
   wire mem_pending, mem_valid, mp_req, mp_rdy, mp_rvalid;
   wire [24:0] mp_addr;
   wire [15:0] mp_rdata;
-  wire [2:0] mem_latency = 3'd4;       // a bench can change both
-  wire mem_stall = 1'b0;
+  wire ref_window;
 
   s_cpu_5a22 u_cpu (
     .clk(clk), .rst(rst), .mce(mce), .ext_en(ext_enhanced), .fast(ext_fast),
     .bus_addr(bus_addr), .bus_rd(bus_rd), .bus_wr(bus_wr), .bus_wdata(bus_wdata),
-    .bus_rdata(bus_rdata), .mem_pending(mem_pending), .mem_valid(mem_valid), .vblank(vblank),
+    .bus_rdata(bus_rdata), .mem_pending(mem_pending), .mem_valid(mem_valid), .ref_window(ref_window),
+    .vblank(vblank),
     .hblank(hblank), .tick(tick), .hclk(hclk), .vcnt(vcnt), .hv_gate(hv_gate),
     .regs_rdata(rd_cpu), .regs_hit(hit_cpu),
     .dbg_pc(dbg_pc), .dbg_a(dbg_a), .dbg_x(dbg_x), .dbg_y(dbg_y), .dbg_illegal(dbg_illegal)
@@ -53,8 +67,13 @@ module snes_plus_top (
   cart_map u_cart (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .rdata(rd_rom), .valid(mem_valid),
                    .pending(mem_pending), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
                    .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata));
-  mp_bram u_mem (.clk(clk), .rst(rst), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
-                 .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata), .latency(mem_latency), .stall(mem_stall));
+  wire running_snes = !rst && !ext_fast;
+  sys_mem u_mem (
+    .clk(clk), .rst(rst), .mem_rst(mem_rst), .running_snes(running_snes), .window(ref_window),
+    .c_req(mp_req), .c_addr(mp_addr), .c_rdy(mp_rdy), .c_rvalid(mp_rvalid), .c_rdata(mp_rdata),
+    .ready(mem_ready), .sd_cke(sd_cke), .sd_csn(sd_csn), .sd_rasn(sd_rasn), .sd_casn(sd_casn),
+    .sd_wen(sd_wen), .sd_ba(sd_ba), .sd_a(sd_a), .sd_dqm(sd_dqm), .sd_dq_o(sd_dq_o),
+    .sd_dq_oe(sd_dq_oe), .sd_dq_i(sd_dq_i));
   wram u_wram (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_wram), .hit(hit_wram));
   // NTSC. The video part counts the pulses of mce.
   ppu_top u_ppu (.clk(clk), .rst(rst), .mce(mce), .pal(1'b0), .hv_gate(hv_gate),

@@ -27,6 +27,20 @@ def rtl_files():
 
 RTL = rtl_files()
 
+
+def sdram_sources():
+    """The sources of a build of the system with the SDRAM and its model (rtl/sdram.f), as full
+    paths. The benches need -DSDRAM."""
+    with open(os.path.join(ROOT, 'rtl', 'sdram.f')) as f:
+        memory = [line.strip() for line in f if line.strip() and not line.startswith('#')]
+    files = [path for path in RTL if path != 'rtl/sys_mem_bram.v'] + memory + ['tb/sdram_model.v']
+    return [os.path.join(ROOT, path) for path in files]
+
+
+def defines(sources):
+    """The options of iverilog for these sources: -DSDRAM for a build with the SDRAM."""
+    return ['-DSDRAM'] if any(os.path.basename(s) == 'sys_mem_sdram.v' for s in sources) else []
+
 def module_name(path):
     return os.path.splitext(os.path.basename(path))[0]
 
@@ -104,7 +118,7 @@ def main():
     img, labels = asm.assemble(open(PROGRAM).read())
     expect = load_expect()
     sim = load_sim()
-    rom = sim.array('u_mem.mem')
+    rom = sim.array('u_mem.u_bram.mem')
     rom[:len(img)] = list(img)
     sim.poke('mce', 1)                      # one clk is one master clock
     sim.poke('rst', 1)

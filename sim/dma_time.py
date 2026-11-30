@@ -69,7 +69,7 @@ def program():
     return text.replace('JUMP', '        JML $%06X' % target), transfers
 
 
-def check_run(vvp, work, pattern, transfers):
+def check_run(vvp, work, pattern, transfers, sdram=False):
     """The problems of one run of the bench."""
     for old in ('dma.log', 'speed.txt'):
         if os.path.exists(os.path.join(work, old)):
@@ -112,7 +112,7 @@ def check_run(vvp, work, pattern, transfers):
             problems.append('no refresh inside a transfer')
         if not any(p[1] for p in phases):
             problems.append('no stop in accelerated mode')
-        wrong = snes_speed.problem(os.path.join(work, 'speed.txt'))
+        wrong = snes_speed.problem(os.path.join(work, 'speed.txt'), sdram)
         if wrong:
             problems.append(wrong)
     return problems, len(stops), len(phases)
@@ -129,11 +129,11 @@ def run(sources=None, work=None, report=print):
     # tb/ppu_stub.v takes the place of the video part: a faster run
     files = [s for s in sources if not s.endswith('ppu_top.v')] + [os.path.join(ROOT, 'tb', 'ppu_stub.v')]
     subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-DPPU_STUB', '-I',
-                    os.path.join(ROOT, 'tb'), '-s', BENCH, '-o', vvp] + files
+                    os.path.join(ROOT, 'tb'), '-s', BENCH, '-o', vvp] + run_tests.defines(files) + files
                    + [os.path.join(ROOT, 'tb', BENCH + '.v')], check=True, cwd=ROOT)
     total = 0
     for pattern in (0, 1):
-        problems, stops, kinds = check_run(vvp, work, pattern, transfers)
+        problems, stops, kinds = check_run(vvp, work, pattern, transfers, bool(run_tests.defines(files)))
         total += len(problems)
         if report:
             for problem in problems[:8]:
@@ -146,4 +146,4 @@ def run(sources=None, work=None, report=print):
 
 
 if __name__ == '__main__':
-    sys.exit(1 if run() else 0)
+    sys.exit(1 if run(run_tests.sdram_sources()) else 0)           # "make dma": with the SDRAM

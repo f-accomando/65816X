@@ -5,6 +5,8 @@ VVP ?= vvp
 YOSYS ?= yosys
 
 RTL := $(filter %.v,$(shell cat rtl/files.f))
+# the system with the SDRAM and its model: rtl/sdram.f takes the place of the block memory
+SDRAM_RTL := $(filter-out rtl/sys_mem_bram.v,$(RTL)) $(filter %.v,$(shell cat rtl/sdram.f)) tb/sdram_model.v
 
 .PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys pnr synth-ppu demo demo-mutation run cpu cpu-run cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
 
@@ -51,9 +53,9 @@ build/checks.vh: tests/test_program.expect tests/test_program.asm sim/gen_tb.py 
 
 # Simulazione con Icarus Verilog: stessi controlli di "make test"
 iverilog: rom.hex build/checks.vh
-	$(IVERILOG) -g2012 -I build -I tb -s tb_snes_plus -o build/sim.vvp $(RTL) tb/tb_snes_plus.v
+	$(IVERILOG) -g2012 -DSDRAM -I build -I tb -s tb_snes_plus -o build/sim.vvp $(SDRAM_RTL) tb/tb_snes_plus.v
 	$(VVP) -n build/sim.vvp +speed=build/speed_system.txt
-	$(PY) sim/snes_speed.py build/speed_system.txt
+	$(PY) sim/snes_speed.py build/speed_system.txt --sdram
 
 # Test per modulo con Icarus Verilog (confronto con i modelli di riferimento in tb/)
 unit: ppu-unit rom.hex
@@ -167,7 +169,7 @@ dma: rom.hex
 	$(PY) sim/dma_time.py
 
 # The SDRAM: the model of the chip against directed sequences, then the controller with the model,
-# for 32 MB (SDRAM_OPS=<n> requests, 200,000 without it) and 64 MB (needs iverilog)
+# for 32 MB (SDRAM_OPS=<n> requests, 200,000 without it) and 64 MB, then the arbiter (needs iverilog)
 sdram:
 	mkdir -p build
 	$(IVERILOG) -g2012 -s tb_sdram_model -o build/tb_sdram_model.vvp tb/sdram_model.v tb/tb_sdram_model.v
@@ -176,9 +178,12 @@ sdram:
 	$(VVP) -n build/tb_sdram.vvp $(if $(SDRAM_OPS),+ops=$(SDRAM_OPS))
 	$(IVERILOG) -g2012 -DSDRAM64 -s tb_sdram -o build/tb_sdram64.vvp rtl/sdram_ctrl.v tb/sdram_model.v tb/tb_sdram.v
 	$(VVP) -n build/tb_sdram64.vvp +ops=40000
+	$(IVERILOG) -g2012 -s tb_mp_arb -o build/tb_mp_arb.vvp rtl/mp_arb.v tb/tb_mp_arb.v
+	$(VVP) -n build/tb_mp_arb.vvp
 
-# Faults in the model of the SDRAM and in its controller: "make sdram" must find each one
-sdram-mutation:
+# Faults in the model of the SDRAM, in its controller, and in the arbiter: "make sdram" must find
+# each one. Then faults of the system with the SDRAM: the DMA test must find each one
+sdram-mutation: rom.hex
 	$(PY) sim/mutation_check.py --sdram
 
 # The cartridge behind the memory port, with a memory of changing latency (needs iverilog)

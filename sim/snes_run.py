@@ -18,7 +18,8 @@ def compile_bench(sources, work):
     os.makedirs(work, exist_ok=True)
     vvp = os.path.join(work, BENCH + '.vvp')
     subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-I', os.path.join(ROOT, 'tb'),
-                    '-s', BENCH, '-o', vvp] + sources + [os.path.join(ROOT, 'tb', BENCH + '.v')], check=True)
+                    '-s', BENCH, '-o', vvp] + run_tests.defines(sources) + sources
+                   + [os.path.join(ROOT, 'tb', BENCH + '.v')], check=True)
     return vvp
 
 

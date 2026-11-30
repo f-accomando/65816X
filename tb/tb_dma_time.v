@@ -18,7 +18,14 @@ module tb_dma_time;
   always @(negedge clk) mce <= (pattern == 0) || (($unsigned($random(seed)) % 4) != 0 && !mce)
                                || (!mce && ($unsigned($random(seed)) % 2) == 0);
 
-  snes_plus_top dut (.clk(clk), .rst(rst), .mce(mce), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y),
+`ifdef SDRAM
+  `include "sdram_sim.vh"
+`endif
+  snes_plus_top dut (
+`ifdef SDRAM
+    `SDRAM_PINS,
+`endif
+    .clk(clk), .rst(rst), .mce(mce), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y),
                      .dbg_vblank(vb), .dbg_illegal(illegal));
   always #5 clk = ~clk;
 
@@ -92,6 +99,9 @@ module tb_dma_time;
     log = $fopen(out_file, "w");
     for (i = 0; i < 512; i = i + 1) dut.u_wram.mem[i] = 8'h00;
     repeat (4) @(posedge clk);
+`ifdef SDRAM
+    sdram_start;
+`endif
     rst = 1'b0;
     while (cycles < 4000000 && dut.u_wram.mem[17'h100] !== 8'hA5) @(posedge clk);
     $fclose(log);

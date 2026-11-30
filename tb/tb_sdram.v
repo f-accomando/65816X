@@ -31,8 +31,9 @@ module tb_sdram;
   wire [15:0] dq_o;
   wire [15:0] dq;
   assign dq = oe ? dq_o : 16'bz;
+  wire started;
   sdram_ctrl dut (
-    .clk(clk), .rst(rst), .col10(WIDE[0]), .windowed(windowed), .window(window), .mp_req(mp_req),
+    .started(started), .clk(clk), .rst(rst), .col10(WIDE[0]), .windowed(windowed), .window(window), .mp_req(mp_req),
     .mp_rdy(mp_rdy), .mp_we(mp_we), .mp_addr(mp_addr), .mp_len(mp_len), .mp_be(mp_be),
     .mp_wdata(mp_wdata), .mp_wnext(mp_wnext), .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata), .sd_cke(cke),
     .sd_csn(csn), .sd_rasn(rasn), .sd_casn(casn), .sd_wen(wen), .sd_ba(ba), .sd_a(a), .sd_dqm(dqm),

@@ -52,7 +52,7 @@ module tb_snes_irq;
 
   initial begin
     #1;                                   // after the ROM file of the cartridge is loaded
-    $readmemh("build/irq.hex", dut.u_mem.mem);
+    $readmemh("build/irq.hex", dut.u_mem.u_bram.mem);
     dut.u_wram.mem[17'h101] = 8'h00;
     repeat (4) @(posedge clk);
     rst = 1'b0;

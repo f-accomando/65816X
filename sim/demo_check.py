@@ -53,7 +53,7 @@ def picture_problem(sources=None, work=WORK, quiet=False):
     picture, notes = snes_run.run(path, work, frames=1, sources=sources, quiet=quiet, speed=True)
     if picture is None:
         return "the run did not give a picture"
-    wrong = snes_speed.problem(os.path.join(work, 'speed.txt'))
+    wrong = snes_speed.problem(os.path.join(work, 'speed.txt'), bool(run_tests.defines(sources or [])))
     if wrong:
         return wrong
     ppu_cmp.picture(picture, os.path.join(work, 'demo.png'))
@@ -80,7 +80,7 @@ def main():
         print("FAIL loader: " + text)
     if not problems:
         print("ROM loader: PASS")
-    text = picture_problem()
+    text = picture_problem(run_tests.sdram_sources())               # with the SDRAM
     if text:
         print("FAIL picture: " + text)
     else:

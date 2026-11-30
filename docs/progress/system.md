@@ -21,10 +21,10 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Interrupts**: add the exception of the timer at dot 153. Check on a chip the position of the
   IRQ. Check there also a read of `$4210` in the clock of the NMI flag
   ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
-- **Clock frequency**: the system reaches 24.98 MHz on the chip, and the board gives 25 MHz. Cut the
+- **Clock frequency**: the system reaches 24.41 MHz on the chip, and the board gives 25 MHz. Cut the
   path from the decode table to the work RAM ([VERIFICATION.md](../VERIFICATION.md), section 5), then
   raise the floor of `syn/pnr_report.py` (step S9).
-- **SNES timing (phase F3)**: steps S1 to S7 are done. Do steps S8-S9 of
+- **SNES timing (phase F3)**: steps S1 to S8 are done. Do step S9 of
   [snes-timing.md](../design/snes-timing.md).
 - **PPU**: the owner answered Q1 of the PPU plan. Q2-Q10 are open.
 - **HDMA**: check on a chip the times of step S7 of [snes-timing.md](../design/snes-timing.md) and

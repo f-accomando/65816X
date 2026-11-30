@@ -273,7 +273,8 @@ module s_cpu_5a22 (
 
       // motore DMA
       if (dma_active && !hd_own && dph == 2'd1) dbuf <= bus_rdata;
-      if (mce && !hd_own && !ref_hold) sc <= sc + 3'd1;
+      // a refresh of 40 master clocks leaves the count of the slot as it was
+      if (mce && !hd_own) sc <= sc + 3'd1;
       if (tick) begin
         line_q <= vcnt;
         if (vcnt == 9'd0 && line_q != 9'd0) first_frame <= 1'b0;
@@ -295,7 +296,7 @@ module s_cpu_5a22 (
           if (mdmaen == 8'd0) dstate <= D_END;
           else begin dstate <= D_BYTE; dch <= first; dph <= 2'd0; dpat <= 2'd0; end
         end
-        D_BYTE: if (!hd_own && !ref_hold) begin
+        D_BYTE: if (!hd_own) begin
           if (dph != 2'd2) dph <= dph + 2'd1;
           else if (slot_end) begin
             dph <= 2'd0; dpat <= dpat + 2'd1;

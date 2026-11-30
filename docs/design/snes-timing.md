@@ -1,6 +1,6 @@
 # SNES timing: plan of phase F3
 
-Status: steps S1 to S7 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
+Status: steps S1 to S8 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
 plan from the code and from public documents. Phase F3 gives the processor the speed of the original,
 adds an accelerated mode, and raises the frequency of the chip. Open work: [system.md](../progress/system.md).
 
@@ -99,6 +99,11 @@ S7: a channel without a transfer takes no slot in the part of the transfers. The
 that reads an end entry takes 8 master clocks for the one byte of its address, not 16 (a choice).
 `sim/hdma_ref.py` gives the time of each work and of each write; the circuit equals it.
 
+S8: the refresh stops the DMA because a slot ends only after it. A refresh lasts 40 master clocks, 5
+slots, so the count of a slot does not need to stop. `tb/tb_speed.v` counts one stop in each line in
+SNES mode and none in accelerated mode, and `tb/speed_monitor.vh` checks the length of each one. The
+loop of the speed test now counts 5,256 passes in SNES mode, and 11,912 in accelerated mode.
+
 S3 moved `$420D` to S4, where the system uses it. The counter of the master clocks since reset comes
 with S6. A write without VDA and VPA takes 6 master clocks, as a cycle without a memory access; no
 source gave this point.
@@ -112,6 +117,8 @@ source gave this point.
 | S2 | 24.56 MHz | the same kind of path |
 | S4 | 24.69 MHz, 40.5 ns | decode table, arithmetic of the written byte, work RAM |
 | S5 | 24.98 MHz, 40.0 ns | the same kind of path |
+| S6 | 23.97 MHz | the same kind of path |
+| S7 | 24.41 MHz, 41.0 ns | decode table, arithmetic of the written byte, a register of the video part |
 
 The first path was false: the processor never writes in the clock in which it takes a read byte. The
 tool cannot know that, so S1 cut the path in the circuit. The board gives 25 MHz. The next cut is the

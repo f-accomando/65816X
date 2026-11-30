@@ -18,7 +18,7 @@
 | `make cpu-mutation` | inserts faults in the core, the interrupts, and the master clock enable; fails if the tests miss even one | iverilog |
 | `make bus-mutation` | inserts faults in the bus unit; fails if `make cpu-timing` misses even one | iverilog |
 | `make dma` | the stops of the processor for the DMA on the full system against `sim/dma_time.py`, with two patterns of `mce` | iverilog |
-| `make dma-mutation` | inserts faults in the DMA times; fails if `make dma` misses even one | iverilog |
+| `make dma-mutation` | inserts faults in the DMA times and the memory refresh; fails if `make dma` and the speed test miss even one | iverilog |
 | `make ppu-unit` | video timing against a second description in `tb/tb_ppu_timing.v`: NTSC and PAL, interlace, overscan, 3 patterns of `mce`. Then 30,000 random register accesses against `sim/ppu_ref.py` (`sim/ppu_regs_run.py`, 3 fixed seeds). Part of `make unit` | iverilog |
 | `make ppu` | scenes of `tests/ppu/` and background scenes of `sim/ppu_bgscenes.py` (made in `build/ppu/gen/`): the PPU against the reference model `sim/ppu_ref.py`, pixel by pixel, in parallel; pictures in `build/ppu/` | iverilog |
 | `make ppu-update` | same as above, and writes the CRC lists of the scenes from the model | iverilog |
@@ -171,23 +171,23 @@ Older results are in the git history of this file.
 | `make iverilog` | 106/106; 0 of 1,161 processor cycles with a wrong length |
 | `make unit` | 0 differences: 28,123 accesses to the WRAM port and 20,000 operations of the `WDM` unit; the video timing passes; the PPU registers: 0 differences in 30,000 accesses; the master clock enable passes: 17,182 pulses in 20,000 clocks of the board |
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
-| `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,330 clocks; the speed test counts 5,414 passes in SNES mode and 11,912 in accelerated mode, and 0 of 301,488 cycles have a wrong length |
+| `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,330 clocks; the speed test counts 5,256 passes in SNES mode and 11,912 in accelerated mode, 487 memory refreshes in 487 lines in SNES mode and none in 523 lines in accelerated mode, and 0 of 298,841 cycles have a wrong length |
 | `make cpu-mutation` | 69 of 69 faults found: 33 of the core, 28 of the interrupts of the system, 8 of the master clock enable |
 | `make ppu` | 373 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 17 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 21 directed and 50 random; screen settings: 18 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
 | `make cpu-timing` | 0 wrong lengths: 245,760 cycles of the bus unit alone, and 154,845 cycles of the core on 10,240 vectors in 3 modes |
 | `make bus-mutation` | 16 of 16 faults found |
 | `make dma` | 60 stops equal the model, with both patterns of `mce` (24 s) |
-| `make dma-mutation` | 9 of 9 faults found (54 s) |
+| `make dma-mutation` | 17 of 17 faults found, with the refresh (200 s) |
 | `make ppu-mutation` | 115 faults; the CI finds all of them (run 46342336907) |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
-| `make pnr` | in the CI only (run 46358927863, after step S5): 24.98 MHz, below the 25 MHz of the board (20.84 MHz before step S1). 15,841 of 83,640 `TRELLIS_COMB` (19%), 2,884 flip-flops, 130 `DP16KD`, 3 multipliers |
+| `make pnr` | in the CI only (run 46367033004, after step S7): 24.41 MHz, below the 25 MHz of the board (20.84 MHz before step S1). 16,314 of 83,640 `TRELLIS_COMB` (20%), 2,915 flip-flops, 130 `DP16KD`, 3 multipliers |
 | `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
 | `make hdma-mutation` | 29 faults; the CI finds all of them |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 (`make synth`) | 10291 (12% of the 85F) |
+| equivalent LUT4 (`make synth`) | 10240 (12% of the 85F) |
 | `DP16KD` | 130 (62% of the 85F); yosys puts the decode table in one block |
 | `MULT18X18D` | 3 |
 | `TRELLIS_FF` | 2786 |
@@ -365,6 +365,11 @@ The run took 11 min 59 s; the job `cpu` took 682 s.
 
 After step S5 (run 46358927863) the frequency is 24.98 MHz: 15,841 `TRELLIS_COMB` and 2,884
 flip-flops. The run took 12 min 2 s.
+
+After step S6 (run 46363227513) the frequency is 23.97 MHz, and after step S7 (run 46367033004)
+24.41 MHz: 16,314 `TRELLIS_COMB` and 2,915 flip-flops. The slowest path takes 41.0 ns. It goes from
+the decode table of the processor through the arithmetic of the written byte to a register of the
+video part. The run after step S7 took 17 min 55 s.
 
 ## 6. Not verified
 

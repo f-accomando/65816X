@@ -161,6 +161,13 @@ In accelerated mode (`$5F01` = 1 or 2, output `accelerated` of `ext_regs.v`) a c
 whatever `mce` does. Only an access to `$2100-$21FF` or `$4000-$43FF` of banks `$00-$3F` and
 `$80-$BF` keeps its length in master clocks. The unit takes the mode in phase 0.
 
+## Memory refresh
+
+In SNES mode the processor stops for 40 master clocks in each line, at the first cycle boundary from
+the place of the refresh. The place is master clock 538 of the line in the first frame, and then the
+multiple of 8 since reset nearest 536. A DMA waits too: its slot ends only after the refresh. There
+is no refresh in accelerated mode, as the memories of the FPGA need none.
+
 ## DMA times
 
 The 5A22 counts the time of a DMA in master clocks. The processor stops after the cycle that follows
@@ -173,6 +180,7 @@ the write of `$420B`. Then the stop takes, in this order:
 | each channel | 8 |
 | each byte | 8: the read in the first FPGA clock, the write in the last master clock |
 | up to a whole number of the cycle that waits, counted from the stop | 1 to its length |
+| each memory refresh | 40 |
 
 In accelerated mode the last part is missing. `sim/dma_time.py` is the model of these times, and
 `tb/tb_dma_time.v` measures them.
@@ -293,7 +301,8 @@ has no video output. `rtl/board.f` lists the board sources, and `syn/ulx3s.lpf` 
   The design gives it. `$4212` bit 0 (the controller read) is always 0.
 - The bits of `$4210-$4212` that the real chip leaves open read as 0.
 - Interrupt sampling and the wake up of `WAI` can differ from the real chip by a cycle.
-- The cycle counts match the real chip for all opcodes. The memory refresh of the original is missing.
+- The cycle counts match the real chip for all opcodes. The place of the memory refresh comes from
+  one source, and no source says whether it stops a DMA.
 - The reset sequence (7 cycles) follows the data sheet and was not compared with a chip.
 - The multiplier and the divider of the 5A22 stop while the DMA holds the CPU. Their partial
   values were not compared with the real chip.

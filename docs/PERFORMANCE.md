@@ -1,0 +1,196 @@
+# Performance and resources
+
+This document keeps the bottlenecks, the theoretical speeds, and the cost in logic. It compares them
+with the measured values as the project grows. Date of the first version: 2026-11-30.
+
+Rule: after each step with a green CI, add a row to section 6. Update a value of the other sections
+when it changes. Mark each value:
+
+- **M** measured (a simulation, a synthesis, or place and route; never a board);
+- **C** computed from the design;
+- **E** estimate.
+
+Units: MB/s means millions of bytes in each second in this document.
+
+## 1. Clocks
+
+| Clock | Value | Kind |
+|---|---|---|
+| Master clock of the console, NTSC / PAL | 21.47727 / 21.28137 MHz | C |
+| System clock of the board | 25 MHz | C |
+| Highest system clock | 28.34 MHz (step S5 of phase F4) | M |
+| Pixel clock / bit clock of the video output | 25 / 125 MHz | C |
+| Target of the project | 50 to 80 MHz | E |
+| System clocks without a master clock at 25 MHz | 14% | C |
+
+### Other system clocks (not planned)
+
+| System clock | Master clocks | For | Against |
+|---|---|---|---|
+| 21.48 MHz | 1 clock each | steady rate; more margin; the form of most simulations | accelerated mode 14% slower |
+| 25 MHz (today) | 1.16 clocks each | the oscillator of the board | pulses move up to 40 ns |
+| 42.95 MHz | 2 clocks each | steady rate; accelerated mode up to 1.7 times today | needs 52% more frequency than measured |
+| 64 to 86 MHz | 3 or 4 clocks each | more margin | out of reach today |
+
+| Pixel clock | Clocks in a line | Lines made longer or shorter | Kind |
+|---|---|---|---|
+| 25 MHz (today) | 794 | about 1 each 11 pictures | C |
+| 25.0044 MHz | 794 | almost none; hard to make | C |
+| 25.38 MHz (13/11 of the master clock) | 806 | about 1 each 6 seconds; try it on the monitor | C |
+
+## 2. Theoretical speed
+
+### Processor
+
+| Case | Clocks of the system for one cycle | Cycles in each second | Kind |
+|---|---|---|---|
+| SNES mode, fast / slow / serial ports | 6 / 8 / 12 master clocks | 3.58 / 2.68 / 1.79 million | C |
+| SNES mode, memory refresh | 40 of 1,364 master clocks stop | 2.9% less | C |
+| Accelerated, no access to the cartridge | 3 | 8.33 million | C |
+| Accelerated, a read of the cartridge | 6 | 4.17 million | C |
+| The core without added waits | 2 | 12.5 million at 25 MHz | C |
+| The same at 28.34 / 42.95 / 50 MHz | 2 | 14.2 / 21.5 / 25 million | C |
+
+| Operation | Original (5A22) | Extension (`WDM`, extended mode) |
+|---|---|---|
+| Multiply | 8 x 8, 8 cycles of wait | 16 x 16, 2 cycles |
+| Divide | 16 / 8, 16 cycles of wait | 16 / 16, 11 cycles |
+| Sum of products | none | 32-bit total, 2 cycles |
+
+### Memory and copies
+
+| Item | Value | Kind |
+|---|---|---|
+| DMA, all modes | 8 master clocks for each byte: 2.68 MB/s | C |
+| Bytes of DMA in one vertical blank, NTSC / PAL | about 6,100 / 14,400 | C |
+| SDRAM, 16 bits at 25 MHz, peak | 50 MB/s | C |
+| SDRAM at 100 MHz, peak | 200 MB/s | C |
+| Processor in accelerated mode, bytes used | at most 4.2 MB/s, 8% of the peak | C |
+| Need of the enhanced video (PPU plan, section 2.5) | 110 to 160 MB/s | E |
+
+### Video
+
+| Item | Value | Kind |
+|---|---|---|
+| One dot | 4 master clocks: 4.66 clocks at 25 MHz; the video part uses at most 4 | C |
+| Sprite tiles of one line | 34 tiles x 4 clocks = 136 clocks | C |
+| Free time from dot 278 to the next picture | about 390 clocks at 25 MHz | E |
+| Picture of the screen / of the console | 60.09 / 60.10 each second | C |
+| Delay from the console to the screen | less than 1 ms | C |
+| Triangles of the enhanced video | about 25,000 at 30 pictures each second | E |
+
+## 3. Bottlenecks
+
+### Processor
+
+| Bottleneck of the original | In the 65816X | Potential not used |
+|---|---|---|
+| 3.58 MHz at most, often 2.68 | passed in accelerated mode | 2 clocks for each cycle in place of 3; `$5F02` has no effect yet |
+| Slow ROM | 6 clocks for a read in accelerated mode | read buffer (step S8 of phase F4), then a cache |
+| Slow multiply and divide | solved with `WDM` | R0-R7, DOT3, CROSS3 (approved, not built) |
+| 8-bit data | no change | a read of the SDRAM brings 16 bits and uses 8 |
+| No prefetch, no cache | no change | prefetch of 3 stages, 4 KB instruction cache |
+| DMA at 8 master clocks for each byte | no change, also in accelerated mode | copy engines (plan only) |
+| Memory refresh | none in accelerated mode | - |
+| System clock | 25 MHz | 28.34 MHz measured; 50 to 80 MHz is far |
+
+### Video
+
+| Bottleneck of the original | In the 65816X | Potential not used |
+|---|---|---|
+| Video memory writable only in a blank period | no change in any mode | framebuffer and fast copies of the enhanced video |
+| 32 sprites and 34 tiles in a line | no change | twice the sprites seems to fit in the free time of a line (E) |
+| 256 colours, 4 layers, 256 x 224 | no change | 3D layer not built |
+| Time for one dot | at most 4 of 4.66 clocks | small margin |
+
+In SNES mode the design keeps all of these on purpose.
+
+## 4. Cost in logic
+
+The LFE5U-85F holds 83,640 LUT4, 208 blocks of RAM (`DP16KD`), and 156 multipliers. The counts of
+yosys 0.52 here are "equivalent LUT4" (see [VERIFICATION.md](VERIFICATION.md), section 4).
+
+### Original machine
+
+| Block | Plan, LUT4 | Measured, LUT4 | How measured |
+|---|---|---|---|
+| Processor, with the extensions of today | - | 3,200 | M, processor alone |
+| 5A22: DMA and math | - | 1,600 | M |
+| 5A22: HDMA | - | 550 | M |
+| 5A22: other parts | 750 | - | E |
+| Video part (PPU) alone | 800 + 9,000 | 5,428 | M, `make synth-ppu` |
+| Video output (line ring, timing, DVI) | 1,000 | about 620 | M, difference of two builds at step P14 |
+| Host port and serial line | - | about 440 | M, difference of two builds at step S6 |
+| Audio: SPC700 and DSP | 7,000 | - | E |
+| Memories, cartridge, SDRAM controller | 2,600 | - | E; to measure |
+| **Total** | **about 26,500 (32%)** | board top today: 12,001 | E / M |
+
+### Additions of the enhanced machine
+
+| Addition | LUT4 | Blocks of RAM | Multipliers | Kind |
+|---|---|---|---|---|
+| Registers R0-R7 | 300 to 500 | 0 or 1 | 0 | E |
+| DOT3, CROSS3 | 200 to 400 | 0 | 0 to 2 | E |
+| Prefetch and instruction cache | about 800 | 3 for 4 KB | 0 | E |
+| 32-bit mode (not planned) | about 3,000 | - | - | E |
+| Second processor | 3,500 | - | - | E |
+| All extensions of the processor, with FPU and caches | 16,000 | - | - | E |
+| Enhanced video with 2 copy engines | 31,000 | 23 | about 30 | E |
+| 16 audio voices with reverb | 5,500 | 9 | - | E |
+| Start, SD card, keyboard, network link | 2,500 | - | - | E |
+| **Whole enhanced machine** | **about 85,000 (about 100%)** | about 221 of 208 | - | E |
+
+The sources of the estimates are [VARIANTS.md](VARIANTS.md) and
+[design/ppu-plan.md](design/ppu-plan.md). Plan for 85% of the chip as the practical limit.
+
+## 5. Targets of the next steps
+
+| Step | Target | Compare with |
+|---|---|---|
+| S8 of phase F4, read buffer | the loop of `tb/tb_speed.v` gives 10,700 passes or more in accelerated mode (90% of 11,912) | 7,445 today |
+| R0-R7 and DOT3 | 500 to 900 LUT4 | section 4 |
+| Prefetch and cache | about 800 LUT4 and 3 blocks | section 4 |
+| Each step | system clock above 25 MHz | section 6 |
+
+## 6. History of the measurements
+
+Place and route of the board top in the CI (yosys 0.33, nextpnr 0.6). "Logic" is `TRELLIS_COMB`.
+
+| Step | Run | System MHz | Bit clock MHz | Logic | Flip-flops | RAM blocks | Multipliers |
+|---|---|---|---|---|---|---|---|
+| Before phase F3 | - | 20.84 | - | - | - | - | - |
+| F3, S9 | 46370870685 | 25.91 | - | 15,915 | 2,932 | 130 | 3 |
+| P13, video in the simulation | 46388241277 | 25.66 | - | 15,957 | 2,932 | 130 | 3 |
+| P14, video output | 46396909782 | 26.38 | 353 | 17,322 | 3,276 | 134 | 3 |
+| F4, S1, memory port | 46413180079 | 27.52 | 345 | 17,281 | 3,321 | 134 | 3 |
+| F4, S3, SDRAM controller | 46419502819 | 27.81 | 318 | 17,687 | 3,321 | 134 | 3 |
+| F4, S4, system with the controller | 46432981832 | 28.43 | 357 | 17,398 | 3,321 | 134 | 3 |
+| F4, S5, SDRAM on the board | 46448543334 | 28.34 | 228 | 16,540 | 3,463 | 105 | 3 |
+
+The first run of step P14 gave 22.90 MHz. The decode table of the processor then moved into logic.
+Changes of a few MHz also come from the placement.
+
+Loop of `tb/tb_speed.v`, passes in one picture:
+
+| Step | SNES mode | Accelerated mode |
+|---|---|---|
+| F3, S5 | 5,414 | 11,912 |
+| F3, S8, with the memory refresh | 5,256 | 11,912 |
+| F4, S1, memory of 4 clocks of latency | 5,256 | 7,445 |
+
+## 7. Benchmark of one minute
+
+Planned after phase F4: [progress/system.md](progress/system.md). Not built.
+
+| Test | SNES mode | Accelerated | Extended | Kind of value |
+|---|---|---|---|---|
+| Loop in RAM | | | | passes in each second |
+| Loop in ROM | | | | passes in each second |
+| 16-bit copy | | | | KB in each second |
+| Multiply and divide, 5A22 | | | not for `WDM` | operations in each second |
+| Multiply and divide, `WDM` | not supported | not supported | | operations in each second |
+| DMA | | | | bytes in each picture |
+| HDMA | | | | effects on a line |
+| Sprites in a line | | | | count and flags |
+| Mode 7 | | | | changes of the matrix in a picture |
+| Enhanced video | not supported | not supported | not supported | - |

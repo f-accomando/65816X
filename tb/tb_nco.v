@@ -66,7 +66,7 @@ module tb_nco;
 `define BOARD_FAST
   `include "board_sdram.vh"
   ulx3s_top board (`BOARD_PINS, .clk_25mhz(clk), .btn1(button), .led(led), .gpdi_dp(pins),
-                   .wifi_gpio0(gpio0));
+                   .wifi_gpio0(gpio0), .ftdi_txd(1'b1), .ftdi_rxd());
   integer board_pulses = 0, moves = 0, m, in_cycle = 0, cpu_cycles = 0;
   reg [10:0] was;                         // the counter one clk before
   real expected;

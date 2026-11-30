@@ -7,8 +7,9 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 
 - **CI duration**: the target is a run of 8 minutes or less. The run of `main` after step P13 took
   about 16 minutes (run 46388241277). The longest jobs were `cpu` (955 s), a job of `ppu-mutation`
-  (802 s), and `unit` (761 s). The run has 20 jobs, the limit of GitHub. Move work from the long jobs
-  to shorter jobs.
+  (802 s), and `unit` (761 s). After step S5 of phase F4 the job of the video output took 1,221 s
+  (run 46448543334). The run has 20 jobs, the limit of GitHub. Move work from the long jobs to shorter
+  jobs.
 - **CI**: GitHub warns that `actions/checkout@v4` and `actions/upload-artifact@v4` use Node.js 20,
   which is deprecated. Move to versions that use Node.js 24.
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52
@@ -31,13 +32,26 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Frequency**: the system reaches 27.52 MHz, 10% above the clock of the board. The slowest path
   goes through the address unit of the processor ([VERIFICATION.md](../VERIFICATION.md), section 5).
   Cut it before large additions.
-- **Real memory (F4)**: the plan is in [memory.md](../design/memory.md). Steps S1 to S5 are done in
-  the simulation. They give the port, the model of the SDRAM, the controller, the system, and the board with
-  its memory test. Next step: S6 (the host port).
+- **Real memory (F4)**: the plan is in [memory.md](../design/memory.md). Steps S1 to S6 are done in
+  the simulation. Next steps: S7 (the boot ROM and the SD card) and S8 (the read buffer).
   Until step S8, a read of the cartridge takes 6 clocks in accelerated mode.
+- **Benchmark of one minute** (after F4, the owner, 2026-11-30): one ROM of the project that starts by
+  itself, with no controller. It reads `$5F00` to find the 65816X. On a SNES or an emulator it skips
+  the enhanced tests.
+  - It measures loops in RAM and ROM, and 16-bit copies.
+    It measures multiply and divide (5A22 and `WDM`), bytes
+    of DMA in each picture, HDMA, the sprite limits, and Mode 7.
+  - It shows a table on the screen: SNES mode, accelerated mode, and "not supported" for a missing
+    part. Add the enhanced video when it exists.
+  - Run the full minute on the board or on an emulator. The simulation runs a short form.
+  - Write the results in [PERFORMANCE.md](../PERFORMANCE.md), section 7.
+  - Today's reference: the loop of `tb/tb_speed.v` gives 5,256 passes in SNES mode and 7,445 in
+    accelerated mode in one picture.
 - **Monitor test of P14**: build commit `1196666` of `main`. It has the ROM in block memory.
 - **Memory test on the board** (step B1 of [memory.md](../design/memory.md)): the owner loads the
   latest board top and reads the LEDs 2 to 0.
+- **ROM over USB on the board** (step B3): the owner runs `sim/host_load.py` with a ROM of the
+  project and looks at the monitor.
 - **Board**: write the steps to load the design (`ecppack`, `openFPGALoader` or `fujprog`). The tools
   are not part of the project yet.
 - **PPU**: the owner answered Q1 of the PPU plan. Q2-Q10 are open.
@@ -67,6 +81,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 
 ## Rules (do not break)
 
+- After each step with a green CI, add its row to [PERFORMANCE.md](../PERFORMANCE.md), section 6.
+  Compare the result with the targets of section 5.
 - Ask the user before you change a user decision (HANDOFF, section 3).
 - List the RTL sources only in `rtl/files.f`.
 - Put the code that belongs to one FPGA family in `rtl/board/`. Write the rest of `rtl/` as plain

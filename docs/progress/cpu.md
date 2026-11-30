@@ -33,10 +33,11 @@ The list of what must continue to pass is in `tests/cpu_pass.txt`.
 
 To close a step, get a green CI.
 
-- **C7b** more extensions: R0-R7, DOT3, CROSS3, then MUL32 and DIV32. The owner approves the
-  encoding first ([cpu-extensions.md](../design/cpu-extensions.md), section 3).
+- **C7b** more extensions: R0-R7, DOT3, and CROSS3, approved on 2026-11-30
+  ([cpu-extensions.md](../design/cpu-extensions.md), section 3). MUL32 and DIV32 come later: their
+  encoding is not proposed yet.
 - **Prefetch**: after the real memory (F4).
-- **32-bit mode**: an owner decision (HANDOFF, question 2).
+- **32-bit mode**: not for now (HANDOFF, decision 13).
 
 ## Rules (do not break)
 

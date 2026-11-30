@@ -63,8 +63,30 @@ The module `sys_mem` has two files with the same ports. A build takes one of the
 - In SNES mode the controller refreshes only in the refresh stop of the processor, 9 times in each
   one. Else it refreshes each 7.8 us. Such a refresh can add 2 clocks to a read in accelerated mode.
 - The HDMA never meets the refresh stop: its work of a line ends long before it.
-- `mp_arb.v` gives the port to the processor, then the host port, then the memory test. In SNES mode
-  only the processor gets it. The two other clients come with the steps S5 and S6.
+- `mp_arb.v` gives the port to the processor, then the host port, then the memory test. While the
+  system runs in SNES mode, only the processor gets it.
+- `cart_map.v` takes the size of the ROM, 32 KB to 4 MB: the ROM repeats above it. A build with
+  block memory has 64 KB.
+
+## Host port
+
+`rtl/host_port.v` loads a cartridge from a computer over the serial line: 1,000,000 baud, 8 bits, no
+parity (`uart_rx.v`, `uart_tx.v`). It is in `sys_mem_sdram.v`. The system stands in reset until the
+computer starts it. `sim/host_load.py` is the program of the computer.
+
+| Command | Bytes after it | Answer |
+|---|---|---|
+| `I` | none | `K`, a status byte, the version 1 |
+| `S` | none | `K`: the system stops |
+| `G` | none | `K`: the system starts |
+| `M` | the size: 32 KB shifted by 0 to 7 | `K` |
+| `W` | address (3 bytes), count - 1, the bytes | `K` after the last byte |
+| `R` | address (3 bytes), count - 1 | the bytes |
+
+- The status byte. Bit 0: the memory test is over. Bit 1: it passed. Bit 2: the chip holds 64 MB. Bit 3:
+  the system runs.
+- `W` and `R` give `E` while the system runs. Another command gives `?`.
+- A command that waits a third of a second for a byte ends.
 
 ## WRAM and BRAM
 
@@ -355,19 +377,19 @@ and the colour math.
 `rtl/board/ulx3s_top.v` holds the system on the ULX3S. The system runs on the 25 MHz oscillator, and
 its `mclk_nco` gives the video part 21.47727 MHz. The picture goes to the HDMI connector through
 `rtl/video/` (see "Video output"). The cartridge is in the SDRAM (`sys_mem_sdram.v`), through
-`rtl/board/sdram_phy_ecp5.v`. The board has no controllers and no way to load a program yet (step S6
-of phase F4). Nothing was tried on a board.
+`rtl/board/sdram_phy_ecp5.v`. A computer loads it over the USB serial port (see "Host port"). The
+board has no controllers. Nothing was tried on a board.
 
 After the start, `rtl/sdram_bist.v` tests the SDRAM while the system is in reset:
 
 1. It finds the size: a chip of 32 MB takes the words 0 and 512 for the same place.
 2. It writes each word with a value from its address and reads all words. Then it does the same with
    the values inverted. A chip of 32 MB takes about 2 seconds (estimate).
-3. Then the system starts. Until step S6, the memory holds no program: the processor runs the values
-   of the test, and the picture means nothing.
+3. Then the host port can load a ROM. The system starts with the command `G`. Until then the screen
+   is black.
 
-The reset button restarts the system only. The SDRAM keeps its refresh, and the test does not run
-again.
+The reset button restarts the system only. The SDRAM keeps its refresh and its contents, and the
+test does not run again.
 
 | LED | Meaning |
 |---|---|
@@ -380,7 +402,7 @@ again.
 | 1 | each word of the SDRAM came back |
 | 0 | the SDRAM holds 64 MB, else 32 MB |
 
-Synthesis of the board top (yosys 0.52): 11,558 equivalent LUT4, 3,463 flip-flops, 105 `DP16KD`,
+Synthesis of the board top (yosys 0.52): 12,001 equivalent LUT4, 3,617 flip-flops, 105 `DP16KD`,
 3 multipliers, 5 `ODDRX1F`, and 1 `EHXPLLL`.
 
 `rtl/board.f` lists the board sources, and `syn/ulx3s.lpf` gives the pins. `tb/ecp5_models.v` holds
@@ -415,7 +437,8 @@ models of `EHXPLLL` and `ODDRX1F` for the simulation.
   channel inside a DMA is a choice: one source gives the total only.
 - HDMA: some rules have one source, or the sources differ. The list is in
   [design/ppu-plan.md](design/ppu-plan.md), section 1.5.
-- The cartridge holds 64 KB of LoROM. It has no save memory and no extra chip.
+- The cartridge is LoROM: 64 KB in a build with block memory, up to 4 MB with the SDRAM and the host
+  port. It has no save memory and no extra chip.
 - The 5A22 has no automatic controller read (`$4218-$421F`).
 - Here, a DMA from WRAM to `$2180` copies the data. On the real SNES it does not work (fix in phase F7).
 - The APU is a placeholder.

@@ -62,4 +62,4 @@
     .sd_rasn(sd_rasn), .sd_casn(sd_casn), .sd_wen(sd_wen), .sd_ba(sd_ba), .sd_a(sd_a), \
     .sd_dqm(sd_dqm), .sd_dq_o(sd_dq_o), .sd_dq_oe(sd_dq_oe), .sd_dq_i(sd_dq), \
     .mt_col10(1'b0), .mt_req(1'b0), .mt_we(1'b0), .mt_addr(25'd0), .mt_len(4'd0), .mt_be(2'b00), \
-    .mt_wdata(16'd0)
+    .mt_wdata(16'd0), .uart_in(1'b1), .test_status(3'b011)

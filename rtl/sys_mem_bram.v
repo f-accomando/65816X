@@ -25,6 +25,12 @@ module sys_mem (
   output t_rdy,
   output t_wnext,
   output t_rvalid,
+  // the host port of a computer (host_port.v) and the size of the ROM that it sets
+  input uart_in,
+  output uart_out,
+  input [2:0] test_status,      // {the chip holds 64 MB, the test passed, the test is over}
+  output host_run,              // 1 = the system may run
+  output [21:0] rom_mask,
   // the pins of the SDRAM
   output sd_cke,
   output sd_csn,
@@ -46,6 +52,9 @@ module sys_mem (
   assign t_rdy = 1'b0;         // block memory needs no test
   assign t_wnext = 1'b0;
   assign t_rvalid = 1'b0;
+  assign uart_out = 1'b1;      // no host port: the system runs, with a ROM of 64 KB
+  assign host_run = 1'b1;
+  assign rom_mask = 22'h00FFFF;
   assign sd_cke = 1'b0;
   assign sd_csn = 1'b1;
   assign sd_rasn = 1'b1;

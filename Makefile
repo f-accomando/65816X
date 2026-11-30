@@ -8,7 +8,7 @@ RTL := $(filter %.v,$(shell cat rtl/files.f))
 # the system with the SDRAM and its model: rtl/sdram.f takes the place of the block memory
 SDRAM_RTL := $(filter-out rtl/sys_mem_bram.v,$(RTL)) $(filter %.v,$(shell cat rtl/sdram.f)) tb/sdram_model.v
 
-.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys pnr synth-ppu demo demo-mutation run cpu cpu-run cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
+.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys pnr synth-ppu demo demo-mutation run cpu cpu-run cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation host host-mutation cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
 
 # Collaudo con il mini simulatore Python (nessuna dipendenza esterna)
 test:
@@ -202,6 +202,19 @@ cart: rom.hex
 cart-mutation: rom.hex
 	$(PY) sim/mutation_check.py --cart
 
+# The host port of a computer: the serial protocol with the SDRAM, the program of the computer, and
+# the demo ROM from the serial line to the picture of the board (needs iverilog)
+host:
+	mkdir -p build
+	$(IVERILOG) -g2012 -s tb_host -o build/tb_host.vvp rtl/uart_rx.v rtl/uart_tx.v rtl/host_port.v rtl/mp_arb.v rtl/sdram_ctrl.v tb/sdram_model.v tb/tb_host.v
+	$(VVP) -n build/tb_host.vvp
+	$(PY) sim/host_load_test.py
+	$(PY) sim/load_run.py
+
+# Faults in the host port: its test must find each one
+host-mutation:
+	$(PY) sim/mutation_check.py --host
+
 # The video output: the picture behind the timing of the SNES, the DVI signals, and the pins of the
 # board top (needs iverilog)
 video: rom.hex
@@ -274,7 +287,7 @@ manual-check:
 
 # Tutto quello che esegue la CI. The CI runs these targets in parallel jobs (.github/workflows/ci.yml).
 # The test runners start one test for each processor; SIM_JOBS=<n> sets another number.
-check: tables-check test mutation iverilog unit cpu cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
+check: tables-check test mutation iverilog unit cpu cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation host host-mutation cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
 
 clean:
 	rm -rf build rom.hex

@@ -157,6 +157,10 @@ jobs:
           iverilog -V 2>&1 | head -n 1
       - name: make unit
         run: make unit
+      - name: make host (the serial port of a computer)
+        run: make host
+      - name: make host-mutation (faults in the serial port)
+        run: make host-mutation
       - name: make cpu-timing (lengths of the processor cycles)
         run: make cpu-timing
       - name: make bus-mutation (faults in the cycle lengths)

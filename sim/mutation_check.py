@@ -332,7 +332,8 @@ def first_scenes(module, text):
 
 # faults that the demo ROM on the full system must find (make demo-mutation, needs iverilog)
 DEMO_MUTANTS = [
-    ('cart_map', "{addr[16], addr[14:0]}", "{1'b0, addr[14:0]}", "the second ROM bank is not reached"),
+    ('cart_map', "{addr[22:16], addr[14:0]} & rom_mask", "{7'd0, addr[14:0]} & rom_mask",
+     "the second ROM bank is not reached"),
     ('s_cpu_5a22', "wire [23:0] a_addr = {d_ab[ech], d_ah[ech], d_al[ech]};",
      "wire [23:0] a_addr = {8'h00, d_ah[ech], d_al[ech]};", "the DMA ignores the source bank"),
     ('s_cpu_5a22', "if (mem_ready) dph <= 2'd2;", "dph <= 2'd2;",
@@ -922,8 +923,10 @@ SDRAM_MUTANTS = [
 CART_MUTANTS = [
     ('cart_map', "assign pending = want || taken;", "assign pending = taken;",
      "a request that waits does not hold the processor"),
-    ('cart_map', "wire [15:0] asked = want ? held : place;", "wire [15:0] asked = place;",
+    ('cart_map', "wire [21:0] asked = want ? held : place;", "wire [21:0] asked = place;",
      "a request that waits follows the address bus"),
+    ('cart_map', "{addr[22:16], addr[14:0]} & rom_mask;", "{addr[22:16], addr[14:0]};",
+     "the size of the ROM has no effect"),
     ('cart_map', "want <= mp_req && !mp_rdy;", "want <= 1'b0;", "a request that the memory did not take is lost"),
     ('cart_map', "held[0] ? mp_rdata[15:8] : mp_rdata[7:0]", "held[0] ? mp_rdata[7:0] : mp_rdata[15:8]",
      "the two bytes of a word change places"),
@@ -980,6 +983,22 @@ BIST_MUTANTS = [
     ('sdram_bist', "col10 <= (rdata == 16'hA55A);", "col10 <= 1'b1;", "10 column bits for each chip"),
     ('sdram_bist', "if (inverted) begin state <= S_DONE; done <= 1'b1; end",
      "begin state <= S_DONE; done <= 1'b1; end", "no pass with the inverted values"),
+]
+
+
+# faults that the test of the host port must find (make host-mutation)
+HOST_MUTANTS = [
+    ('uart_rx', "count <= {1'b0, divider[7:1]};", "count <= 8'd0;", "a bit taken at its start"),
+    ('uart_tx', "shift <= {1'b1, data, 1'b0};", "shift <= {1'b1, data, 1'b1};", "no start bit"),
+    ('host_port', "if (left == 8'd0) begin byte_out <= \"K\"; state <= S_REPLY; end",
+     "if (left == 8'd1) begin byte_out <= \"K\"; state <= S_REPLY; end", "the last byte of a block is lost"),
+    ('host_port', "assign be = place[0] ? 2'b10 : 2'b01;", "assign be = place[0] ? 2'b01 : 2'b10;",
+     "the two bytes of a word change places"),
+    ('host_port', "\"G\": begin run <= 1'b1;", "\"G\": begin run <= 1'b0;", "the system does not start"),
+    ('host_port', "refuse <= run;", "refuse <= 1'b0;", "an access while the system runs"),
+    ('host_port', "((22'h3F8000 >> (3'd7 - byte_in[2:0])) & 22'h3F8000)", "22'h008000",
+     "each ROM size is 64 KB"),
+    ('host_port', "if (quiet == {23{1'b1}}) state <= S_COMMAND;", ";", "a broken command waits for ever"),
 ]
 
 
@@ -1290,6 +1309,9 @@ if __name__ == '__main__':
         sys.exit(1 if run_system_sdram() or bad else 0)
     if sys.argv[1:] == ['--cart']:
         sys.exit(run_bench('cart', 'tb_cart', ['rtl/cart_map.v', 'rtl/mp_bram.v'], CART_MUTANTS))
+    if sys.argv[1:] == ['--host']:
+        sys.exit(run_bench('host', 'tb_host', ['rtl/uart_rx.v', 'rtl/uart_tx.v', 'rtl/host_port.v', 'rtl/mp_arb.v',
+                                              'rtl/sdram_ctrl.v', 'tb/sdram_model.v'], HOST_MUTANTS))
     if sys.argv[1:] == ['--demo']:
         sys.exit(run_demo())
     if sys.argv[1:]:                           # do not run another list than the one asked for

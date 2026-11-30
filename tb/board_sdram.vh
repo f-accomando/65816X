@@ -33,6 +33,7 @@
       for (board_word = 0; board_word < 32768; board_word = board_word + 1)
         sdram.poke(board_word, {board_image[2 * board_word + 1], board_image[2 * board_word]});
       @(negedge board.clk_25mhz);
+      force board.host_run = 1'b1;              // as after the command that starts the system
       release board.sys_rst;
     end
   endtask

@@ -4,3 +4,6 @@
 rtl/sys_mem_sdram.v
 rtl/mp_arb.v
 rtl/sdram_ctrl.v
+rtl/uart_rx.v
+rtl/uart_tx.v
+rtl/host_port.v

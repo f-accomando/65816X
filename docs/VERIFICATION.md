@@ -32,6 +32,8 @@
 | `make demo-mutation` | inserts faults in the cartridge and in the DMA; fails if the demo misses one | iverilog |
 | `make video` | the video output (`sim/video_run.py`). The picture behind the video timing of the SNES, with two clocks (`tb/tb_video.v`): NTSC, interlace, overscan, PAL, and PAL with the two settings, each pixel from the fourth picture, the sync signals, the lengths, and the lock; 2 more modes must set a flag. The DVI code against `sim/tmds_ref.py` (100,000 symbols), each colour at each brightness, the PLL and the pins, and 80 lines of the picture on the pins of the board top with the full system | iverilog |
 | `make video-mutation` | inserts faults in the video output; fails if `make video` misses even one | iverilog |
+| `make host` | the host port: its commands and random blocks with the SDRAM and its model (`tb/tb_host.v`, uneven serial edges); the program of the computer against a board written in Python (`sim/host_load_test.py`); the demo ROM from the serial line to the picture of the board top (`tb/tb_load.v`) | iverilog, Python 3 |
+| `make host-mutation` | inserts faults in the serial parts and the host port; fails if `tb/tb_host.v` misses even one | iverilog |
 | `make cart` | the cartridge behind the memory port (`tb/tb_cart.v`): 20,000 random reads while the memory takes requests at random and changes its latency from 3 to 7 | iverilog |
 | `make cart-mutation` | inserts faults in the port; fails if `make cart` misses even one | iverilog |
 | `make sdram` | the model of the SDRAM (`tb/sdram_model.v`) against directed sequences (`tb/tb_sdram_model.v`): good ones give no error and the data; each wrong one gives its rule. Then the controller with the model (`tb/tb_sdram.v`): random requests of 1 to 16 words with byte masks, 200,000 for 32 MB (`SDRAM_OPS=<n>`) and 40,000 for 64 MB; each word, its clock, the pins, and the refreshes, free and in the windows of SNES mode. Then the arbiter (`tb/tb_mp_arb.v`) and the memory test of the board (`tb/tb_bist.v`): chips of 32 and 64 MB, and a chip with a changed bit | iverilog |
@@ -40,7 +42,7 @@
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
 | `make tables` | writes the generated tables of the new CPU core | Python 3 |
 | `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt` | Python 3 |
-| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `video`, `video-mutation`, `sdram`, `sdram-mutation`, `cart`, `cart-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
+| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `video`, `video-mutation`, `sdram`, `sdram-mutation`, `cart`, `cart-mutation`, `host`, `host-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
 
 Keep `sim/vsim.py` while the RTL needs no parameters, `generate`, or `function`.
 Do not shape the RTL for the mini simulator: the design would get worse.
@@ -117,7 +119,7 @@ Its jobs run at the same time.
 | `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `ppu-sys`, `hdma-mutation` (part 1 of 2), `cart`, `cart-mutation`, `sdram`, `sdram-mutation`, `manual-check`, `synth` | `demo-picture`, `system-picture`, `manual`, `sintesi` |
 | `cpu` | `cpu`, `cpu-int`, `cpu-mutation`, `dma`, `dma-mutation` | `pagella-cpu` |
 | `video` | `video`, `video-mutation`, `pnr` | `place-and-route` |
-| `unit` | `unit`, `cpu-timing`, `bus-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
+| `unit` | `unit`, `host`, `host-mutation`, `cpu-timing`, `bus-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
 | `ppu` (4 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-3` |
 | `ppu-mutation` (12 jobs) | `ppu-mutation`, one part in each job | none |
 
@@ -192,8 +194,10 @@ Older results are in the git history of this file.
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 3 of 3 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
-| `make cart` | 20,000 reads of the ROM and 4,544 other reads pass (1 s) |
-| `make cart-mutation` | 7 of 7 faults found |
+| `make cart` | 20,000 reads of the ROM and 4,671 other reads pass, with ROM sizes of 32 KB to 4 MB (2 s) |
+| `make cart-mutation` | 8 of 8 faults found |
+| `make host` | the three parts pass; the demo ROM goes over the serial line in 3,919 bytes and gives its picture (145 s) |
+| `make host-mutation` | 8 of 8 faults found (355 s) |
 | `make sdram` | 29 checks of the model pass; the controller passes 200,000 requests for 32 MB and 40,000 for 64 MB (45 s) |
 | `make sdram-mutation` | all faults found: 8 of the model, 10 of the controller, 4 of the arbiter, 4 of the memory test, 3 of the system with the SDRAM (214 s) |
 | `make video` | 11 modes pass; the 5 picture modes check 921,600 to 1,228,800 pixels each; 100,000 DVI symbols, 524,284 pixels at all brightnesses, 4,989 symbols on the pins, and 51,200 pixels on the pins of the board top (229 s) |
@@ -384,6 +388,7 @@ does not touch the slowest path.
 - The rule that the HDMA does not take the bus between the read and the write of a DMA byte. With
   the positions of the HDMA of today, no test can reach that case.
 - Operation on a real board.
+- The host port on a board, and `sim/host_load.py` with a real serial port.
 - The SDRAM on the board: the clock through `ODDRX1F`, the data pins, the pin file, and the memory
   test. The benches of the board use the model and a short test.
 - The model of the SDRAM against a real chip. Its times are estimates

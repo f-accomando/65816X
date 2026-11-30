@@ -82,6 +82,9 @@ project did not fit in either FPGA.
     SNES up to the enhanced machine without compromises (`docs/VARIANTS.md`).
 11. **Future target** (2026-11-28): develop on the 85F. Keep the Lattice Certus-N2 CT20 (135k LUT4) as
     the target of the machine without compromises (`docs/VARIANTS.md`).
+12. **CPU extensions** (2026-11-30): registers R0-R7, DOT3, and CROSS3 as in
+    `docs/design/cpu-extensions.md`, section 3.
+13. **No 32-bit mode for now** (2026-11-30). R0-R7 give 32-bit data.
 
 ## 4. Proposals of the user (from ChatGPT chats) and results
 
@@ -93,8 +96,8 @@ only the first answers were pasted (CPU section). The other answers are not avai
 | Two modes: SNES and Enhanced | **Adopted** | same ISA, no loss of compatibility |
 | "Controlled accelerated timing" (fast but keeps the PPU and peripheral windows) | **Adopted** | it becomes the middle mode: SNES / accelerated / enhanced (`$5F01`) |
 | Extensions through `WDM`: MUL32, DIV32, MAC, MOV32, FILL, BLIT, SIN/COS, ROT, DOT3, CROSS3 | **Partial** | the RTL has MUL, DIV, MAC, MACRD, MACCLR; the rest is to do |
-| 32-bit registers R0-R7 and ACC32, invisible in legacy mode | To do | they do not touch SNES code |
-| 32-bit internal ALU | **To decide** | proposal of Claude: 32-bit extended mode with a prefix (the W65C832 was never produced) |
+| 32-bit registers R0-R7 and ACC32, invisible in legacy mode | To do, approved (decision 12) | they do not touch SNES code |
+| 32-bit internal ALU | **Not for now** (decision 13) | proposal of Claude: 32-bit extended mode with a prefix (the W65C832 was never produced) |
 | In-order pipeline with 3-5 stages | Changed: 3-stage prefetch | a 65816 with a byte bus gains little from 5 stages |
 | Branch prediction | Postponed | short pipeline, little gain |
 | L1 cache 4-8 KB (I and D) + L2 32-128 KB | **Changed**: 16 KB scratchpad for each core + optional 4 KB I-cache for each core; no L2 | BRAM is already at 88-94%, and coherence with I/O and DMA is the difficult point |
@@ -220,7 +223,7 @@ of the SNES mode.
 ## 9. Open questions for the user
 
 1. Answered on 2026-11-28: one target, the 85F (decision 10).
-2. 32-bit mode with a prefix: yes or no?
+2. Answered on 2026-11-30: no 32-bit mode for now (decision 13).
 3. FPU and RISC-V, Cortex MCU, or none of the three?
 4. License of the repository (not chosen).
 5. Do you want the "enhanced mode" in the `bm` emulator, with access to it?
@@ -231,10 +234,10 @@ of the SNES mode.
 8. Which ULX3S 85F do you have, and how much SDRAM? It blocks the board tests of F4.
 9. Permission to download the 65816 test vectors (SingleStepTests) in the CI, without a copy in the repository?
    The user permitted a local download on 2026-11-27 (folder `65816-test-vectors`, next to the repository).
-10. Do you approve the encoding of R0-R7 and DOT3 (`docs/design/cpu-extensions.md`, section 3)?
+10. Answered on 2026-11-30: R0-R7 and DOT3 are approved (decision 12).
 11. The questions Q1-Q10 of the PPU plan (`docs/design/ppu-plan.md`, section 5).
 
-Questions 2 and 3 block F8 and F10; question 4 blocks the import of third-party files.
+Question 3 blocks F8 and F10; question 4 blocks the import of third-party files.
 
 ## 10. Suggested next step
 

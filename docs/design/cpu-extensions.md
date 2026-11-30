@@ -3,8 +3,9 @@
 The extensions are new operations behind `WDM #sub`. They run only in extended mode (`$5F01 = 2`)
 and in native mode of the processor. In all other cases, `WDM` skips two bytes, as on the real chip.
 
-This document has two parts: what exists (step C7a), and the proposals for the rest of C7. No
-proposal of section 3 is approved.
+This document has two parts: what exists (step C7a), and the proposals for the rest of C7. On
+2026-11-30 the owner approved two rows of section 3: the registers R0-R7, and DOT3 and CROSS3. The
+owner does not want a 32-bit mode for now. The other rows stay proposals.
 
 ## 1. What exists
 
@@ -59,5 +60,7 @@ maximum frequency is not measured.
 
 ### Questions
 
-1. R0-R7 and DOT3: approve the encoding above?
-2. 32-bit mode with a prefix: yes or no (HANDOFF, question 2)?
+Both questions are answered (2026-11-30):
+
+1. R0-R7 and DOT3, with the encoding above: approved.
+2. 32-bit mode with a prefix: no, for now (HANDOFF, decision 13).

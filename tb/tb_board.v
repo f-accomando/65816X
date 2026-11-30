@@ -14,7 +14,7 @@ module tb_board;
   wire gpio0;
   `include "board_sdram.vh"
   ulx3s_top board (`BOARD_PINS, .clk_25mhz(clk), .btn1(button), .led(led), .gpdi_dp(pins),
-                   .wifi_gpio0(gpio0));
+                   .wifi_gpio0(gpio0), .ftdi_txd(1'b1), .ftdi_rxd());
   initial board_start;
 
   // the pictures of the test: the place of a dot gives its colour, its line the brightness

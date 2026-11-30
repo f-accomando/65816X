@@ -1,8 +1,8 @@
 // ulx3s_top.v - the system on the ULX3S board with the LFE5U-85F (phases F1b and P14). The system
 // runs on the 25 MHz oscillator, and the cartridge is in the SDRAM of the board. The picture goes to
-// the HDMI connector as DVI signals of 640 x 480 (rtl/video/). It has no way to load a program yet
-// (phase F4, step S6) and no controllers. After the start, a test of the SDRAM runs (sdram_bist.v);
-// then the system starts.
+// the HDMI connector as DVI signals of 640 x 480 (rtl/video/). It has no controllers. After the
+// start, a test of the SDRAM runs (sdram_bist.v). Then a computer loads a ROM through the USB serial
+// port and starts the system (sim/host_load.py, rtl/host_port.v).
 //   btn1     reset while it is pressed
 //   led 7    an unknown instruction
 //   led 6    the vertical blank
@@ -28,6 +28,8 @@ module ulx3s_top (
   output [12:0] sdram_a,
   output [1:0] sdram_dqm,
   inout [15:0] sdram_d,
+  input ftdi_txd,               // the USB serial port: from the computer
+  output ftdi_rxd,              // to the computer
   output wifi_gpio0
 );
   // high: the second processor of the board does not take the board over
@@ -49,7 +51,8 @@ module ulx3s_top (
   wire mem_rst = !power[7];
   // the system starts when the test of the memory is over
   wire bist_done, bist_pass, bist_wide;
-  wire sys_rst = rst || !bist_done;
+  wire host_run;
+  wire sys_rst = rst || !bist_done || !host_run;
 
   wire [15:0] pc, a, x, y;
   wire vblank, illegal, pix_valid, pix_hires;
@@ -92,7 +95,8 @@ module ulx3s_top (
     .sd_dq_o(sd_dq_o), .sd_dq_oe(sd_dq_oe), .sd_dq_i(sd_dq_i), .mt_col10(mt_col10), .mt_req(mt_req),
     .mt_we(mt_we), .mt_addr(mt_addr), .mt_len(mt_len), .mt_be(mt_be), .mt_wdata(mt_wdata),
     .mt_rdy(mt_rdy), .mt_wnext(mt_wnext), .mt_rvalid(mt_rvalid), .mt_rdata(mt_rdata),
-    .clk(clk_25mhz), .rst(sys_rst), .mce(mce), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y), .dbg_vblank(vblank),
+    .uart_in(ftdi_txd), .uart_out(ftdi_rxd), .test_status({bist_wide, bist_pass, bist_done}),
+    .host_run(host_run), .clk(clk_25mhz), .rst(sys_rst), .mce(mce), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y), .dbg_vblank(vblank),
     .dbg_illegal(illegal), .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even),
     .pix_odd(pix_odd), .pix_hires(pix_hires), .bright(bright), .vid_frame_start(frame_start),
     .vid_field(field), .vid_interlace(interlace), .vid_overscan(overscan)

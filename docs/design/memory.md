@@ -1,6 +1,6 @@
 # Real memory: plan of phase F4
 
-Status: steps S1 to S5 done; the other steps are not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
+Status: steps S1 to S6 done; the other steps are not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
 ULX3S. It adds the memory port `mp_*`, an SDRAM controller, an arbiter, a loader, and a boot ROM.
 The plan follows the form of [snes-timing.md](snes-timing.md). Open work: [system.md](../progress/system.md).
 
@@ -256,6 +256,11 @@ to 8 MB of the SDRAM and gives `$2180` its own address counter.
 - **S5** (2026-11-30): `rtl/sdram_bist.v`, `rtl/board/sdram_phy_ecp5.v`, the board top, and the
   pins. The memory test is client 2 of the arbiter; the system starts when it is over. The ROM left
   the block memory: the board top takes 105 blocks. 4 faults of the memory test. Open: step B1.
+
+- **S6** (2026-11-30): `rtl/uart_rx.v`, `uart_tx.v`, `host_port.v`, `sim/host_load.py`, and the ROM
+  size in `cart_map.v`. The system now waits for the command `G`. The command that turns the boot ROM
+  off comes with S7. `make host` sends the demo ROM over the serial line, and the picture of the
+  board top equals the picture of `make demo`. 8 faults. Open: step B3.
 
 ## 6. Risks
 

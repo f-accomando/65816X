@@ -12,7 +12,7 @@ criterion and get a green CI.
 | F5 | PPU modes 0-7, OAM, CGRAM, HDMI output | simulation images equal to the expected images | LUT budget, VRAM bandwidth |
 | F6 | SPC700 and S-DSP | SPC700 vectors; audio compared with the expected audio | boot handshake of the games |
 | F7 | Compatibility: cycle-correct DMA and HDMA, LoROM/HiROM/ExHiROM mappers | public test ROMs with the expected result | edge cases (DMA WRAM -> `$2180`) |
-| F8 | Extensions: remaining `WDM`, R0-R7, advanced DMA, optional 32-bit mode, monitor, keyboard, on-machine assembler | one test and one mutant for each | depends on questions 2 and 3 of HANDOFF |
+| F8 | Extensions: remaining `WDM`, R0-R7, advanced DMA, monitor, keyboard, on-machine assembler | one test and one mutant for each | depends on question 3 of HANDOFF |
 | F9 | PPU+ toon 3D (rasterizer, Z for each tile, combiner) | images of test scenes; budget of A and B | SDRAM bandwidth |
 | F10 | Second core, I-cache, 16-voice audio at 44.1 kHz | mailbox and semaphore tests; audio; budget of the 85F | LUT at 85-90% (estimate) |
 
@@ -28,10 +28,15 @@ route. No monitor has shown it.
 
 ## Next steps
 
-1. Owner decisions on the extensions (C7b) and on the PPU plan.
+1. Owner decisions on the PPU plan. The owner approved the extensions R0-R7, DOT3, and CROSS3 (C7b)
+   on 2026-11-30.
 2. Load the design into the board and look at a monitor (the open part of step P14 of
    [design/ppu-plan.md](design/ppu-plan.md)). The owner does it.
 3. Real memory (phase F4), in the steps of [design/memory.md](design/memory.md).
+4. After F4, the benchmark of one minute: a ROM of the project. It measures the machine in SNES mode
+   and in the enhanced modes (the owner, 2026-11-30; [progress/system.md](progress/system.md)).
+
+Speed, resources, and their history are in [PERFORMANCE.md](PERFORMANCE.md).
 
 ## Host port
 

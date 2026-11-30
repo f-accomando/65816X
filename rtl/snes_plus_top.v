@@ -48,7 +48,12 @@ module snes_plus_top (
   output mt_rdy,
   output mt_wnext,
   output mt_rvalid,
-  output [15:0] mt_rdata
+  output [15:0] mt_rdata,
+  // the host port of a computer (host_port.v, in a build with the SDRAM)
+  input uart_in,
+  output uart_out,
+  input [2:0] test_status,      // {the SDRAM holds 64 MB, its test passed, its test is over}
+  output host_run               // 1 = the system may run
 );
   wire [23:0] bus_addr;
   wire bus_rd, bus_wr;
@@ -66,6 +71,7 @@ module snes_plus_top (
   wire [24:0] mp_addr;
   wire [15:0] mp_rdata;
   wire ref_window;
+  wire [21:0] rom_mask;
 
   s_cpu_5a22 u_cpu (
     .clk(clk), .rst(rst), .mce(mce), .ext_en(ext_enhanced), .fast(ext_fast),
@@ -76,7 +82,7 @@ module snes_plus_top (
     .regs_rdata(rd_cpu), .regs_hit(hit_cpu),
     .dbg_pc(dbg_pc), .dbg_a(dbg_a), .dbg_x(dbg_x), .dbg_y(dbg_y), .dbg_illegal(dbg_illegal)
   );
-  cart_map u_cart (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .rdata(rd_rom), .valid(mem_valid),
+  cart_map u_cart (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .rom_mask(rom_mask), .rdata(rd_rom), .valid(mem_valid),
                    .pending(mem_pending), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
                    .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata));
   wire running_snes = !rst && !ext_fast;
@@ -85,7 +91,8 @@ module snes_plus_top (
     .c_req(mp_req), .c_addr(mp_addr), .c_rdy(mp_rdy), .c_rvalid(mp_rvalid), .c_rdata(mp_rdata),
     .ready(mem_ready), .t_col10(mt_col10), .t_req(mt_req), .t_we(mt_we), .t_addr(mt_addr),
     .t_len(mt_len), .t_be(mt_be), .t_wdata(mt_wdata), .t_rdy(mt_rdy), .t_wnext(mt_wnext),
-    .t_rvalid(mt_rvalid), .sd_cke(sd_cke), .sd_csn(sd_csn), .sd_rasn(sd_rasn), .sd_casn(sd_casn),
+    .t_rvalid(mt_rvalid), .uart_in(uart_in), .uart_out(uart_out), .test_status(test_status),
+    .host_run(host_run), .rom_mask(rom_mask), .sd_cke(sd_cke), .sd_csn(sd_csn), .sd_rasn(sd_rasn), .sd_casn(sd_casn),
     .sd_wen(sd_wen), .sd_ba(sd_ba), .sd_a(sd_a), .sd_dqm(sd_dqm), .sd_dq_o(sd_dq_o),
     .sd_dq_oe(sd_dq_oe), .sd_dq_i(sd_dq_i));
   wram u_wram (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_wram), .hit(hit_wram));

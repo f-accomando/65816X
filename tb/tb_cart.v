@@ -12,11 +12,12 @@ module tb_cart;
   reg rst = 1'b1, rd = 1'b0, stall = 1'b0;
   reg [23:0] addr = 24'd0;
   reg [2:0] latency = 3'd4;
+  reg [21:0] rom_mask = 22'h00FFFF;
   wire [7:0] rdata;
   wire valid, pending, mp_req, mp_rdy, mp_rvalid;
   wire [24:0] mp_addr;
   wire [15:0] mp_rdata;
-  cart_map u_cart (.clk(clk), .rst(rst), .addr(addr), .rd(rd), .rdata(rdata), .valid(valid),
+  cart_map u_cart (.clk(clk), .rst(rst), .addr(addr), .rd(rd), .rom_mask(rom_mask), .rdata(rdata), .valid(valid),
                    .pending(pending), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
                    .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata));
   mp_bram u_mem (.clk(clk), .rst(rst), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
@@ -56,7 +57,9 @@ module tb_cart;
       if ({$random(seed)} % 4 != 0) asked[15] = 1'b1;
       if ({$random(seed)} % 16 == 0) asked[23:16] = {7'b0111111, asked[16]};   // work RAM
       rom = asked[15] && (asked[23:17] != 7'b0111111);
-      want = byte_at({asked[16], asked[14:0]});
+      // 32 KB to 4 MB; the memory of the bench holds 64 KB and repeats
+      rom_mask = (22'h8000 << ({$random(seed)} % 8)) - 1;
+      want = byte_at({asked[22:16], asked[14:0]} & rom_mask & 22'h00FFFF);
       stall = ({$random(seed)} % 3 == 0);
       addr = asked; rd = 1'b1;
       took = 1'b0; since_taken = 0; done = 1'b0; waited = 0;

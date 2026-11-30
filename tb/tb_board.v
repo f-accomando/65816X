@@ -12,7 +12,10 @@ module tb_board;
   wire [7:0] led;
   wire [3:0] pins;
   wire gpio0;
-  ulx3s_top board (.clk_25mhz(clk), .btn1(button), .led(led), .gpdi_dp(pins), .wifi_gpio0(gpio0));
+  `include "board_sdram.vh"
+  ulx3s_top board (`BOARD_PINS, .clk_25mhz(clk), .btn1(button), .led(led), .gpdi_dp(pins),
+                   .wifi_gpio0(gpio0));
+  initial board_start;
 
   // the pictures of the test: the place of a dot gives its colour, its line the brightness
   function [14:0] colour;
@@ -156,7 +159,8 @@ module tb_board;
 
   initial begin
     wait (checked >= 80 * 640);
-    check(led[5:2] === 4'b0011, "the LEDs of the video output", led[5:2]);
+    check(led[5:3] === 3'b001, "the LEDs of the video output", led[5:3]);
+    check(led[2:0] === 3'b110, "the LEDs of the memory test: over, passed, 32 MB", led[2:0]);
     check(syncs > 80, "horizontal syncs", syncs);
     if (fails != 0) begin
       $display("video test: FAIL, board (%0d)", fails);

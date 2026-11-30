@@ -9,3 +9,5 @@ rtl/video/tmds_enc.v
 rtl/video/vid_dvi.v
 rtl/board/pll_video.v
 rtl/board/hdmi_phy_ecp5.v
+rtl/board/sdram_phy_ecp5.v
+rtl/sdram_bist.v

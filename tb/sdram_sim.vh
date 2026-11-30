@@ -60,4 +60,6 @@
   end
 `define SDRAM_PINS .mem_rst(mem_rst), .mem_ready(mem_ready), .sd_cke(sd_cke), .sd_csn(sd_csn), \
     .sd_rasn(sd_rasn), .sd_casn(sd_casn), .sd_wen(sd_wen), .sd_ba(sd_ba), .sd_a(sd_a), \
-    .sd_dqm(sd_dqm), .sd_dq_o(sd_dq_o), .sd_dq_oe(sd_dq_oe), .sd_dq_i(sd_dq)
+    .sd_dqm(sd_dqm), .sd_dq_o(sd_dq_o), .sd_dq_oe(sd_dq_oe), .sd_dq_i(sd_dq), \
+    .mt_col10(1'b0), .mt_req(1'b0), .mt_we(1'b0), .mt_addr(25'd0), .mt_len(4'd0), .mt_be(2'b00), \
+    .mt_wdata(16'd0)

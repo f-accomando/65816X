@@ -33,10 +33,11 @@ MODES = {
 
 
 def sources():
-    """The RTL of the system and of the board."""
+    """The RTL of the system and of the board, whose memory is the SDRAM."""
     with open(os.path.join(ROOT, 'rtl', 'board.f')) as f:
         board = [line.strip() for line in f if line.strip() and not line.startswith('#')]
-    return [os.path.join(ROOT, path) for path in run_tests.RTL + board]
+    system = [path for path in run_tests.sdram_sources() if not path.endswith('sdram_model.v')]
+    return system + [os.path.join(ROOT, path) for path in board]
 
 
 def vectors():
@@ -50,8 +51,9 @@ def vectors():
 def compile_bench(files, work, bench):
     os.makedirs(work, exist_ok=True)
     vvp = os.path.join(work, bench + '.vvp')
-    extra = [os.path.join(ROOT, 'tb', name) for name in ('ecp5_models.v', bench + '.v')]
-    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', bench, '-o', vvp] + files + extra,
+    extra = [os.path.join(ROOT, 'tb', name) for name in ('ecp5_models.v', 'sdram_model.v', bench + '.v')]
+    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-I', 'tb', '-s', bench, '-o', vvp] + files
+                   + extra,
                    check=True, cwd=ROOT)
     return vvp
 

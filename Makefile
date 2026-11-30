@@ -39,6 +39,9 @@ cpu-int: rom.hex
 
 # Faults in the new core: the CPU test bench must find each one (needs iverilog)
 cpu-mutation: rom.hex
+	mkdir -p build
+	$(PY) sim/asm.py tests/nmi_program.asm build/nmi.hex
+	$(PY) sim/asm.py tests/irq_program.asm build/irq.hex
 	$(PY) sim/mutation_check.py --cpu
 	$(PY) sim/mutation_check.py --irq
 	$(PY) sim/mutation_check.py --nco
@@ -64,7 +67,7 @@ unit: ppu-unit rom.hex
 	$(VVP) -n build/tb_wram.vvp
 	$(IVERILOG) -g2012 -s tb_c816_ext -o build/tb_c816_ext.vvp rtl/cpu/c816_ext.v tb/tb_c816_ext.v
 	$(VVP) -n build/tb_c816_ext.vvp
-	$(IVERILOG) -g2012 -s tb_nco -o build/tb_nco.vvp $(BOARD) $(RTL) tb/ecp5_models.v tb/tb_nco.v
+	$(IVERILOG) -g2012 -I tb -s tb_nco -o build/tb_nco.vvp $(BOARD_RTL) tb/ecp5_models.v tb/sdram_model.v tb/tb_nco.v
 	$(VVP) -n build/tb_nco.vvp
 
 # Unit tests of the PPU (needs iverilog): the timing against the description in its bench, and
@@ -169,7 +172,8 @@ dma: rom.hex
 	$(PY) sim/dma_time.py
 
 # The SDRAM: the model of the chip against directed sequences, then the controller with the model,
-# for 32 MB (SDRAM_OPS=<n> requests, 200,000 without it) and 64 MB, then the arbiter (needs iverilog)
+# for 32 MB (SDRAM_OPS=<n> requests, 200,000 without it) and 64 MB, the arbiter, and the memory test
+# of the board (needs iverilog)
 sdram:
 	mkdir -p build
 	$(IVERILOG) -g2012 -s tb_sdram_model -o build/tb_sdram_model.vvp tb/sdram_model.v tb/tb_sdram_model.v
@@ -180,6 +184,8 @@ sdram:
 	$(VVP) -n build/tb_sdram64.vvp +ops=40000
 	$(IVERILOG) -g2012 -s tb_mp_arb -o build/tb_mp_arb.vvp rtl/mp_arb.v tb/tb_mp_arb.v
 	$(VVP) -n build/tb_mp_arb.vvp
+	$(IVERILOG) -g2012 -s tb_bist -o build/tb_bist.vvp rtl/sdram_bist.v rtl/mp_arb.v rtl/sdram_ctrl.v tb/sdram_model.v tb/tb_bist.v
+	$(VVP) -n build/tb_bist.vvp
 
 # Faults in the model of the SDRAM, in its controller, and in the arbiter: "make sdram" must find
 # each one. Then faults of the system with the SDRAM: the DMA test must find each one
@@ -244,10 +250,12 @@ synth: rom.hex
 # Place and route for the ULX3S (needs yosys and nextpnr-ecp5): resources and highest frequency.
 NEXTPNR ?= nextpnr-ecp5
 BOARD := $(filter %.v,$(shell cat rtl/board.f))
+# the board has the SDRAM: its memory takes the place of the block memory of rtl/files.f
+BOARD_RTL := $(filter-out tb/sdram_model.v,$(SDRAM_RTL)) $(BOARD)
 
 pnr: rom.hex
 	mkdir -p build
-	$(YOSYS) -q -l build/synth_board.log -p "read_verilog $(RTL) $(BOARD); synth_ecp5 -top ulx3s_top -json build/ulx3s.json"
+	$(YOSYS) -q -l build/synth_board.log -p "read_verilog $(BOARD_RTL); synth_ecp5 -top ulx3s_top -json build/ulx3s.json"
 	$(NEXTPNR) --85k --package CABGA381 --speed 6 --json build/ulx3s.json --lpf syn/ulx3s.lpf --textcfg build/ulx3s.config --freq 25 --timing-allow-fail -q --log build/pnr.log
 	$(PY) syn/pnr_report.py build/pnr.log
 

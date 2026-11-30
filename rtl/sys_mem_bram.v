@@ -14,6 +14,17 @@ module sys_mem (
   output c_rvalid,
   output [15:0] c_rdata,
   output ready,                 // 1 = the memory takes requests
+  // the test of the memory (sdram_bist.v), a second client of the SDRAM
+  input t_col10,                // the chip has 10 column bits
+  input t_req,
+  input t_we,
+  input [24:0] t_addr,
+  input [3:0] t_len,
+  input [1:0] t_be,
+  input [15:0] t_wdata,
+  output t_rdy,
+  output t_wnext,
+  output t_rvalid,
   // the pins of the SDRAM
   output sd_cke,
   output sd_csn,
@@ -32,6 +43,9 @@ module sys_mem (
   mp_bram u_bram (.clk(clk), .rst(rst), .mp_req(c_req), .mp_addr(c_addr), .mp_rdy(c_rdy),
                   .mp_rvalid(c_rvalid), .mp_rdata(c_rdata), .latency(mem_latency), .stall(mem_stall));
   assign ready = 1'b1;
+  assign t_rdy = 1'b0;         // block memory needs no test
+  assign t_wnext = 1'b0;
+  assign t_rvalid = 1'b0;
   assign sd_cke = 1'b0;
   assign sd_csn = 1'b1;
   assign sd_rasn = 1'b1;

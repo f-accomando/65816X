@@ -36,7 +36,19 @@ module snes_plus_top (
   output [1:0] sd_dqm,
   output [15:0] sd_dq_o,
   output sd_dq_oe,
-  input [15:0] sd_dq_i
+  input [15:0] sd_dq_i,
+  // the test of the memory (sdram_bist.v); its read data is mt_rdata
+  input mt_col10,
+  input mt_req,
+  input mt_we,
+  input [24:0] mt_addr,
+  input [3:0] mt_len,
+  input [1:0] mt_be,
+  input [15:0] mt_wdata,
+  output mt_rdy,
+  output mt_wnext,
+  output mt_rvalid,
+  output [15:0] mt_rdata
 );
   wire [23:0] bus_addr;
   wire bus_rd, bus_wr;
@@ -71,7 +83,9 @@ module snes_plus_top (
   sys_mem u_mem (
     .clk(clk), .rst(rst), .mem_rst(mem_rst), .running_snes(running_snes), .window(ref_window),
     .c_req(mp_req), .c_addr(mp_addr), .c_rdy(mp_rdy), .c_rvalid(mp_rvalid), .c_rdata(mp_rdata),
-    .ready(mem_ready), .sd_cke(sd_cke), .sd_csn(sd_csn), .sd_rasn(sd_rasn), .sd_casn(sd_casn),
+    .ready(mem_ready), .t_col10(mt_col10), .t_req(mt_req), .t_we(mt_we), .t_addr(mt_addr),
+    .t_len(mt_len), .t_be(mt_be), .t_wdata(mt_wdata), .t_rdy(mt_rdy), .t_wnext(mt_wnext),
+    .t_rvalid(mt_rvalid), .sd_cke(sd_cke), .sd_csn(sd_csn), .sd_rasn(sd_rasn), .sd_casn(sd_casn),
     .sd_wen(sd_wen), .sd_ba(sd_ba), .sd_a(sd_a), .sd_dqm(sd_dqm), .sd_dq_o(sd_dq_o),
     .sd_dq_oe(sd_dq_oe), .sd_dq_i(sd_dq_i));
   wram u_wram (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_wram), .hit(hit_wram));
@@ -98,4 +112,5 @@ module snes_plus_top (
                      | (rd_cpu & {8{q_cpu}}) | (rd_ext & {8{q_ext}});
   assign bus_rdata = mem_valid ? rd_rom : devices;
   assign dbg_vblank = vblank;
+  assign mt_rdata = mp_rdata;
 endmodule

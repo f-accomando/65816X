@@ -742,8 +742,9 @@ def nco_problem(sources, work):
     root = run_tests.ROOT
     os.makedirs(work, exist_ok=True)
     vvp = os.path.join(work, 'tb_nco.vvp')
-    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', 'tb_nco', '-o', vvp]
-                   + sources + [os.path.join(root, 'tb', name) for name in ('ecp5_models.v', 'tb_nco.v')],
+    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-I', 'tb', '-s', 'tb_nco', '-o', vvp]
+                   + sources + [os.path.join(root, 'tb', name) for name in
+                                ('ecp5_models.v', 'sdram_model.v', 'tb_nco.v')],
                    check=True, cwd=root)
     done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', vvp], stdout=subprocess.DEVNULL, cwd=root,
                           timeout=1800)
@@ -969,6 +970,16 @@ SYS_MUTANTS = [
      "the SDRAM refreshes outside the refresh stop"),
     ('sys_mem_sdram', ".window(window),", ".window(1'b0),", "no refresh in the refresh stop"),
     ('sdram_ctrl', "sd_a <= 13'h0020;", "sd_a <= 13'h0030;", "CAS latency 3: the data comes too late"),
+]
+
+
+# faults that the memory test of the board must find (make sdram-mutation)
+BIST_MUTANTS = [
+    ('sdram_bist', "if (!we && rdata != value) pass <= 1'b0;", ";", "a memory test that always passes"),
+    ('sdram_bist', "wide <= (rdata == 16'hA55A);", "wide <= 1'b0;", "a chip of 64 MB taken for 32 MB"),
+    ('sdram_bist', "col10 <= (rdata == 16'hA55A);", "col10 <= 1'b1;", "10 column bits for each chip"),
+    ('sdram_bist', "if (inverted) begin state <= S_DONE; done <= 1'b1; end",
+     "begin state <= S_DONE; done <= 1'b1; end", "no pass with the inverted values"),
 ]
 
 
@@ -1274,6 +1285,8 @@ if __name__ == '__main__':
         bad = run_bench('sdram', 'tb_sdram_model', ['tb/sdram_model.v'], SDRAM_MUTANTS)
         bad += run_bench('sdramctl', 'tb_sdram', ['rtl/sdram_ctrl.v', 'tb/sdram_model.v'], SDRAM_CTRL_MUTANTS)
         bad += run_bench('arb', 'tb_mp_arb', ['rtl/mp_arb.v'], ARB_MUTANTS)
+        bad += run_bench('bist', 'tb_bist', ['rtl/sdram_bist.v', 'rtl/mp_arb.v', 'rtl/sdram_ctrl.v',
+                                             'tb/sdram_model.v'], BIST_MUTANTS)
         sys.exit(1 if run_system_sdram() or bad else 0)
     if sys.argv[1:] == ['--cart']:
         sys.exit(run_bench('cart', 'tb_cart', ['rtl/cart_map.v', 'rtl/mp_bram.v'], CART_MUTANTS))

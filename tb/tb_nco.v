@@ -63,7 +63,10 @@ module tb_nco;
   wire [7:0] led;
   wire gpio0;
   wire [3:0] pins;                       // the picture: tb_board.v checks it
-  ulx3s_top board (.clk_25mhz(clk), .btn1(button), .led(led), .gpdi_dp(pins), .wifi_gpio0(gpio0));
+`define BOARD_FAST
+  `include "board_sdram.vh"
+  ulx3s_top board (`BOARD_PINS, .clk_25mhz(clk), .btn1(button), .led(led), .gpdi_dp(pins),
+                   .wifi_gpio0(gpio0));
   integer board_pulses = 0, moves = 0, m, in_cycle = 0, cpu_cycles = 0;
   reg [10:0] was;                         // the counter one clk before
   real expected;
@@ -76,7 +79,8 @@ module tb_nco;
     run(32'd3689767234, 50000);          // 21.47727 MHz from 25 MHz
     run(32'h12345678, 20000);
 
-    // the board: its reset lasts 128 clocks
+    // the board: its reset lasts 128 clocks, and it waits for the memory test
+    board_start;
     repeat (200) @(negedge clk);
     was = board.u_system.hclk;
     for (m = 0; m < 20000; m = m + 1) begin

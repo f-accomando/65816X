@@ -1,6 +1,6 @@
 # SNES timing: plan of phase F3
 
-Status: steps S1 to S6 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
+Status: steps S1 to S7 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
 plan from the code and from public documents. Phase F3 gives the processor the speed of the original,
 adds an accelerated mode, and raises the frequency of the chip. Open work: [system.md](../progress/system.md).
 
@@ -94,6 +94,10 @@ S6: the processor stops after the cycle that follows the write of `$420B`. At th
 becomes a whole number of the cycle that waits, with 1 master clock at least. In accelerated mode the
 processor goes on after the last byte. A channel that the HDMA takes ends; the next channel then
 takes its 8 master clocks.
+
+S7: a channel without a transfer takes no slot in the part of the transfers. The last active channel
+that reads an end entry takes 8 master clocks for the one byte of its address, not 16 (a choice).
+`sim/hdma_ref.py` gives the time of each work and of each write; the circuit equals it.
 
 S3 moved `$420D` to S4, where the system uses it. The counter of the master clocks since reset comes
 with S6. A write without VDA and VPA takes 6 master clocks, as a cycle without a memory access; no

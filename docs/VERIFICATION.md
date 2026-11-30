@@ -26,7 +26,7 @@
 | `make synth-ppu` | synthesis of the PPU alone, for information; not part of `make check` | yosys |
 | `make pnr` | synthesis of `rtl/board/ulx3s_top.v` and place and route for the ULX3S: resources, highest frequency, and slowest path; fails below 19 MHz | yosys, nextpnr-ecp5 |
 | `make ppu-sys` | `tests/ppu_demo.asm` on the full system (DMA, mode 1, sprites, windows, HDMA): the picture equals `sim/ppu_ref.py` fed with the recorded writes; picture in `build/ppu-sys/` | iverilog |
-| `make hdma` | the examples of `sim/hdma_ref.py`, and programs on the full system: each HDMA write and register equals the model, one picture equals `sim/ppu_ref.py` | iverilog |
+| `make hdma` | the examples of `sim/hdma_ref.py`, and programs on the full system: each HDMA write (value, place, and master clock), the time of each work, and the registers equal the model; one picture equals `sim/ppu_ref.py` | iverilog |
 | `make hdma-mutation` | inserts faults in the HDMA; the programs run without the picture part (`tb/ppu_stub.v`) and must fail. `HDMA_SHARD=<k>/<n>` runs one part | iverilog |
 | `make demo` | the rules of the ROM loader, and a ROM of the project on the full system: each pixel equals the expected picture; picture in `build/demo/` | iverilog |
 | `make demo-mutation` | inserts faults in the cartridge and in the DMA; fails if the demo misses one | iverilog |
@@ -184,8 +184,8 @@ Older results are in the git history of this file.
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
 | `make pnr` | in the CI only (run 46358927863, after step S5): 24.98 MHz, below the 25 MHz of the board (20.84 MHz before step S1). 15,841 of 83,640 `TRELLIS_COMB` (19%), 2,884 flip-flops, 130 `DP16KD`, 3 multipliers |
-| `make hdma` | 23 examples of the reference model pass; 11 programs on the system give equal HDMA writes and registers, and one gives the same picture |
-| `make hdma-mutation` | 23 of 23 faults found (299 s) |
+| `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
+| `make hdma-mutation` | 29 faults; the CI finds all of them |
 | `$div` and `$mod` cells before mapping | none |
 | equivalent LUT4 (`make synth`) | 10291 (12% of the 85F) |
 | `DP16KD` | 130 (62% of the 85F); yosys puts the decode table in one block |
@@ -372,6 +372,8 @@ flip-flops. The run took 12 min 2 s.
 - `make pnr` on the computer of the owner (nextpnr is not installed there).
 - The pin file of the board on a board.
 - The partial values of the 5A22 multiplier and divider against a real chip.
+- The rule that the HDMA does not take the bus between the read and the write of a DMA byte. With
+  the positions of the HDMA of today, no test can reach that case.
 - Operation on a real board.
 - No picture was compared with a real console. Three pictures of one game were compared with one
   emulator ([design/ppu-plan.md](design/ppu-plan.md), section 1.5, step P9).

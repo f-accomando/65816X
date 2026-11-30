@@ -101,8 +101,12 @@ All 256 opcodes run, with the cycle counts of the real chip.
 - At master clock 24 of line 0, each enabled channel copies the table address and reads its first
   entry. At master clock 1112 of the lines 0 to the last one of the picture, all active channels
   send their bytes first. Then all count their lines and read new entries.
-- Each access takes 2 clocks. The unit takes the bus after the processor cycle that runs. A channel
-  that starts a transfer ends a DMA on the same channel.
+- The unit takes the bus after the processor cycle that runs. A channel that starts a transfer ends
+  a DMA on the same channel.
+- A work takes 18 master clocks, then slots of 8. One slot is for each byte of a transfer. One is
+  for each channel that counts or reads its first entry. One is for each byte of a new address of an
+  indirect table. A byte of a transfer is read at the start of its slot and written at its end. If
+  the program turns all channels off before the unit takes the bus, there is no work.
 
 ### Enhanced extensions through `WDM #sub`
 
@@ -151,8 +155,7 @@ emulation mode, takes 6 clocks.
 The system uses the unit. `$420D` (write only) holds MEMSEL in bit 0, and 0 after reset. The core
 takes its read data from a register of the 5A22, loaded in the first clock of phase 1. The DMA keeps
 each byte in a register between its read and its write. Thus no path goes from a memory to a device
-in one clock. An HDMA starts after the processor cycle that runs. Its own times come with the next
-step of [design/snes-timing.md](design/snes-timing.md).
+in one clock. The times of the HDMA are in the section "HDMA".
 
 In accelerated mode (`$5F01` = 1 or 2, output `accelerated` of `ext_regs.v`) a cycle takes 3 clocks,
 whatever `mce` does. Only an access to `$2100-$21FF` or `$4000-$43FF` of banks `$00-$3F` and
@@ -180,7 +183,7 @@ In accelerated mode the last part is missing. `sim/dma_time.py` is the model of 
 `mce`, not a clock net. `mce` is an input of `snes_plus_top`. The benches tie it to 1: in a
 simulation, one FPGA clock is one master clock. On a board, `rtl/mclk_nco.v` makes the pulses with a
 phase accumulator: frequency of the clock times `step` / 2^32. The time between two pulses changes by
-one clock at most. The processor and the DMA count `mce` too. The HDMA counts FPGA clocks until a later step of phase F3
+one clock at most. The processor, the DMA, and the HDMA count `mce` too
 ([design/snes-timing.md](design/snes-timing.md)).
 
 | Item | Value |
@@ -294,8 +297,8 @@ has no video output. `rtl/board.f` lists the board sources, and `syn/ulx3s.lpf` 
 - The reset sequence (7 cycles) follows the data sheet and was not compared with a chip.
 - The multiplier and the divider of the 5A22 stop while the DMA holds the CPU. Their partial
   values were not compared with the real chip.
-- The HDMA moves 1 byte in 2 FPGA clocks, with no extra time for each channel. The place of the
-  8 clocks for a transfer and for a channel inside a DMA is a choice: one source gives the total only.
+- The times of the HDMA come from one source. The place of the 8 clocks for a transfer and for a
+  channel inside a DMA is a choice: one source gives the total only.
 - HDMA: some rules have one source, or the sources differ. The list is in
   [design/ppu-plan.md](design/ppu-plan.md), section 1.5.
 - The cartridge holds 64 KB of LoROM. It has no save memory and no extra chip.

@@ -3,6 +3,8 @@
 module snes_plus_top (
   input clk,
   input rst,
+  // one pulse for each master clock of the console: 1 in a simulation, mclk_nco.v on a board
+  input mce,
   output [15:0] dbg_pc,
   output [15:0] dbg_a,
   output [15:0] dbg_x,
@@ -39,8 +41,8 @@ module snes_plus_top (
   );
   cart_rom u_rom (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_rom), .hit(hit_rom));
   wram u_wram (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_wram), .hit(hit_wram));
-  // NTSC. In simulation one clk is one master clock (mce = 1).
-  ppu_top u_ppu (.clk(clk), .rst(rst), .mce(1'b1), .pal(1'b0), .hv_gate(hv_gate),
+  // NTSC. The video part counts the pulses of mce.
+  ppu_top u_ppu (.clk(clk), .rst(rst), .mce(mce), .pal(1'b0), .hv_gate(hv_gate),
     .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ppu), .hit(hit_ppu), .vblank(vblank),
     .pos_clk(hclk), .pos_line(vcnt), .pos_tick(tick), .pos_hblank(hblank),
     .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even), .pix_odd(pix_odd),

@@ -27,6 +27,7 @@ rtl/ppu/ppu_winsel.v
 rtl/ppu/ppu_blend.v
 rtl/ppu/ppu_math.v
 rtl/ppu/ppu_top.v
+rtl/mclk_nco.v
 rtl/apu_stub.v
 rtl/wram.v
 rtl/cart_rom.v

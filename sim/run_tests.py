@@ -70,6 +70,7 @@ def main():
     sim = load_sim()
     rom = sim.array('u_rom.mem')
     rom[:len(img)] = list(img)
+    sim.poke('mce', 1)                      # one clk is one master clock
     sim.poke('rst', 1)
     for _ in range(4):
         sim.tick()

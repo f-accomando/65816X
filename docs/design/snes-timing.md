@@ -1,6 +1,6 @@
 # SNES timing: plan of phase F3
 
-Status: step S1 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
+Status: steps S1 and S2 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
 plan from the code and from public documents. Phase F3 gives the processor the speed of the original,
 adds an accelerated mode, and raises the frequency of the chip. Open work: [system.md](../progress/system.md).
 

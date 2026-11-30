@@ -736,6 +736,46 @@ def run_irq():
     return 1 if missed else 0
 
 
+# faults that the test of the master clock enable must find (make cpu-mutation, needs iverilog)
+NCO_MUTANTS = [
+    ('mclk_nco', "phase <= sum[31:0];", "phase <= sum[32] ? 32'd0 : sum[31:0];", "the phase restarts at each pulse"),
+    ('mclk_nco', "{1'b0, phase} + {1'b0, step};", "{1'b0, phase} + {2'b00, step[30:0]};", "a step of 31 bits"),
+    ('mclk_nco', "mce <= sum[32];", "mce <= 1'b1;", "a pulse in each clk"),
+    ('mclk_nco', "      mce <= 1'b0;\n", "      mce <= 1'b1;\n", "a pulse during reset"),
+    ('snes_plus_top', ".mce(mce),", ".mce(1'b1),", "the video counter ignores the enable"),
+    ('ulx3s_top', ".mce(mce), ", ".mce(1'b1), ", "the board counts its own clock"),
+    ('ulx3s_top', "32'd3689767234", "32'd3435973837", "the board has a wrong step"),
+]
+
+
+def nco_problem(sources, work):
+    """True if tb_nco fails on these sources (the system and the board top)."""
+    root = run_tests.ROOT
+    os.makedirs(work, exist_ok=True)
+    vvp = os.path.join(work, 'tb_nco.vvp')
+    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', 'tb_nco', '-o', vvp]
+                   + sources + [os.path.join(root, 'tb', 'tb_nco.v')], check=True, cwd=root)
+    done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', vvp], stdout=subprocess.DEVNULL, cwd=root,
+                          timeout=1800)
+    return done.returncode != 0
+
+
+def run_nco():
+    root = run_tests.ROOT
+    work = os.path.join(root, 'build', 'mut', 'nco')
+    sources = [os.path.join(root, p) for p in run_tests.RTL + ['rtl/board/ulx3s_top.v']]
+    faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(NCO_MUTANTS)]
+    if nco_problem(sources, os.path.join(work, 'clean')):
+        print("ERROR: the test of the master clock fails without any fault")
+        return 1
+    missed = 0
+    for m, found in zip(NCO_MUTANTS, in_parallel(ThreadPoolExecutor, lambda f: nco_problem(*f), faults)):
+        missed += not found
+        print("%-8s %s" % ('FOUND' if found else 'MISSED', m[3]), flush=True)
+    print("nco: %d faults of %d missed" % (missed, len(NCO_MUTANTS)))
+    return 1 if missed else 0
+
+
 # faults that the HDMA test of the system must find (make hdma-mutation, needs iverilog)
 HDMA_MUTANTS = [
     ('s5a22_hdma', ": (r_das + 16'd1);", ": r_das;", "the indirect address does not move"),
@@ -833,6 +873,8 @@ if __name__ == '__main__':
         sys.exit(run_hdma(run_tests.shard_of(sys.argv[3])))
     if sys.argv[1:] == ['--irq']:
         sys.exit(run_irq())
+    if sys.argv[1:] == ['--nco']:
+        sys.exit(run_nco())
     if sys.argv[1:] == ['--demo']:
         sys.exit(run_demo())
     if sys.argv[1:]:                           # do not run another list than the one asked for

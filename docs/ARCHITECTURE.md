@@ -141,7 +141,11 @@ value, as on the real chip. A division by 0 gives the quotient `$FFFF` and the d
 ## Video timing
 
 `rtl/ppu/ppu_timing.v` counts the master clocks of the video chips. The master clock is the enable
-`mce`, not a clock net. The top ties `mce` to 1. Thus one FPGA clock is one master clock today.
+`mce`, not a clock net. `mce` is an input of `snes_plus_top`. The benches tie it to 1: in a
+simulation, one FPGA clock is one master clock. On a board, `rtl/mclk_nco.v` makes the pulses with a
+phase accumulator: frequency of the clock times `step` / 2^32. The time between two pulses changes by
+one clock at most. The processor and the DMA count FPGA clocks until the later steps of phase F3
+([design/snes-timing.md](design/snes-timing.md)).
 
 | Item | Value |
 |---|---|
@@ -226,7 +230,8 @@ and the colour math.
 ## Board
 
 `rtl/board/ulx3s_top.v` holds the system on the ULX3S, for place and route. It runs on the 25 MHz
-oscillator. It shows a mix of the pixels on the LEDs, so that synthesis keeps the picture path. It
+oscillator, and its `mclk_nco` gives the video part 21.47727 MHz. It shows a mix of the pixels on
+the LEDs, so that synthesis keeps the picture path. It
 has no video output. `rtl/board.f` lists the board sources, and `syn/ulx3s.lpf` gives the pins.
 
 ## Run a ROM in the simulation

@@ -13,7 +13,7 @@ module tb_snes_irq;
   reg was_up = 1'b0, read_q = 1'b0;
   reg [7:0] want_q;
 
-  snes_plus_top dut (.clk(clk), .rst(rst), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y),
+  snes_plus_top dut (.clk(clk), .rst(rst), .mce(1'b1), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y),
                      .dbg_vblank(vb), .dbg_illegal(illegal));
   always #5 clk = ~clk;
 

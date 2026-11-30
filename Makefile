@@ -35,6 +35,7 @@ cpu-int: rom.hex
 cpu-mutation: rom.hex
 	$(PY) sim/mutation_check.py --cpu
 	$(PY) sim/mutation_check.py --irq
+	$(PY) sim/mutation_check.py --nco
 
 # Assembla il programma di collaudo in rom.hex (letto da cart_rom.v con $$readmemh)
 rom: rom.hex
@@ -50,12 +51,14 @@ iverilog: rom.hex build/checks.vh
 	$(VVP) -n build/sim.vvp
 
 # Test per modulo con Icarus Verilog (confronto con i modelli di riferimento in tb/)
-unit: ppu-unit
+unit: ppu-unit rom.hex
 	mkdir -p build
 	$(IVERILOG) -g2012 -o build/tb_wram.vvp rtl/wram.v tb/wram_ref.v tb/tb_wram.v
 	$(VVP) -n build/tb_wram.vvp
 	$(IVERILOG) -g2012 -s tb_c816_ext -o build/tb_c816_ext.vvp rtl/cpu/c816_ext.v tb/tb_c816_ext.v
 	$(VVP) -n build/tb_c816_ext.vvp
+	$(IVERILOG) -g2012 -s tb_nco -o build/tb_nco.vvp $(BOARD) $(RTL) tb/tb_nco.v
+	$(VVP) -n build/tb_nco.vvp
 
 # Unit tests of the PPU (needs iverilog): the timing against the description in its bench, and
 # random register accesses against the reference model

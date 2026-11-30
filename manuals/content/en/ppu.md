@@ -48,7 +48,7 @@ footer: 65816X PPU manual
 
 # Timing
 
-The video part counts master clocks with the enable `mce`. In the simulation, one FPGA clock is one master clock.
+The video part counts master clocks with the enable `mce`. In the simulation, one FPGA clock is one master clock. On the board, an accumulator makes the pulses of `mce` from the 25 MHz clock.
 
 | Item | NTSC | PAL |
 |---|---|---|

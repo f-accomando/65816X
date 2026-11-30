@@ -7,7 +7,7 @@
 | `make test` | full system with the Python simulator `sim/vsim.py` | Python 3 |
 | `make mutation` | inserts faults in the RTL; fails if the tests miss even one | Python 3 |
 | `make iverilog` | full system with Icarus Verilog, same values as `make test` | iverilog |
-| `make unit` | test for each module against a reference model (today: the video timing, the WRAM with 100,000 random cycles, and the `WDM` unit with 20,000 operations) | iverilog |
+| `make unit` | test for each module against a reference model (today: the video timing, the WRAM with 100,000 random cycles, the `WDM` unit with 20,000 operations, and the master clock enable, alone and in the board top) | iverilog |
 | `make cpu` | CPU only: one instruction for each vector, score in `build/cpu_score.txt`, pass list `tests/cpu_pass.txt`. It checks the cycle count and each bus cycle when the vectors give them. | iverilog |
 | `make cpu-update` | same as above, and writes `tests/cpu_pass.txt` again | iverilog |
 | `make synth` | ECP5 synthesis and budget check of the LFE5U-85F | yosys |
@@ -165,10 +165,10 @@ Older results are in the git history of this file.
 | `make test` | 106/106 |
 | `make mutation` | 19 of 19 faults found |
 | `make iverilog` | 106/106 |
-| `make unit` | 0 differences: 28,123 accesses to the WRAM port and 20,000 operations of the `WDM` unit; the video timing passes; the PPU registers: 0 differences in 30,000 accesses |
+| `make unit` | 0 differences: 28,123 accesses to the WRAM port and 20,000 operations of the `WDM` unit; the video timing passes; the PPU registers: 0 differences in 30,000 accesses; the master clock enable passes: 17,182 pulses in 20,000 clocks of the board |
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
 | `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,016 clocks |
-| `make cpu-mutation` | 61 of 61 faults found: 33 of the core, 28 of the interrupts of the system |
+| `make cpu-mutation` | 68 of 68 faults found: 33 of the core, 28 of the interrupts of the system, 7 of the master clock enable |
 | `make ppu` | 373 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 17 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 21 directed and 50 random; screen settings: 18 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
 | `make ppu-mutation` | 115 faults; the CI finds all of them (run 46342336907) |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |

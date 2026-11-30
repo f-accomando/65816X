@@ -890,6 +890,53 @@ def run_dma():
     return 1 if missed else 0
 
 
+# faults in the model of the SDRAM: its directed sequences must find them (make sdram-mutation,
+# needs iverilog). A model that misses a fault of the controller would let it pass
+SDRAM_MUTANTS = [
+    ('sdram_model', "if (short_of(active_at[bank], TRCD)) fail(E_TRCD);", "",
+     "the model accepts a READ before tRCD"),
+    ('sdram_model', "if ($realtime - last_refresh[a] > TREF) begin", "if (1'b0) begin",
+     "the model misses a row without refresh at its ACTIVE"),
+    ('sdram_model', "if ($realtime - last_refresh[i] > TREF) fail(E_REFRESH);", ";",
+     "the model misses a row without refresh at the end"),
+    ('sdram_model', "if (a[10]) precharge(bank, later(TWR_CLOCKS, active_at[bank]));", "",
+     "no auto precharge after a write"),
+    ('sdram_model', "precharge(bank, later(1, active_at[bank]));", "precharge(bank, later(0, active_at[bank]));",
+     "the precharge after a read begins too soon"),
+    ('sdram_model', "if (!dqm[1]) store[page * WORDS + column][15:8] = dq[15:8];",
+     "store[page * WORDS + column][15:8] = dq[15:8];", "the mask of a written byte has no effect"),
+    ('sdram_model', "if (short_of(power, T_START)) fail(E_START);", "if (1'b0) ;", "commands before 100 us"),
+    ('sdram_model', "out_on <= #(TAC) ~mask_1;", "out_on <= #(0.001) ~mask_1;", "read data before TAC"),
+]
+
+
+def run_sdram():
+    root = run_tests.ROOT
+    work = os.path.join(root, 'build', 'mut', 'sdram')
+    sources = [os.path.join(root, 'tb', name) for name in ('sdram_model.v', 'tb_sdram_model.v')]
+    faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(SDRAM_MUTANTS)]
+
+    def fails(item):
+        files, folder = item
+        os.makedirs(folder, exist_ok=True)
+        vvp = os.path.join(folder, 'tb_sdram_model.vvp')
+        subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', 'tb_sdram_model', '-o', vvp]
+                       + files, check=True, cwd=root)
+        done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', vvp, '+quiet'], stdout=subprocess.DEVNULL,
+                              cwd=root, timeout=600)
+        return done.returncode != 0
+
+    if fails((sources, os.path.join(work, 'clean'))):
+        print("ERROR: the test of the SDRAM model fails without any fault")
+        return 1
+    missed = 0
+    for m, found in zip(SDRAM_MUTANTS, in_parallel(ThreadPoolExecutor, fails, faults)):
+        missed += not found
+        print("%-8s %s" % ('FOUND' if found else 'MISSED', m[3]), flush=True)
+    print("sdram: %d faults of %d missed" % (missed, len(SDRAM_MUTANTS)))
+    return 1 if missed else 0
+
+
 # faults that the test of the video output must find (make video-mutation, needs iverilog)
 VIDEO_MUTANTS = [
     ('vid_timing', "longer <= near_early ? 2'b11 : near_late ? 2'b01 : 2'b00;", "longer <= 2'b00;",
@@ -1131,6 +1178,8 @@ if __name__ == '__main__':
         sys.exit(run_dma())
     if sys.argv[1:] == ['--video']:
         sys.exit(run_video())
+    if sys.argv[1:] == ['--sdram']:
+        sys.exit(run_sdram())
     if sys.argv[1:] == ['--demo']:
         sys.exit(run_demo())
     if sys.argv[1:]:                           # do not run another list than the one asked for

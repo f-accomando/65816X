@@ -145,6 +145,10 @@ jobs:
           iverilog -V 2>&1 | head -n 1
       - name: make unit
         run: make unit
+      - name: make sdram (the model of the SDRAM)
+        run: make sdram
+      - name: make sdram-mutation (faults in the model of the SDRAM)
+        run: make sdram-mutation
       - name: make cpu-timing (lengths of the processor cycles)
         run: make cpu-timing
       - name: make bus-mutation (faults in the cycle lengths)

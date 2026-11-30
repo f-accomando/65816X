@@ -32,11 +32,13 @@
 | `make demo-mutation` | inserts faults in the cartridge and in the DMA; fails if the demo misses one | iverilog |
 | `make video` | the video output (`sim/video_run.py`). The picture behind the video timing of the SNES, with two clocks (`tb/tb_video.v`): NTSC, interlace, overscan, PAL, and PAL with the two settings, each pixel from the fourth picture, the sync signals, the lengths, and the lock; 2 more modes must set a flag. The DVI code against `sim/tmds_ref.py` (100,000 symbols), each colour at each brightness, the PLL and the pins, and 80 lines of the picture on the pins of the board top with the full system | iverilog |
 | `make video-mutation` | inserts faults in the video output; fails if `make video` misses even one | iverilog |
+| `make sdram` | the model of the SDRAM (`tb/sdram_model.v`) against directed sequences (`tb/tb_sdram_model.v`): good ones give no error and the data; each wrong one gives its rule | iverilog |
+| `make sdram-mutation` | inserts faults in the model of the SDRAM; fails if `make sdram` misses even one | iverilog |
 | `make run ROM=<file>` | one picture of a small LoROM in `build/run/`, for information; not part of `make check` | iverilog |
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
 | `make tables` | writes the generated tables of the new CPU core | Python 3 |
 | `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt` | Python 3 |
-| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `video`, `video-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
+| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `video`, `video-mutation`, `sdram`, `sdram-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
 
 Keep `sim/vsim.py` while the RTL needs no parameters, `generate`, or `function`.
 Do not shape the RTL for the mini simulator: the design would get worse.
@@ -113,7 +115,7 @@ Its jobs run at the same time.
 | `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `ppu-sys`, `hdma-mutation` (part 1 of 2), `manual-check`, `synth` | `demo-picture`, `system-picture`, `manual`, `sintesi` |
 | `cpu` | `cpu`, `cpu-int`, `cpu-mutation` | `pagella-cpu` |
 | `video` | `video`, `video-mutation`, `pnr` | `place-and-route` |
-| `unit` | `unit`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
+| `unit` | `unit`, `sdram`, `sdram-mutation`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
 | `ppu` (4 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-3` |
 | `ppu-mutation` (12 jobs) | `ppu-mutation`, one part in each job | none |
 
@@ -188,6 +190,8 @@ Older results are in the git history of this file.
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
+| `make sdram` | 29 checks pass (2 s) |
+| `make sdram-mutation` | 8 of 8 faults found |
 | `make video` | 11 modes pass; the 5 picture modes check 921,600 to 1,228,800 pixels each; 100,000 DVI symbols, 524,284 pixels at all brightnesses, 4,989 symbols on the pins, and 51,200 pixels on the pins of the board top (229 s) |
 | `make video-mutation` | 27 of 27 faults found (635 s) |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
@@ -376,6 +380,8 @@ does not touch the slowest path.
 - The rule that the HDMA does not take the bus between the read and the write of a DMA byte. With
   the positions of the HDMA of today, no test can reach that case.
 - Operation on a real board.
+- The model of the SDRAM against a real chip. Its times are estimates
+  ([design/memory.md](design/memory.md), section 1).
 - The video output on a monitor, and the picture of the board on a screen.
 - The values of the PLL, the cell `ODDRX1F`, and the pins of the connector on a board. The
   simulation uses models of the two cells (`tb/ecp5_models.v`).

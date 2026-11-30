@@ -31,8 +31,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Frequency**: the system reaches 26.38 MHz, 5% above the clock of the board. The slowest path
   goes through the address unit of the processor ([VERIFICATION.md](../VERIFICATION.md), section 5).
   Cut it before large additions.
-- **Real memory (F4)**: the plan is in [memory.md](../design/memory.md). Next steps: S1 (the memory
-  port with block RAM behind it) and S2 (the model of the SDRAM).
+- **Real memory (F4)**: the plan is in [memory.md](../design/memory.md). Step S2 (the model of the SDRAM) is
+  done. Next steps: S1 (the memory port with block RAM behind it) and S3 (the controller).
 - **Monitor test of P14**: build commit `1196666` of `main`. It has the ROM in block memory.
 - **Board**: write the steps to load the design (`ecppack`, `openFPGALoader` or `fujprog`). The tools
   are not part of the project yet.

@@ -124,8 +124,8 @@ Its jobs run at the same time.
 | `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `ppu-sys`, `hdma-mutation` (part 1 of 2), `cart`, `cart-mutation`, `sdram`, `sdram-mutation`, `manual-check`, `synth` | `demo-picture`, `system-picture`, `manual`, `sintesi` |
 | `cpu` | `cpu`, `cpu-int`, `cpu-mutation`, `dma`, `dma-mutation` | `pagella-cpu` |
 | `video` | `video`, `video-mutation`, `pnr` | `place-and-route` |
-| `unit` | `unit`, `host`, `host-mutation`, `cpu-timing`, `bus-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
-| `boot` | `boot`, `boot-mutation` | none |
+| `unit` | `unit`, `cpu-timing`, `bus-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
+| `boot` | `host`, `host-mutation`, `boot`, `boot-mutation` | none |
 | `ppu` (4 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-3` |
 | `ppu-mutation` (11 jobs) | `ppu-mutation`, one part in each job | none |
 
@@ -211,7 +211,7 @@ Older results are in the git history of this file.
 | `make video` | 11 modes pass; the 5 picture modes check 921,600 to 1,228,800 pixels each; 100,000 DVI symbols, 524,284 pixels at all brightnesses, 4,989 symbols on the pins, and 51,200 pixels on the pins of the board top (229 s) |
 | `make video-mutation` | 27 of 27 faults found (635 s) |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
-| `make pnr` | in the CI only (run 46413180079, step S1 of phase F4): the system 27.52 MHz, the pixel clock 80.17 MHz, the bit clock 344.95 MHz. 17,281 of 83,640 `TRELLIS_COMB` (20%), 3,321 flip-flops, 134 `DP16KD`, 3 multipliers |
+| `make pnr` | in the CI only (run 46500681829, step S7 of phase F4): the system 25.30 MHz, the pixel clock 77.27 MHz, the bit clock 240.04 MHz. 18,126 of 83,640 `TRELLIS_COMB` (21%), 3,723 flip-flops, 107 `DP16KD`, 3 multipliers |
 | `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
 | `make hdma-mutation` | 31 of 31 faults found (461 s) |
 | `$div` and `$mod` cells before mapping | none |
@@ -376,16 +376,16 @@ counts 7277 equivalent LUT4 against 5411 for Yosys 0.52. Before step C6, with co
 dividers, the counts were 13307 and 5876. The cause of the difference is not investigated.
 Quote each LUT count with the yosys version.
 
-### Slowest path (2026-11-30, after step S1 of phase F4)
+### Slowest path (2026-11-30, after step S7 of phase F4)
 
-The slowest path takes 36.3 ns: 12.7 ns of logic and 23.7 ns of routing. It starts at the
-instruction register of the processor and ends at its flags (run 46413180079). After step P14 it took
-37.9 ns (26.38 MHz). With the video output and the decode table in block memory, the system reached
-only 22.90 MHz (run 46391845209). The frequency of each step is in
-[design/snes-timing.md](design/snes-timing.md), section 5.
+The slowest path takes 39.5 ns: 12.7 ns of logic and 26.8 ns of routing (run 46500681829). It starts
+at the mode register of `rtl/ext_regs.v`. It goes through the processor core, with the address unit
+and the ALU, and ends at the flags. After step S1 it took 36.3 ns. The frequency of each step is in
+[PERFORMANCE.md](PERFORMANCE.md), section 6.
 
-The margin over 25 MHz is small. A change of the design moves the result by some MHz, also when it
-does not touch the slowest path.
+The system reaches 25.30 MHz: 1% above the 25 MHz that `make pnr` asks. A change of the design moves
+the result by some MHz, also when it does not touch this path. Thus the next change of the logic can
+make `make pnr` fail. Cut the path before it.
 
 ## 6. Not verified
 

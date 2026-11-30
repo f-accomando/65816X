@@ -18,7 +18,7 @@ Units: MB/s means millions of bytes in each second in this document.
 |---|---|---|
 | Master clock of the console, NTSC / PAL | 21.47727 / 21.28137 MHz | C |
 | System clock of the board | 25 MHz | C |
-| Highest system clock | 26.41 MHz (step S8 of phase F4) | M |
+| Highest system clock | 25.30 MHz (step S7 of phase F4) | M |
 | Pixel clock / bit clock of the video output | 25 / 125 MHz | C |
 | Target of the project | 50 to 80 MHz | E |
 | System clocks without a master clock at 25 MHz | 14% | C |
@@ -93,7 +93,7 @@ Units: MB/s means millions of bytes in each second in this document.
 | No prefetch, no cache | no change | prefetch of 3 stages, 4 KB instruction cache |
 | DMA at 8 master clocks for each byte | no change, also in accelerated mode | copy engines (plan only) |
 | Memory refresh | none in accelerated mode | - |
-| System clock | 25 MHz | 26.41 MHz measured; 50 to 80 MHz is far |
+| System clock | 25 MHz | 25.30 MHz measured; 50 to 80 MHz is far |
 
 ### Video
 
@@ -169,6 +169,7 @@ Place and route of the board top in the CI (yosys 0.33, nextpnr 0.6). "Logic" is
 | F4, S5, SDRAM on the board | 46448543334 | 28.34 | 228 | 16,540 | 3,463 | 105 | 3 |
 | F4, S6, host port | 46468453366 | 26.47 | 227 | 17,011 | 3,617 | 105 | 3 |
 | F4, S8, read buffer | 46482310968 | 26.41 | 301 | 17,844 | 3,629 | 105 | 3 |
+| F4, S7, start from a card | 46500681829 | 25.30 | 240 | 18,126 | 3,723 | 107 | 3 |
 
 The first run of step P14 gave 22.90 MHz. The decode table of the processor then moved into logic.
 Changes of a few MHz also come from the placement.

@@ -157,10 +157,6 @@ jobs:
           iverilog -V 2>&1 | head -n 1
       - name: make unit
         run: make unit
-      - name: make host (the serial port of a computer)
-        run: make host
-      - name: make host-mutation (faults in the serial port)
-        run: make host-mutation
       - name: make cpu-timing (lengths of the processor cycles)
         run: make cpu-timing
       - name: make bus-mutation (faults in the cycle lengths)
@@ -171,8 +167,8 @@ jobs:
         run: make hdma-mutation HDMA_SHARD=2/2
 
   boot:
-    # The start from an SD card. It runs the board top, so it has its own job.
-    name: start from an SD card
+    # The two ways to load a ROM: from a computer and from an SD card. Both run the board top.
+    name: load from a computer or a card
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -185,6 +181,10 @@ jobs:
         run: |
           python3 --version
           iverilog -V 2>&1 | head -n 1
+      - name: make host (the serial port of a computer)
+        run: make host
+      - name: make host-mutation (faults in the serial port)
+        run: make host-mutation
       - name: make boot (the boot ROM loads a ROM from a card)
         run: make boot
       - name: make boot-mutation (faults in the start from a card)

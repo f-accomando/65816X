@@ -5,11 +5,11 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 
 ## Open work
 
-- **CI duration**: the target is a run of 8 minutes or less. The run of `main` after step P13 took
-  about 16 minutes (run 46388241277). The longest jobs were `cpu` (955 s), a job of `ppu-mutation`
-  (802 s), and `unit` (761 s). After step S5 of phase F4 the job of the video output took 1,221 s
-  (run 46448543334). The run has 20 jobs, the limit of GitHub. Move work from the long jobs to shorter
-  jobs.
+- **CI duration**: the target is a run of 8 minutes or less. The run of `main` after step S7 of
+  phase F4 took about 21 minutes (run 46500681829). The longest jobs were `unit` (1,228 s), a job of
+  `ppu-mutation` (1,042 s), `video` (955 s), and `cpu` (942 s). Step S9 moved `host` and
+  `host-mutation` from `unit` to the job `boot`. The run has 20 jobs, the limit of GitHub. Move work
+  from the long jobs to shorter jobs.
 - **CI**: GitHub warns that `actions/checkout@v4` and `actions/upload-artifact@v4` use Node.js 20,
   which is deprecated. Move to versions that use Node.js 24.
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52
@@ -29,9 +29,9 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Video output**: the owner loads the design and looks at a monitor (last part of P14). Check there
   the totals of 794 x 524, the PLL values, and the brightness. The crossings between the clocks have
   no timing constraint: check them in the report of nextpnr and on the board.
-- **Frequency**: the system reaches 27.52 MHz, 10% above the clock of the board. The slowest path
-  goes through the address unit of the processor ([VERIFICATION.md](../VERIFICATION.md), section 5).
-  Cut it before large additions.
+- **Frequency**: the system reaches 25.30 MHz, 1% above the clock of the board. The slowest path
+  goes from the mode register through the processor core to its flags
+  ([VERIFICATION.md](../VERIFICATION.md), section 5). Cut it before the next addition of logic.
 - **Benchmark of one minute** (after F4, the owner, 2026-11-30): one ROM of the project that starts by
   itself, with no controller. It reads `$5F00` to find the 65816X. On a SNES or an emulator it skips
   the enhanced tests.

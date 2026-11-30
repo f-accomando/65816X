@@ -902,8 +902,8 @@ HDMA_MUTANTS = [
      "the general transfer goes on during the HDMA"),
     ('s_cpu_5a22', "mdmaen <= mdmaen & ~hd_used & ", "mdmaen <= mdmaen & ",
      "a general transfer on an HDMA channel goes on later"),
-    ('s_cpu_5a22', ".dma_split(cpu_busy || (dma_active && !byte_end)),", ".dma_split(cpu_busy),",
-     "the HDMA takes the bus between a read and a write"),
+    # no fault "the HDMA takes the bus between a read and a write": since the times of step S7 of
+    # phase F3, this cannot happen (docs/VERIFICATION.md, section 6)
     ('s_cpu_5a22', ".dma_split(cpu_busy || (dma_active && !byte_end)),",
      ".dma_split(dma_active && !byte_end),", "the HDMA takes the bus inside a cycle"),
     ('s_cpu_5a22', "wire halt = dma_stop | hd_req;", "wire halt = dma_stop;",

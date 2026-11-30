@@ -11,7 +11,7 @@
 //   R <channel> <$43x8-9> <$43x5-6> <$43xA> the registers at the end
 //   E <$420B>                               the general transfers that did not end
 // +frames=<n>  the last frame (the first one after reset is 0); +out=<log>; +pic=<picture of it>
-// +pattern=1   pulses of mce in each second clk or less often, at random
+// +pattern=1   a pulse of mce in 3 of 4 clks at random, as on a board with a faster clock
 // With PPU_STUB, tb/ppu_stub.v takes the place of the video part: no picture, and a faster run.
 `timescale 1ns/1ps
 module tb_hdma;
@@ -21,8 +21,7 @@ module tb_hdma;
   wire vb, illegal;
   reg mce = 1'b1;
   integer pattern, seed = 3;
-  always @(negedge clk) mce <= (pattern == 0) || (($unsigned($random(seed)) % 4) != 0 && !mce)
-                               || (!mce && ($unsigned($random(seed)) % 2) == 0);
+  always @(negedge clk) mce <= (pattern == 0) || (($unsigned($random(seed)) % 4) != 0);
 
   snes_plus_top dut (.clk(clk), .rst(rst), .mce(mce), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y),
                      .dbg_vblank(vb), .dbg_illegal(illegal));

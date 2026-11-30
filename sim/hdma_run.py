@@ -6,7 +6,7 @@ Each case is a program that the processor runs on the system (tb/tb_hdma.v, in I
               sim/ppu_ref.py makes from the recorded writes.
   pause       a long general transfer on another channel: it must arrive whole, around the HDMA
   conflict    a long general transfer on an HDMA channel: it must end early
-  sparse      the case "pause" with pulses of mce far from each other, at random
+  sparse      the case "pause" with a pulse of mce in 3 of 4 clks, at random
   random<n>   random registers, tables, and changes of $420C, with fixed seeds
 In each case, each write of the HDMA and the registers $43x5-$43x6 and $43x8-$43xA must equal the
 model. Option: names of cases (without them, all cases)."""

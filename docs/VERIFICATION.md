@@ -14,7 +14,8 @@
 | `make ref-public SST=<folder>` | reference model against the public vectors | public vectors |
 | `make cpu-public SST=<folder>` | CPU against the public vectors, score in `build/cpu_public_score.txt` | iverilog, public vectors |
 | `make cpu-int` | interrupts: directed tests of the core (`tb/tb_cpu_int.v`), of the timer alone (`tb/tb_timer.v`), of the system NMI (`tb/tb_snes_nmi.v`), and of the timer IRQ (`tb/tb_snes_irq.v`) | iverilog |
-| `make cpu-mutation` | inserts faults in the core; fails if the vectors and the interrupt tests miss even one | iverilog |
+| `make cpu-mutation` | inserts faults in the core, the interrupts, and the master clock enable; fails if the tests miss even one | iverilog |
+| `make bus-mutation` | inserts faults in the bus unit; fails if `make cpu-timing` misses even one | iverilog |
 | `make ppu-unit` | video timing against a second description in `tb/tb_ppu_timing.v`: NTSC and PAL, interlace, overscan, 3 patterns of `mce`. Then 30,000 random register accesses against `sim/ppu_ref.py` (`sim/ppu_regs_run.py`, 3 fixed seeds). Part of `make unit` | iverilog |
 | `make ppu` | scenes of `tests/ppu/` and background scenes of `sim/ppu_bgscenes.py` (made in `build/ppu/gen/`): the PPU against the reference model `sim/ppu_ref.py`, pixel by pixel, in parallel; pictures in `build/ppu/` | iverilog |
 | `make ppu-update` | same as above, and writes the CRC lists of the scenes from the model | iverilog |
@@ -30,7 +31,7 @@
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
 | `make tables` | writes the generated tables of the new CPU core | Python 3 |
 | `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt` | Python 3 |
-| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
+| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
 
 Keep `sim/vsim.py` while the RTL needs no parameters, `generate`, or `function`.
 Do not shape the RTL for the mini simulator: the design would get worse.
@@ -103,7 +104,7 @@ Its jobs run at the same time.
 |---|---|---|
 | `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `ppu-sys`, `hdma-mutation` (part 1 of 2), `manual-check`, `synth` | `demo-picture`, `system-picture`, `manual`, `sintesi` |
 | `cpu` | `cpu`, `cpu-int`, `cpu-mutation`, `pnr` | `pagella-cpu`, `place-and-route` |
-| `unit` | `unit`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
+| `unit` | `unit`, `cpu-timing`, `bus-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
 | `ppu` (4 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-3` |
 | `ppu-mutation` (13 jobs) | `ppu-mutation`, one part in each job | none |
 

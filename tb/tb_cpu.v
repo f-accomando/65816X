@@ -9,7 +9,11 @@ module tb_cpu;
   // a block move vector (MVN, MVP) covers the whole move: thousands of cycles
   localparam MAXRAM = 4096;
   localparam MAXCYC = 8192;
+`ifdef BUS_UNIT
+  localparam MAXCLK = 400000;     // each cycle takes 6 to 12 clocks
+`else
   localparam MAXCLK = 40000;
+`endif
   // bits of the mask, in the order of FIELDS in sim/cpu_score.py
   localparam F_PC = 0, F_S = 1, F_P = 2, F_A = 3, F_X = 4, F_Y = 5, F_DBR = 6, F_D = 7,
              F_PBR = 8, F_E = 9, F_RAM = 10, F_STRAY = 11, F_TIME = 12, F_CYC = 13,
@@ -24,14 +28,17 @@ module tb_cpu;
 
   always #5 clk = ~clk;
 
-  // 16 MB memory: read data arrives in the next clock, and only if rd was active
+  // 16 MB memory: read data arrives in the next clock, only if rd was active, and stays until the
+  // end of the cycle
   reg [7:0] mem [0:16777215];
   reg [23:0] written [0:MAXRAM-1];
   integer nwritten;
   reg expected [0:16777215];      // 1 while the address is in the final list of the vector
   reg running;
+  wire cycle_over;                // from the adapter: this clk ends a cycle
   always @(posedge clk) begin
-    din <= rd ? mem[addr] : 8'hxx;
+    if (rd) din <= mem[addr];
+    else if (cycle_over !== 1'b0) din <= 8'hxx;
     if (wr && running) begin
       mem[addr] <= wdata;
       if (nwritten < MAXRAM) begin

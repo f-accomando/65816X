@@ -127,6 +127,10 @@ jobs:
           iverilog -V 2>&1 | head -n 1
       - name: make unit
         run: make unit
+      - name: make cpu-timing (lengths of the processor cycles)
+        run: make cpu-timing
+      - name: make bus-mutation (faults in the cycle lengths)
+        run: make bus-mutation
       - name: make hdma (HDMA on the full system)
         run: make hdma
       - name: make hdma-mutation (faults in the HDMA, part 2 of 2)

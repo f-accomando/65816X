@@ -5,9 +5,27 @@
 // the strobe of phase 0 (rd for a read, wr for a write, none for an IO cycle) and the written byte.
   wire [15:0] dbg_pc, dbg_a, dbg_x, dbg_y;
   wire vda, vpa, sync, cyc_end, dbg_illegal;
+  wire bus_wait;
+  assign cycle_over = cyc_end;
+
+  // With BUS_UNIT, the cycles take the SNES lengths (rtl/s5a22_bus.v, mce = 1). +memsel=1 selects
+  // the fast ROM. +speed=<file> writes one line for each cycle, for sim/snes_speed.py
+`ifdef BUS_UNIT
+  reg memsel;
+  integer speed = 0;
+  reg [1023:0] speedname;
+  initial begin
+    if (!$value$plusargs("memsel=%d", memsel)) memsel = 1'b0;
+    if ($value$plusargs("speed=%s", speedname)) speed = $fopen(speedname, "w");
+  end
+  s5a22_bus u_bus (.clk(clk), .rst(rst), .mce(1'b1), .halt(1'b0), .addr(addr), .vda(vda), .vpa(vpa),
+                   .memsel(memsel), .bus_wait(bus_wait));
+`else
+  assign bus_wait = 1'b0;
+`endif
 
   c816_core dut (
-    .clk(clk), .rst(rst), .halt(1'b0), .bus_wait(1'b0), .ext_en(1'b0), .nmi(1'b0), .irq(1'b0),
+    .clk(clk), .rst(rst), .halt(1'b0), .bus_wait(bus_wait), .ext_en(1'b0), .nmi(1'b0), .irq(1'b0),
     .din(din), .addr(addr), .rd(rd), .wr(wr), .wdata(wdata), .vda(vda), .vpa(vpa),
     .sync(sync), .cyc_end(cyc_end), .dbg_illegal(dbg_illegal),
     .dbg_pc(dbg_pc), .dbg_a(dbg_a), .dbg_x(dbg_x), .dbg_y(dbg_y)
@@ -25,6 +43,9 @@
       // stale values in the latches: no instruction may depend on what an earlier one left there
       dut.al = 8'h5A; dut.ah = 8'hA5; dut.ba = 8'h3C; dut.dl = 8'hC3; dut.dh = 8'h96; dut.of = 8'h69;
       dut.nmi_pend = 1'b0; dut.take_nmi = 1'b0; dut.take_irq = 1'b0;
+`ifdef BUS_UNIT
+      u_bus.second = 1'b0; u_bus.count = 4'd0;
+`endif
     end
   endtask
 
@@ -45,22 +66,33 @@
   // called at a negative edge; returns just after a positive edge
   reg ce, s_rd, s_wr;
   reg [7:0] s_wdata;
-  integer clocks, k;
+  integer clocks, k, age;         // age = clocks of this cycle before this one
   task run_instruction;
     begin
       count = 0;
       clocks = 0;
       k = 0;
+      age = 0;
       timeout = 1'b0;
       bus_bad = 1'b0;
       illegal = 1'b0;
       #1;
       while (!timeout && !done_now(count)) begin
         ce = cyc_end;
+        // a strobe only in the first clock of a cycle
+        if (age > 0 && (rd !== 1'b0 || wr !== 1'b0)) bus_bad = 1'b1;
+`ifdef BUS_UNIT
+        if (ce === 1'b1 && speed != 0)
+          $fdisplay(speed, "%h %0d %0d %0d %0d", addr, vda, vpa, memsel, age + 1);
+`endif
         if (ce !== 1'b1) begin
           // phase 0: keep the strobes for the check at the end of the cycle
-          s_rd = rd; s_wr = wr; s_wdata = wdata;
-        end else if (nc > 0) begin
+          if (age == 0) begin s_rd = rd; s_wr = wr; s_wdata = wdata; end
+          age = age + 1;
+        end else begin
+          age = 0;
+        end
+        if (ce === 1'b1 && nc > 0) begin
           if (k >= nc) bus_bad = 1'b1;
           else begin
             // kind bit 3: a waiting cycle, whose address is not defined

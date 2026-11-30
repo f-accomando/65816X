@@ -6,7 +6,7 @@ YOSYS ?= yosys
 
 RTL := $(filter %.v,$(shell cat rtl/files.f))
 
-.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys pnr synth-ppu demo demo-mutation run cpu cpu-run cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
+.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys pnr synth-ppu demo demo-mutation run cpu cpu-run cpu-timing bus-mutation cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
 
 # Collaudo con il mini simulatore Python (nessuna dipendenza esterna)
 test:
@@ -133,6 +133,32 @@ cpu: cpu-run
 cpu-update: cpu-run
 	$(PY) sim/cpu_score.py $(CPU_RES) $(CPU_SCORE) --passlist $(CPU_PASS) --update
 
+# Lengths of the processor cycles (phase F3): the bus unit alone in each region, then the core with
+# the bus unit on the vectors. sim/snes_speed.py checks each cycle. TIMING_CASES = vectors for each
+# opcode and mode; TIMING_VEC = another vector file, for example the public ones of "cpu-public"
+TIMING_CASES ?= 20
+TIMING_VEC ?= build/cpu_timing_vectors.txt
+
+build/cpu_timing_vectors.txt: sim/cpu_vectors.py sim/cpu_ref.py
+	$(PY) sim/cpu_vectors.py $@ $(TIMING_CASES)
+
+cpu-timing: build/cpu_timing_vectors.txt
+	mkdir -p build
+	$(IVERILOG) -g2012 -s tb_bus_speed -o build/tb_bus_speed.vvp rtl/s5a22_bus.v tb/tb_bus_speed.v
+	$(VVP) -n build/tb_bus_speed.vvp +log=build/bus_speed.txt
+	$(PY) sim/snes_speed.py build/bus_speed.txt --regions
+	$(IVERILOG) -g2012 -s tb_cpu -DBUS_UNIT -I tb -o build/tb_cpu_timing.vvp $(RTL) tb/tb_cpu.v
+	$(VVP) -n build/tb_cpu_timing.vvp +vec=$(TIMING_VEC) +out=build/timing0.txt +speed=build/speed0.txt +memsel=0
+	$(VVP) -n build/tb_cpu_timing.vvp +vec=$(TIMING_VEC) +out=build/timing1.txt +speed=build/speed1.txt +memsel=1
+	$(PY) sim/cpu_score.py build/timing0.txt build/timing_score.txt --passlist $(CPU_PASS)
+	$(PY) sim/cpu_score.py build/timing1.txt build/timing_score.txt --passlist $(CPU_PASS)
+	cat build/speed0.txt build/speed1.txt > build/speed.txt
+	$(PY) sim/snes_speed.py build/speed.txt --regions
+
+# Faults in the bus unit: the test of the cycle lengths must find each one (needs iverilog)
+bus-mutation:
+	$(PY) sim/mutation_check.py --bus
+
 # Vettori pubblici SingleStepTests/65816, tenuti fuori dal repository (vedi docs/VERIFICATION.md)
 # SST = cartella che contiene v1/; SST_FLAGS: --limit N, --d0, --page1, --bus
 SST ?=
@@ -186,7 +212,7 @@ manual-check:
 
 # Tutto quello che esegue la CI. The CI runs these targets in parallel jobs (.github/workflows/ci.yml).
 # The test runners start one test for each processor; SIM_JOBS=<n> sets another number.
-check: tables-check test mutation iverilog unit cpu cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
+check: tables-check test mutation iverilog unit cpu cpu-timing bus-mutation cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
 
 clean:
 	rm -rf build rom.hex

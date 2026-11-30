@@ -776,6 +776,60 @@ def run_nco():
     return 1 if missed else 0
 
 
+# faults that the test of the cycle lengths must find (make bus-mutation, needs iverilog)
+BUS_MUTANTS = [
+    ('s5a22_bus', "low[15:13] == 3'b010) begin", "low[15:14] == 2'b01) begin", "$6000-$7FFF at 6 clocks"),
+    ('s5a22_bus', "length = 4'd12;", "length = 4'd8;", "$4000-$41FF at 8 clocks"),
+    ('s5a22_bus', "end else if (bank[6]) begin\n      if (bank[7] && memsel)",
+     "end else if (bank[6]) begin\n      if (memsel)", "banks $40-$7F follow MEMSEL"),
+    ('s5a22_bus', "end else if (low[15]) begin\n      if (bank[7] && memsel)",
+     "end else if (low[15]) begin\n      if (memsel)", "the ROM of banks $00-$3F follows MEMSEL"),
+    ('s5a22_bus', "    length = 4'd8;\n", "    length = (bank[7] && memsel) ? 4'd6 : 4'd8;\n",
+     "the work RAM of the upper banks follows MEMSEL"),
+    ('s5a22_bus', "if (!vda && !vpa) begin\n      length = 4'd6;",
+     "if (!vda && !vpa) begin\n      length = 4'd8;", "a cycle without access at 8 clocks"),
+    ('s5a22_bus', "      count <= 4'd0;\n    end else if (second || !halt)",
+     "    end else if (second || !halt)", "the count stays from one cycle to the next"),
+    ('s5a22_bus', "end else if (second || !halt) begin", "end else begin", "a cycle starts while halt is 1"),
+    ('s5a22_bus', "{4'b0000, mce};", "5'd1;", "a cycle ends without its last pulse"),
+    ('s5a22_bus', "assign bus_wait = now < {1'b0, len};", "assign bus_wait = now <= {1'b0, len};",
+     "each cycle one master clock too long"),
+]
+
+
+def bus_problem(sources, work):
+    """True if the test of the bus unit alone fails on these sources."""
+    root = run_tests.ROOT
+    os.makedirs(work, exist_ok=True)
+    unit = [p for p in sources if run_tests.module_name(p) == 's5a22_bus']
+    vvp, log = os.path.join(work, 'tb_bus_speed.vvp'), os.path.join(work, 'speed.txt')
+    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', 'tb_bus_speed', '-o', vvp]
+                   + unit + [os.path.join(root, 'tb', 'tb_bus_speed.v')], check=True, cwd=root)
+    # the bench keeps 128 characters of a file name: give it a name relative to the root
+    done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', vvp, '+log=' + os.path.relpath(log, root)],
+                          stdout=subprocess.DEVNULL, cwd=root, timeout=1800)
+    if done.returncode != 0:
+        return True
+    return subprocess.run([sys.executable, 'sim/snes_speed.py', log, '--regions'],
+                          stdout=subprocess.DEVNULL, cwd=root).returncode != 0
+
+
+def run_bus():
+    root = run_tests.ROOT
+    work = os.path.join(root, 'build', 'mut', 'bus')
+    sources = [os.path.join(root, p) for p in run_tests.RTL]
+    faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(BUS_MUTANTS)]
+    if bus_problem(sources, os.path.join(work, 'clean')):
+        print("ERROR: the test of the cycle lengths fails without any fault")
+        return 1
+    missed = 0
+    for m, found in zip(BUS_MUTANTS, in_parallel(ThreadPoolExecutor, lambda f: bus_problem(*f), faults)):
+        missed += not found
+        print("%-8s %s" % ('FOUND' if found else 'MISSED', m[3]), flush=True)
+    print("bus: %d faults of %d missed" % (missed, len(BUS_MUTANTS)))
+    return 1 if missed else 0
+
+
 # faults that the HDMA test of the system must find (make hdma-mutation, needs iverilog)
 HDMA_MUTANTS = [
     ('s5a22_hdma', ": (r_das + 16'd1);", ": r_das;", "the indirect address does not move"),
@@ -875,6 +929,8 @@ if __name__ == '__main__':
         sys.exit(run_irq())
     if sys.argv[1:] == ['--nco']:
         sys.exit(run_nco())
+    if sys.argv[1:] == ['--bus']:
+        sys.exit(run_bus())
     if sys.argv[1:] == ['--demo']:
         sys.exit(run_demo())
     if sys.argv[1:]:                           # do not run another list than the one asked for

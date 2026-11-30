@@ -16,7 +16,7 @@ import demo_check, dma_time, hdma_run, ppu_regs_run, ppu_run, run_tests, snes_sp
 # (modulo, testo originale, testo guasto, descrizione)
 MUTANTS = [
     ('c816_alu', "c = w16 ? s16[16] : s8[8];", "c = 1'b0;", "carry ADC sempre 0"),
-    ('s_cpu_5a22', "if (rd_q) din_q <= bus_rdata;", "din_q <= bus_rdata;",
+    ('s_cpu_5a22', "if (mem_valid || (rd_q && !mem_pending)) din_q <= bus_rdata;", "din_q <= bus_rdata;",
      "the read data of the processor follows the bus"),
     ('s_cpu_5a22', "dph == 2'd1) dbuf <= bus_rdata;", "dph == 2'd2) dbuf <= bus_rdata;",
      "the DMA takes its byte late"),
@@ -332,9 +332,11 @@ def first_scenes(module, text):
 
 # faults that the demo ROM on the full system must find (make demo-mutation, needs iverilog)
 DEMO_MUTANTS = [
-    ('cart_rom', "{addr[16], addr[14:0]}", "{1'b0, addr[14:0]}", "the second ROM bank is not reached"),
+    ('cart_map', "{addr[16], addr[14:0]}", "{1'b0, addr[14:0]}", "the second ROM bank is not reached"),
     ('s_cpu_5a22', "wire [23:0] a_addr = {d_ab[ech], d_ah[ech], d_al[ech]};",
      "wire [23:0] a_addr = {8'h00, d_ah[ech], d_al[ech]};", "the DMA ignores the source bank"),
+    ('s_cpu_5a22', "if (mem_ready) dph <= 2'd2;", "dph <= 2'd2;",
+     "the DMA takes its byte before the memory answers"),
 ]
 
 
@@ -780,7 +782,8 @@ BUS_MUTANTS = [
      "      held <= 1'b0;\n    end else if (second || !halt)", "the count stays from one cycle to the next"),
     ('s5a22_bus', "end else if (second || !halt) begin", "end else begin", "a cycle starts while halt is 1"),
     ('s5a22_bus', "{4'b0000, mce};", "5'd1;", "a cycle ends without its last pulse"),
-    ('s5a22_bus', ": now < {1'b0, len};", ": now <= {1'b0, len};", "each cycle one master clock too long"),
+    ('s5a22_bus', ": now < {1'b0, len}) || hold;", ": now <= {1'b0, len}) || hold;",
+     "each cycle one master clock too long"),
     ('s5a22_bus', "quick <= fast && !(window && access);", "quick <= fast;",
      "accelerated mode also for the video and I/O chips"),
     ('s5a22_bus', "quick <= fast && !(window && access);", "quick <= 1'b0;", "no accelerated mode"),
@@ -827,6 +830,10 @@ def run_bus():
 # faults that the test of the DMA times must find (make dma-mutation, needs iverilog)
 DMA_MUTANTS = [
     ('s_cpu_5a22', "D_LAST: if (c_cyc_end) begin", "D_LAST: if (1'b1) begin", "no cycle after the write of $420B"),
+    ('s_cpu_5a22', "if (mem_valid || (rd_q && !mem_pending)) din_q <= bus_rdata;",
+     "if (rd_q) din_q <= bus_rdata;", "the read data loads at the strobe, before the memory answers"),
+    ('s5a22_bus', "|| hold;", ";", "bus_wait ignores the memory"),
+    ('snes_plus_top', "mem_latency = 3'd4;", "mem_latency = 3'd5;", "the memory answers one clock late"),
     ('s_cpu_5a22', "mphase == 3'd7) begin", "hclk[2:0] == 3'd7) begin", "the alignment to the line"),
     ('s_cpu_5a22', "D_HEAD: if (slot_end) dstate", "D_HEAD: if (1'b1) dstate", "no time for the whole transfer"),
     ('s_cpu_5a22', "D_CHANNEL: if (slot_end) begin", "D_CHANNEL: if (!hd_own) begin", "no time for a channel"),
@@ -910,30 +917,47 @@ SDRAM_MUTANTS = [
 ]
 
 
-def run_sdram():
+# faults that the test of the cartridge port must find (make cart-mutation, needs iverilog)
+CART_MUTANTS = [
+    ('cart_map', "assign pending = want || taken;", "assign pending = taken;",
+     "a request that waits does not hold the processor"),
+    ('cart_map', "wire [15:0] asked = want ? held : place;", "wire [15:0] asked = place;",
+     "a request that waits follows the address bus"),
+    ('cart_map', "want <= mp_req && !mp_rdy;", "want <= 1'b0;", "a request that the memory did not take is lost"),
+    ('cart_map', "held[0] ? mp_rdata[15:8] : mp_rdata[7:0]", "held[0] ? mp_rdata[7:0] : mp_rdata[15:8]",
+     "the two bytes of a word change places"),
+    ('cart_map', "wire start = rd && hit;", "wire start = rd;", "reads outside the ROM ask the memory"),
+    ('mp_bram', "assign mp_rvalid = busy && (n == latency);", "assign mp_rvalid = busy && (n == 3'd4);",
+     "the memory ignores the latency"),
+    ('mp_bram', "if (n == 3'd2) low <= q;", "if (n == 3'd3) low <= q;", "the even byte is taken too late"),
+]
+
+
+def run_bench(name, bench, files, mutants):
+    """The faults of "mutants" in the files, each against the bench tb/<bench>.v."""
     root = run_tests.ROOT
-    work = os.path.join(root, 'build', 'mut', 'sdram')
-    sources = [os.path.join(root, 'tb', name) for name in ('sdram_model.v', 'tb_sdram_model.v')]
-    faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(SDRAM_MUTANTS)]
+    work = os.path.join(root, 'build', 'mut', name)
+    sources = [os.path.join(root, path) for path in files + ['tb/%s.v' % bench]]
+    faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(mutants)]
 
     def fails(item):
         files, folder = item
         os.makedirs(folder, exist_ok=True)
-        vvp = os.path.join(folder, 'tb_sdram_model.vvp')
-        subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', 'tb_sdram_model', '-o', vvp]
+        vvp = os.path.join(folder, bench + '.vvp')
+        subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', bench, '-o', vvp]
                        + files, check=True, cwd=root)
         done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', vvp, '+quiet'], stdout=subprocess.DEVNULL,
                               cwd=root, timeout=600)
         return done.returncode != 0
 
     if fails((sources, os.path.join(work, 'clean'))):
-        print("ERROR: the test of the SDRAM model fails without any fault")
+        print("ERROR: the test %s fails without any fault" % bench)
         return 1
     missed = 0
-    for m, found in zip(SDRAM_MUTANTS, in_parallel(ThreadPoolExecutor, fails, faults)):
+    for m, found in zip(mutants, in_parallel(ThreadPoolExecutor, fails, faults)):
         missed += not found
         print("%-8s %s" % ('FOUND' if found else 'MISSED', m[3]), flush=True)
-    print("sdram: %d faults of %d missed" % (missed, len(SDRAM_MUTANTS)))
+    print("%s: %d faults of %d missed" % (name, missed, len(mutants)))
     return 1 if missed else 0
 
 
@@ -1041,6 +1065,10 @@ def run_video():
 
 # faults that the HDMA test of the system must find (make hdma-mutation, needs iverilog)
 HDMA_MUTANTS = [
+    ('snes_plus_top', "assign bus_rdata = mem_valid ? rd_rom : devices;",
+     "assign bus_rdata = rd_rom | devices;", "other devices add their bits to the byte of the cartridge"),
+    ('s5a22_hdma', "CTAKE: if (ready) begin", "CTAKE: begin",
+     "the HDMA takes a table byte before the memory answers"),
     ('s5a22_hdma', ": (r_das + 16'd1);", ": r_das;", "the indirect address does not move"),
     ('s5a22_hdma', "flag <= less[7] ? (flag | one) : (flag & ~one);", "flag <= flag & ~one;",
      "the repeat bit is ignored"),
@@ -1053,10 +1081,11 @@ HDMA_MUTANTS = [
     ('s5a22_hdma', "(mc == 5'd17)", "(mc == 5'd7)", "a start of 8 master clocks"),
     ('s5a22_hdma', "wire [7:0] senders = active & flag;", "wire [7:0] senders = active;",
      "a transfer without a set flag"),
-    ('s5a22_hdma', "state <= (less[6:0] == 7'd0) ? CREAD : CEND;",
-     "state <= (less[6:0] == 7'd0) ? CREAD : PICK;\n          if (less[6:0] != 7'd0) todo <= todo & ~one;",
+    ('s5a22_hdma', "state <= reload ? CTAKE : CEND;",
+     "state <= reload ? CTAKE : PICK;\n          if (!reload) todo <= todo & ~one;",
      "no time for a channel that only counts"),
-    ('s5a22_hdma', "LTAKE: state <= LEND;", "LTAKE: state <= HREAD;", "one slot for the address of the data"),
+    ('s5a22_hdma', "LTAKE: if (ready) state <= LEND;", "LTAKE: if (ready) state <= HREAD;",
+     "one slot for the address of the data"),
     ('s5a22_hdma', "assign wr = x_end;", "assign wr = x_write;", "a byte is written before the end of its slot"),
     ('s5a22_hdma', "state <= last ? IDLE : PICK;", "state <= PICK;", "the work ends late"),
     ('s5a22_hdma', "wire last_one = ((active & (8'hFE << ch)) == 8'h00);", "wire last_one = 1'b1;",
@@ -1179,7 +1208,9 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['--video']:
         sys.exit(run_video())
     if sys.argv[1:] == ['--sdram']:
-        sys.exit(run_sdram())
+        sys.exit(run_bench('sdram', 'tb_sdram_model', ['tb/sdram_model.v'], SDRAM_MUTANTS))
+    if sys.argv[1:] == ['--cart']:
+        sys.exit(run_bench('cart', 'tb_cart', ['rtl/cart_map.v', 'rtl/mp_bram.v'], CART_MUTANTS))
     if sys.argv[1:] == ['--demo']:
         sys.exit(run_demo())
     if sys.argv[1:]:                           # do not run another list than the one asked for

@@ -102,7 +102,9 @@ that reads an end entry takes 8 master clocks for the one byte of its address, n
 S8: the refresh stops the DMA because a slot ends only after it. A refresh lasts 40 master clocks, 5
 slots, so the count of a slot does not need to stop. `tb/tb_speed.v` counts one stop in each line in
 SNES mode and none in accelerated mode, and `tb/speed_monitor.vh` checks the length of each one. The
-loop of the speed test now counts 5,256 passes in SNES mode, and 11,912 in accelerated mode.
+loop of the speed test now counts 5,256 passes in SNES mode, and 11,912 in accelerated mode. Since
+step S1 of phase F4, a read of the cartridge takes 6 clocks in accelerated mode, and the loop counts
+7,445 passes there ([memory.md](memory.md)).
 
 S9: the written byte of the processor goes through a register, so the write reaches the devices in
 the second clock of its cycle. The floor of `syn/pnr_report.py` is 25 MHz. The roadmap asks two things

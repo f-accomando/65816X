@@ -40,6 +40,7 @@ module s5a22_hdma (
   input [15:0] r_a2a,           // $43x8-$43x9
   input [7:0] r_ntrl,           // $43xA
   input [7:0] rdata,
+  input ready,                  // the byte of the last read is on rdata
   output req,                   // the processor stops
   output own,                   // the bus belongs to this unit
   output reg [2:0] ch,
@@ -105,9 +106,10 @@ module s5a22_hdma (
   wire [23:0] table_addr = {r_a1b, r_a2a};
   wire [23:0] data_addr = indirect ? {r_dasb, r_das} : table_addr;
 
+  wire [7:0] less = r_ntrl - 8'd1;
   wire x_read = (state == XREAD);
   wire x_write = (state == XWRITE);
-  wire t_read = (state == CREAD) || (state == LREAD) || (state == HREAD);
+  wire t_read = (state == CREAD) || (state == LREAD) || (state == HREAD) || reload;
   wire slot_end = mce && (mc == 5'd7);             // the last master clock of a slot
   wire x_end = x_write && slot_end;               // the write of a byte
   assign rd = x_read || t_read;
@@ -119,13 +121,16 @@ module s5a22_hdma (
                 (r_ctrl[7] ? data_addr : b_addr);
 
   wire taken = (state == CTAKE) || (state == LTAKE) || (state == HTAKE);
-  assign a2a_we = ((state == BEGIN) && init) || taken || (x_end && !indirect);
+  wire arrives = taken && ready;                  // a byte of the table is here
+  assign a2a_we = ((state == BEGIN) && init) || arrives || (x_end && !indirect);
   assign a2a_new = ((state == BEGIN) && init) ? r_a1t : (r_a2a + 16'd1);
-  assign das_we = (state == LTAKE) || (state == HTAKE) || (x_end && indirect);
+  assign das_we = (((state == LTAKE) || (state == HTAKE)) && ready) || (x_end && indirect);
   assign das_new = (state == LTAKE) ? {rdata, 8'h00} :
                    (state == HTAKE) ? {rdata, r_das[15:8]} : (r_das + 16'd1);
-  wire [7:0] less = r_ntrl - 8'd1;
-  assign ntrl_we = (state == COUNT) || (state == CTAKE);
+  // the table read of a line begins in the clk of the count, so that its byte can arrive in the
+  // same slot from a memory that answers after 4 clocks
+  wire reload = (state == COUNT) && (less[6:0] == 7'd0);
+  assign ntrl_we = (state == COUNT) || ((state == CTAKE) && ready);
   assign ntrl_new = (state == CTAKE) ? rdata : less;
 
   // the lowest channel that is still to do
@@ -180,7 +185,7 @@ module s5a22_hdma (
           else state <= XREAD;
         end
         XREAD: state <= XTAKE;
-        XTAKE: begin
+        XTAKE: if (ready) begin
           dbuf <= rdata;
           state <= XWRITE;
         end
@@ -190,10 +195,10 @@ module s5a22_hdma (
         end
         COUNT: begin
           flag <= less[7] ? (flag | one) : (flag & ~one);
-          state <= (less[6:0] == 7'd0) ? CREAD : CEND;
+          state <= reload ? CTAKE : CEND;
         end
         CREAD: state <= CTAKE;
-        CTAKE: begin
+        CTAKE: if (ready) begin
           if (rdata == 8'h00) begin done <= done | one; flag <= flag & ~one; end
           else flag <= flag | one;
           pointer <= indirect;
@@ -201,10 +206,10 @@ module s5a22_hdma (
         end
         CEND: if (slot_end) state <= LREAD;       // "finish" takes a channel without an address
         LREAD: state <= LTAKE;
-        LTAKE: state <= LEND;
+        LTAKE: if (ready) state <= LEND;
         LEND: if (slot_end) state <= HREAD;
         HREAD: state <= HTAKE;
-        HTAKE: state <= HEND;
+        HTAKE: if (ready) state <= HEND;
         default: ;
       endcase
       if (finish) begin

@@ -10,12 +10,15 @@
                  |  +-------------+  +---------+ |   addr[23:0], rd, wr, wdata[7:0]
                  |  regs $42xx/$43xx, mul/div    |--------+--------+--------+--------+
                  +-------------------------------+        |        |        |        |
-                                                       cart_rom  wram   ppu_top  apu_stub ext_regs
+                                                       cart_map  wram   ppu_top  apu_stub ext_regs
+                                                           | memory port mp_*
+                                                       mp_bram (stands in for the SDRAM)
 ```
 
 Each peripheral has two outputs: `hit` (the address is its own) and `rdata` (registered data).
 The top registers `hit` at each clock edge and uses these bits to select the read data.
 Thus the data of a read is available in the cycle after the address, as in a synchronous BRAM.
+The cartridge is different: it is behind the memory port (section "Memory port").
 
 ## Bus protocol
 
@@ -30,6 +33,20 @@ Thus the data of a read is available in the cycle after the address, as in a syn
 - HDMA takes the bus in the same way, at line 0 and after the picture of each line. It goes before
   the DMA. A DMA pauses between two bytes.
 - `bus_wait` stretches phase 1.
+
+## Memory port
+
+The cartridge answers through the port `mp_*` ([design/memory.md](design/memory.md), section 2.2).
+`cart_map.v` sends a request for the word of the byte in the clock of the strobe. `mp_bram.v`, 64 KB
+of block memory, answers 4 clocks later, as the SDRAM controller will do.
+
+- `pending` is 1 from the next clock until the clock in which the byte arrives (`valid`).
+- The 5A22 holds `bus_wait` while `pending` is 1. The processor takes the byte with `valid`.
+- The DMA waits in its read step for the byte. The HDMA waits in its take states. Its read of a new
+  table entry starts in the clock of the count, so that the byte arrives in the same slot.
+- In the clock of `valid`, only the byte of the cartridge is on the read bus.
+- A request that the memory does not take waits in `cart_map.v`.
+- In SNES mode, each cycle keeps its length: the byte arrives before the shortest cycle ends.
 
 ## WRAM and BRAM
 
@@ -160,7 +177,8 @@ in one clock. The times of the HDMA are in the section "HDMA".
 
 In accelerated mode (`$5F01` = 1 or 2, output `accelerated` of `ext_regs.v`) a cycle takes 3 clocks,
 whatever `mce` does. Only an access to `$2100-$21FF` or `$4000-$43FF` of banks `$00-$3F` and
-`$80-$BF` keeps its length in master clocks. The unit takes the mode in phase 0.
+`$80-$BF` keeps its length in master clocks. The unit takes the mode in phase 0. A read of the
+cartridge takes 6 clocks: its byte arrives in the fifth one. Step S8 of phase F4 adds a read buffer.
 
 ## Memory refresh
 
@@ -341,7 +359,7 @@ models of `EHXPLLL` and `ODDRX1F` for the simulation.
 
 `make run ROM=<file>` runs a small program on the full system (`sim/snes_run.py`, Icarus Verilog).
 
-- `sim/rom_load.py` makes `rom.hex` for `cart_rom.v`. It accepts a LoROM file of up to 64 KB.
+- `sim/rom_load.py` makes `rom.hex` for `mp_bram.v`. It accepts a LoROM file of up to 64 KB.
   A file of 32 KB or less appears in both banks. A copier header of 512 bytes is removed.
 - `tb/tb_snes_run.v` keeps one picture from the pixel stream of `ppu_top`. The stream is inside the
   system: no top level output has it yet. `FRAMES=<n>` selects the picture.

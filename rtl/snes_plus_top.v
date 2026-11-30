@@ -27,7 +27,7 @@ module snes_plus_top (
   wire [23:0] bus_addr;
   wire bus_rd, bus_wr;
   wire [7:0] bus_wdata, bus_rdata;
-  wire hit_rom, hit_wram, hit_ppu, hit_apu, hit_cpu, hit_ext;
+  wire hit_wram, hit_ppu, hit_apu, hit_cpu, hit_ext;
   wire [7:0] rd_rom, rd_wram, rd_ppu, rd_apu, rd_cpu, rd_ext;
   wire [7:0] ext_mode, ext_speed;
   wire ext_enhanced, ext_fast;
@@ -35,15 +35,26 @@ module snes_plus_top (
   wire [10:0] hclk;
   wire [8:0] vcnt;
 
+  // the cartridge behind the memory port; block memory stands in for the SDRAM
+  wire mem_pending, mem_valid, mp_req, mp_rdy, mp_rvalid;
+  wire [24:0] mp_addr;
+  wire [15:0] mp_rdata;
+  wire [2:0] mem_latency = 3'd4;       // a bench can change both
+  wire mem_stall = 1'b0;
+
   s_cpu_5a22 u_cpu (
     .clk(clk), .rst(rst), .mce(mce), .ext_en(ext_enhanced), .fast(ext_fast),
     .bus_addr(bus_addr), .bus_rd(bus_rd), .bus_wr(bus_wr), .bus_wdata(bus_wdata),
-    .bus_rdata(bus_rdata), .vblank(vblank),
+    .bus_rdata(bus_rdata), .mem_pending(mem_pending), .mem_valid(mem_valid), .vblank(vblank),
     .hblank(hblank), .tick(tick), .hclk(hclk), .vcnt(vcnt), .hv_gate(hv_gate),
     .regs_rdata(rd_cpu), .regs_hit(hit_cpu),
     .dbg_pc(dbg_pc), .dbg_a(dbg_a), .dbg_x(dbg_x), .dbg_y(dbg_y), .dbg_illegal(dbg_illegal)
   );
-  cart_rom u_rom (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_rom), .hit(hit_rom));
+  cart_map u_cart (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .rdata(rd_rom), .valid(mem_valid),
+                   .pending(mem_pending), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
+                   .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata));
+  mp_bram u_mem (.clk(clk), .rst(rst), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
+                 .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata), .latency(mem_latency), .stall(mem_stall));
   wram u_wram (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_wram), .hit(hit_wram));
   // NTSC. The video part counts the pulses of mce.
   ppu_top u_ppu (.clk(clk), .rst(rst), .mce(mce), .pal(1'b0), .hv_gate(hv_gate),
@@ -56,13 +67,16 @@ module snes_plus_top (
   apu_stub u_apu (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_apu), .hit(hit_apu));
   ext_regs u_ext (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ext), .hit(hit_ext), .mode(ext_mode), .speed(ext_speed), .enhanced(ext_enhanced), .accelerated(ext_fast));
 
-  reg q_rom, q_wram, q_ppu, q_apu, q_cpu, q_ext;
+  reg q_wram, q_ppu, q_apu, q_cpu, q_ext;
   always @(posedge clk) begin
-    q_rom <= hit_rom; q_wram <= hit_wram; q_ppu <= hit_ppu;
+    q_wram <= hit_wram; q_ppu <= hit_ppu;
     q_apu <= hit_apu; q_cpu <= hit_cpu; q_ext <= hit_ext;
   end
 
-  assign bus_rdata = (rd_rom & {8{q_rom}}) | (rd_wram & {8{q_wram}}) | (rd_ppu & {8{q_ppu}})
-                   | (rd_apu & {8{q_apu}}) | (rd_cpu & {8{q_cpu}}) | (rd_ext & {8{q_ext}});
+  // The byte of the cartridge comes in the clk of mem_valid, some clocks after the read. The address
+  // bus can show another device then: the other devices must not add their bits to it.
+  wire [7:0] devices = (rd_wram & {8{q_wram}}) | (rd_ppu & {8{q_ppu}}) | (rd_apu & {8{q_apu}})
+                     | (rd_cpu & {8{q_cpu}}) | (rd_ext & {8{q_ext}});
+  assign bus_rdata = mem_valid ? rd_rom : devices;
   assign dbg_vblank = vblank;
 endmodule

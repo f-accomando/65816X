@@ -4,7 +4,8 @@
 // ha la precedenza sul DMA generale. Semplificazioni: registri joypad assenti.
 // A processor cycle takes the master clocks of the SNES, or 3 clks in accelerated mode (s5a22_bus.v).
 // The read data of the processor stays in a register from the first clk of phase 1, and its write
-// reaches the bus from a register in that clk.
+// reaches the bus from a register in that clk. The data of a read of the cartridge comes later,
+// through the memory port (cart_map.v): the 5A22 takes it in the clk of mem_valid.
 // The DMA starts after the processor cycle that follows the write of $420B. Its times, in master
 // clocks (docs/design/snes-timing.md): up to the next multiple of 8 since reset, 8 for the whole
 // transfer, 8 for each channel, 8 for each byte, and then up to a whole number of the processor
@@ -24,6 +25,8 @@ module s_cpu_5a22 (
   output bus_wr,
   output [7:0] bus_wdata,
   input [7:0] bus_rdata,
+  input mem_pending,            // a read of the memory port is under way
+  input mem_valid,              // its byte is on bus_rdata in this clk
   input vblank,
   // position of the picture, for the timer
   input hblank,
@@ -62,15 +65,17 @@ module s_cpu_5a22 (
   reg memsel;                     // $420D bit 0
   s5a22_bus u_bus (
     .clk(clk), .rst(rst), .mce(mce), .halt(halt), .addr(c_addr), .vda(c_vda), .vpa(c_vpa),
-    .memsel(memsel), .fast(fast), .bus_wait(bus_wait),
+    .memsel(memsel), .fast(fast), .hold(mem_pending), .bus_wait(bus_wait),
     .busy(cpu_busy), .mphase(mphase), .next_length(next_length)
   );
-  // the read data arrives in the clk after the strobe; a device can change it later
+  // the read data arrives in the clk after the strobe, or with mem_valid for the memory port; a
+  // device can change it later
+  wire mem_ready = !mem_pending || mem_valid;     // the byte of the last read is here
   reg rd_q;
   reg [7:0] din_q;
   always @(posedge clk) begin
     rd_q <= c_rd;
-    if (rd_q) din_q <= bus_rdata;
+    if (mem_valid || (rd_q && !mem_pending)) din_q <= bus_rdata;
   end
   c816_core u_core (
     .clk(clk), .rst(rst), .halt(halt), .bus_wait(bus_wait), .ext_en(ext_en), .nmi(nmi_flag && nmitimen[7]), .irq(timeup),
@@ -94,7 +99,7 @@ module s_cpu_5a22 (
   reg [7:0] d_un   [0:7];        // $43xB and $43xF: a byte without a function
   reg [7:0] mdmaen, hdmaen, nmitimen, wrio;
   reg [2:0] dch;
-  reg [1:0] dph;                  // a DMA byte: 0 read, 1 take, 2 wait for the write
+  reg [1:0] dph;                  // a DMA byte: 0 read, 1 take (it waits for the data), 2 write
   reg [2:0] sc;                   // master clocks of the DMA slot of 8 before this clk
   reg [3:0] pm;                   // master clocks since the stop, modulo the cycle that waits
   reg [7:0] dbuf;                 // the byte between its read and its write
@@ -160,7 +165,7 @@ module s_cpu_5a22 (
     .clk(clk), .rst(rst), .mce(mce), .tick(tick), .hclk(hclk), .vcnt(vcnt), .vblank(vblank), .enable(hdmaen),
     // the second term cannot act today: the HDMA takes the bus an odd number of master clocks after
     // reset, and a DMA starts a byte after an even number. It stays for other positions
-    .dma_split(cpu_busy || (dma_active && !byte_end)),
+    .dma_split(cpu_busy || (dma_active && !byte_end)), .ready(mem_ready),
     .r_ctrl(cur_ctrl), .r_b(cur_b), .r_a1t(a_addr[15:0]), .r_a1b(a_addr[23:16]), .r_das(cnt_cur),
     .r_dasb(d_ib[ech]), .r_a2a({d_th[ech], d_tl[ech]}), .r_ntrl(d_ln[ech]), .rdata(bus_rdata),
     .req(hd_req), .own(hd_own), .ch(hd_ch), .grant(hd_grant), .used(hd_used),
@@ -307,8 +312,10 @@ module s_cpu_5a22 (
           else begin dstate <= D_BYTE; dch <= first; dph <= 2'd0; dpat <= 2'd0; end
         end
         D_BYTE: if (!hd_own) begin
-          if (dph != 2'd2) dph <= dph + 2'd1;
-          else if (slot_end) begin
+          if (dph == 2'd0) dph <= 2'd1;
+          else if (dph == 2'd1) begin
+            if (mem_ready) dph <= 2'd2;
+          end else if (slot_end) begin
             dph <= 2'd0; dpat <= dpat + 2'd1;
             if (cnt_cur == 16'd1) begin
               mdmaen <= others;

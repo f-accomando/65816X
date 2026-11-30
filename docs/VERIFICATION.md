@@ -32,13 +32,15 @@
 | `make demo-mutation` | inserts faults in the cartridge and in the DMA; fails if the demo misses one | iverilog |
 | `make video` | the video output (`sim/video_run.py`). The picture behind the video timing of the SNES, with two clocks (`tb/tb_video.v`): NTSC, interlace, overscan, PAL, and PAL with the two settings, each pixel from the fourth picture, the sync signals, the lengths, and the lock; 2 more modes must set a flag. The DVI code against `sim/tmds_ref.py` (100,000 symbols), each colour at each brightness, the PLL and the pins, and 80 lines of the picture on the pins of the board top with the full system | iverilog |
 | `make video-mutation` | inserts faults in the video output; fails if `make video` misses even one | iverilog |
+| `make cart` | the cartridge behind the memory port (`tb/tb_cart.v`): 20,000 random reads while the memory takes requests at random and changes its latency from 3 to 7 | iverilog |
+| `make cart-mutation` | inserts faults in the port; fails if `make cart` misses even one | iverilog |
 | `make sdram` | the model of the SDRAM (`tb/sdram_model.v`) against directed sequences (`tb/tb_sdram_model.v`): good ones give no error and the data; each wrong one gives its rule | iverilog |
 | `make sdram-mutation` | inserts faults in the model of the SDRAM; fails if `make sdram` misses even one | iverilog |
 | `make run ROM=<file>` | one picture of a small LoROM in `build/run/`, for information; not part of `make check` | iverilog |
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
 | `make tables` | writes the generated tables of the new CPU core | Python 3 |
 | `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt` | Python 3 |
-| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `video`, `video-mutation`, `sdram`, `sdram-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
+| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `video`, `video-mutation`, `sdram`, `sdram-mutation`, `cart`, `cart-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
 
 Keep `sim/vsim.py` while the RTL needs no parameters, `generate`, or `function`.
 Do not shape the RTL for the mini simulator: the design would get worse.
@@ -115,7 +117,7 @@ Its jobs run at the same time.
 | `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `ppu-sys`, `hdma-mutation` (part 1 of 2), `manual-check`, `synth` | `demo-picture`, `system-picture`, `manual`, `sintesi` |
 | `cpu` | `cpu`, `cpu-int`, `cpu-mutation` | `pagella-cpu` |
 | `video` | `video`, `video-mutation`, `pnr` | `place-and-route` |
-| `unit` | `unit`, `sdram`, `sdram-mutation`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
+| `unit` | `unit`, `cart`, `cart-mutation`, `sdram`, `sdram-mutation`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
 | `ppu` (4 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-3` |
 | `ppu-mutation` (12 jobs) | `ppu-mutation`, one part in each job | none |
 
@@ -175,21 +177,23 @@ Older results are in the git history of this file.
 | Check | Result |
 |---|---|
 | `make test` | 106/106, and each processor cycle has its length; the program ends after 6,081 clocks (96 s) |
-| `make mutation` | 24 of 24 faults found, with Icarus Verilog (7 s) |
+| `make mutation` | 25 of 25 faults found, with Icarus Verilog (9 s) |
 | `make iverilog` | 106/106; 0 of 1,161 processor cycles with a wrong length |
 | `make unit` | 0 differences: 28,123 accesses to the WRAM port and 20,000 operations of the `WDM` unit; the video timing passes; the PPU registers: 0 differences in 30,000 accesses; the master clock enable passes: 17,182 pulses in 20,000 clocks of the board |
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
-| `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,330 clocks; the speed test counts 5,256 passes in SNES mode and 11,912 in accelerated mode, 487 memory refreshes in 487 lines in SNES mode and none in 523 lines in accelerated mode, and 0 of 298,841 cycles have a wrong length |
+| `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,330 clocks; the speed test counts 5,256 passes in SNES mode and 7,445 in accelerated mode (11,912 before the memory port), 487 memory refreshes in 487 lines in SNES mode and none in 523 lines in accelerated mode, and 0 of 298,841 cycles have a wrong length |
 | `make cpu-mutation` | 69 of 69 faults found: 33 of the core, 28 of the interrupts of the system, 8 of the master clock enable |
 | `make ppu` | 373 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 17 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 21 directed and 50 random; screen settings: 18 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
 | `make cpu-timing` | 0 wrong lengths: 245,760 cycles of the bus unit alone, and 154,845 cycles of the core on 10,240 vectors in 3 modes |
 | `make bus-mutation` | 16 of 16 faults found |
 | `make dma` | 60 stops equal the model, with both patterns of `mce` (24 s) |
-| `make dma-mutation` | 17 of 17 faults found, with the refresh (200 s) |
+| `make dma-mutation` | 20 of 20 faults found, with the refresh and the memory port (273 s) |
 | `make ppu-mutation` | 115 faults; the CI finds all of them (run 46342336907) |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
-| `make demo-mutation` | 2 of 2 faults found |
+| `make demo-mutation` | 3 of 3 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
+| `make cart` | 20,000 reads of the ROM and 4,544 other reads pass (1 s) |
+| `make cart-mutation` | 7 of 7 faults found |
 | `make sdram` | 29 checks pass (2 s) |
 | `make sdram-mutation` | 8 of 8 faults found |
 | `make video` | 11 modes pass; the 5 picture modes check 921,600 to 1,228,800 pixels each; 100,000 DVI symbols, 524,284 pixels at all brightnesses, 4,989 symbols on the pins, and 51,200 pixels on the pins of the board top (229 s) |
@@ -197,7 +201,7 @@ Older results are in the git history of this file.
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
 | `make pnr` | in the CI only (run 46396909782, step P14): the system 26.38 MHz, the pixel clock 76.49 MHz, the bit clock 353.48 MHz. 17,322 of 83,640 `TRELLIS_COMB` (20%), 3,276 flip-flops, 134 `DP16KD`, 3 multipliers |
 | `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
-| `make hdma-mutation` | 29 faults; the CI finds all of them |
+| `make hdma-mutation` | 31 of 31 faults found (461 s) |
 | `$div` and `$mod` cells before mapping | none |
 | equivalent LUT4 (`make synth`) | 10920 (13% of the 85F) |
 | `DP16KD` | 129 (62% of the 85F); the decode table is in logic since step P14 |

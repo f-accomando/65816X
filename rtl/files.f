@@ -31,6 +31,7 @@ rtl/ppu/ppu_top.v
 rtl/mclk_nco.v
 rtl/apu_stub.v
 rtl/wram.v
-rtl/cart_rom.v
+rtl/cart_map.v
+rtl/mp_bram.v
 rtl/ext_regs.v
 rtl/snes_plus_top.v

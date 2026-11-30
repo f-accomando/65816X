@@ -26,7 +26,7 @@ The open work of the whole system is in [progress/system.md](../progress/system.
 
 ### 0.2 Assumptions
 
-- The ULX3S has a 25 MHz oscillator and a 16-bit SDRAM (32 MB assumed by `rtl/cart_rom.v`). Check the board (HANDOFF question 8).
+- The ULX3S has a 25 MHz oscillator and a 16-bit SDRAM (32 MB assumed by [memory.md](memory.md)). Check the board (HANDOFF question 8).
 - An ECP5 can send DVI at 640x480 with DDR outputs at 125 MHz. Other ULX3S projects do this [C]. Check their license before you copy anything.
 - The `bm` reference (`ppu_equiv.c`) exists as HANDOFF section 8 says. This plan did not read it.
 

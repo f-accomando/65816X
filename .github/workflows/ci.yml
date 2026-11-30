@@ -145,6 +145,10 @@ jobs:
           iverilog -V 2>&1 | head -n 1
       - name: make unit
         run: make unit
+      - name: make cart (the cartridge behind the memory port)
+        run: make cart
+      - name: make cart-mutation (faults in the cartridge port)
+        run: make cart-mutation
       - name: make sdram (the model of the SDRAM)
         run: make sdram
       - name: make sdram-mutation (faults in the model of the SDRAM)

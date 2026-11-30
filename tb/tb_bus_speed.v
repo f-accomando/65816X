@@ -16,7 +16,7 @@ module tb_bus_speed;
   wire bus_wait;
 
   s5a22_bus dut (.clk(clk), .rst(rst), .mce(mce), .halt(halt), .addr(addr), .vda(vda), .vpa(vpa),
-                 .memsel(memsel), .fast(fast), .bus_wait(bus_wait));
+                 .memsel(memsel), .fast(fast), .hold(1'b0), .bus_wait(bus_wait));
 
   always #5 clk = ~clk;
 

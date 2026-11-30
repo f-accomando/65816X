@@ -1,6 +1,6 @@
 # Real memory: plan of phase F4
 
-Status: step S2 done; the other steps are not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
+Status: steps S1 and S2 done; the other steps are not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
 ULX3S. It adds the memory port `mp_*`, an SDRAM controller, an arbiter, a loader, and a boot ROM.
 The plan follows the form of [snes-timing.md](snes-timing.md). Open work: [system.md](../progress/system.md).
 
@@ -233,6 +233,11 @@ to 8 MB of the SDRAM and gives `$2180` its own address counter.
 
 ### Done
 
+- **S1** (2026-11-30): `rtl/cart_map.v` and `rtl/mp_bram.v` replace `cart_rom.v`. The tests of the
+  system found two points that section 2.4 did not give. In the clock of `mp_rvalid` only the byte of
+  the memory goes on the read bus. The HDMA reads the next table entry in the clock of its count.
+  One clock later, the byte of a slow memory can miss its slot. The speed test counts 5,256 passes
+  in SNES mode, as before, and 7,445 in accelerated mode.
 - **S2** (2026-11-30): `tb/sdram_model.v` and `tb/tb_sdram_model.v` (`make sdram`), 8 faults
   (`make sdram-mutation`). The model takes a burst of 1 word only. It holds the data of 2048 rows.
   It asks 2 clocks between a write and its auto precharge.

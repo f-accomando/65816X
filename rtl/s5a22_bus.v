@@ -11,6 +11,8 @@
 // With fast at 1 (accelerated mode), a cycle takes 3 clks, whatever mce does. Only an access to
 // $2100-$21FF or $4000-$43FF of banks $00-$3F and $80-$BF keeps its length in master clocks, so
 // that the video and I/O chips keep their time. fast also counts from phase 0.
+// hold keeps bus_wait at 1 while the memory did not answer a read (phase F4). In SNES mode the
+// memory answers before the shortest cycle ends, so hold changes no length there.
 module s5a22_bus (
   input clk,
   input rst,
@@ -21,6 +23,7 @@ module s5a22_bus (
   input vpa,
   input memsel,                 // 1 = fast ROM in the upper banks
   input fast,                   // 1 = accelerated mode
+  input hold,                   // 1 = the read data did not arrive yet
   output bus_wait,
   output busy,                  // 1 in phase 1: a cycle started and did not end
   output reg [2:0] mphase,      // pulses of mce since reset, modulo 8: the alignment of the DMA
@@ -56,7 +59,7 @@ module s5a22_bus (
   reg [3:0] count;              // pulses of mce of this cycle before this clk
   reg [3:0] len;                // the length, kept from phase 0
   wire [4:0] now = {1'b0, count} + {4'b0000, mce};
-  assign bus_wait = quick ? !held : now < {1'b0, len};
+  assign bus_wait = (quick ? !held : now < {1'b0, len}) || hold;
   assign busy = second;
   assign next_length = length;
 
@@ -84,7 +87,7 @@ module s5a22_bus (
       end else begin
         held <= 1'b1;
       end
-      if (mce) count <= count + 4'd1;
+      if (mce && count != 4'd15) count <= count + 4'd1;   // a long hold must not start again
     end
   end
 endmodule

@@ -3,10 +3,13 @@
 facts of docs/design/snes-timing.md, section 1, without looking at the Verilog.
 
 Use: snes_speed.py <log> [--regions]
-Each line of the log: "<address> <vda> <vpa> <memsel> <fast> <pulses> <clocks> <end>", the address
-in hexadecimal. "pulses" counts the master clocks of the cycle, "clocks" the clocks of the circuit,
-and "end" is 1 if the last clock holds a master clock. In accelerated mode (fast = 1) a cycle takes
-3 clocks, except an access to the video and I/O chips, which keeps its master clocks.
+Each line of the log: "<address> <vda> <vpa> <memsel> <fast> <pulses> <clocks> <end> [<read>]", the
+address in hexadecimal. "pulses" counts the master clocks of the cycle, "clocks" the clocks of the
+circuit, "end" is 1 if the last clock holds a master clock, and "read" is 1 for a read. In
+accelerated mode (fast = 1) a cycle takes 3 clocks, except an access to the video and I/O chips,
+which keeps its master clocks, and a read of the cartridge, which takes 6 clocks: the memory answers
+in the fifth one (docs/design/memory.md, section 2.5). A line without "read" is no read of a
+cartridge.
 The program fails if a cycle has another length, or if the log is empty. With --regions it also
 fails if one region, one kind of cycle, one value of MEMSEL, or one speed of the accelerated mode
 never appears."""
@@ -23,6 +26,7 @@ SYSTEM = [
 ]
 IO_CLOCKS = 6                           # a cycle without a memory access
 QUICK_CLOCKS = 3                        # clocks of the circuit in accelerated mode
+CARTRIDGE_CLOCKS = 6                    # the same for a read of the cartridge
 WINDOWS = ((0x2100, 0x21FF), (0x4000, 0x43FF))   # of the system banks: the video and I/O chips
 
 
@@ -62,14 +66,21 @@ def keeps_time(address, vda, vpa):
     return any(first <= low <= last for first, last in WINDOWS)
 
 
+def cartridge(address):
+    """True for an address of the ROM: offset $8000-$FFFF of each bank but $7E and $7F."""
+    return address & 0x8000 != 0 and (address >> 16) not in (0x7E, 0x7F)
+
+
 def check_line(line):
     """(None or a text about a wrong length, the kind of the cycle for the coverage)."""
     fields = line.split()
     address = int(fields[0], 16)
     vda, vpa, memsel, fast, pulses, clocks, end = (int(value) for value in fields[1:8])
+    read = len(fields) > 8 and int(fields[8]) == 1
     if fast and not keeps_time(address, vda, vpa):
-        right = clocks == QUICK_CLOCKS
-        want = "%d clocks" % QUICK_CLOCKS
+        expected = CARTRIDGE_CLOCKS if read and cartridge(address) else QUICK_CLOCKS
+        right = clocks == expected
+        want = "%d clocks" % expected
         kind = ('quick',)
     else:
         right = pulses == length(address, vda, vpa, memsel) and end == 1

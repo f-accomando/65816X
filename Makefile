@@ -6,7 +6,7 @@ YOSYS ?= yosys
 
 RTL := $(filter %.v,$(shell cat rtl/files.f))
 
-.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys pnr synth-ppu demo demo-mutation run cpu cpu-run cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
+.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys pnr synth-ppu demo demo-mutation run cpu cpu-run cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
 
 # Collaudo con il mini simulatore Python (nessuna dipendenza esterna)
 test:
@@ -176,6 +176,16 @@ sdram:
 sdram-mutation:
 	$(PY) sim/mutation_check.py --sdram
 
+# The cartridge behind the memory port, with a memory of changing latency (needs iverilog)
+cart: rom.hex
+	mkdir -p build
+	$(IVERILOG) -g2012 -s tb_cart -o build/tb_cart.vvp rtl/cart_map.v rtl/mp_bram.v tb/tb_cart.v
+	$(VVP) -n build/tb_cart.vvp
+
+# Faults in the cartridge port: "make cart" must find each one
+cart-mutation: rom.hex
+	$(PY) sim/mutation_check.py --cart
+
 # The video output: the picture behind the timing of the SNES, the DVI signals, and the pins of the
 # board top (needs iverilog)
 video: rom.hex
@@ -246,7 +256,7 @@ manual-check:
 
 # Tutto quello che esegue la CI. The CI runs these targets in parallel jobs (.github/workflows/ci.yml).
 # The test runners start one test for each processor; SIM_JOBS=<n> sets another number.
-check: tables-check test mutation iverilog unit cpu cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
+check: tables-check test mutation iverilog unit cpu cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
 
 clean:
 	rm -rf build rom.hex

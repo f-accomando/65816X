@@ -72,6 +72,7 @@ class Monitor:
     def __init__(self, sim):
         self.sim, self.count, self.memsel, self.fast, self.problem = sim, 0, 0, 0, None
         self.start = (0, 0)
+        self.read = 0
 
     def look(self):
         peek = self.sim.peek
@@ -89,10 +90,13 @@ class Monitor:
                 self.fast = int(peek('bus_wdata') in (1, 2))
         if running or not peek('u_cpu.halt'):
             self.count += 1
+            if peek('u_cpu.c_rd'):
+                self.read = 1
             if peek('u_cpu.c_cyc_end'):
-                line = '%x %d %d %d %d %d %d 1' % (peek('u_cpu.c_addr'), peek('u_cpu.c_vda'),
-                                                  peek('u_cpu.c_vpa'), self.start[0], self.start[1],
-                                                  self.count, self.count)
+                line = '%x %d %d %d %d %d %d 1 %d' % (peek('u_cpu.c_addr'), peek('u_cpu.c_vda'),
+                                                     peek('u_cpu.c_vpa'), self.start[0], self.start[1],
+                                                     self.count, self.count, self.read)
+                self.read = 0
                 self.problem = snes_speed.check_line(line)[0]
                 self.count = 0
 
@@ -100,7 +104,7 @@ def main():
     img, labels = asm.assemble(open(PROGRAM).read())
     expect = load_expect()
     sim = load_sim()
-    rom = sim.array('u_rom.mem')
+    rom = sim.array('u_mem.mem')
     rom[:len(img)] = list(img)
     sim.poke('mce', 1)                      # one clk is one master clock
     sim.poke('rst', 1)

@@ -31,10 +31,12 @@ route. No monitor has shown it.
 1. Owner decisions on the extensions (C7b) and on the PPU plan.
 2. Load the design into the board and look at a monitor (the open part of step P14 of
    [design/ppu-plan.md](design/ppu-plan.md)). The owner does it.
-3. Real memory (phase F4).
+3. Real memory (phase F4), in the steps of [design/memory.md](design/memory.md).
 
-## To decide: host port
+## Host port
 
-This proposal is not approved. An SPI link in the FPGA loads ROMs, starts and stops the processor,
-and reads the memory. A computer or a Raspberry Pi Zero W (later possibly a CM3) controls it.
-If approved, it goes with F4. It depends on question 7 of HANDOFF (standalone machine or ARM in control).
+A host port in the FPGA loads ROMs, starts and stops the processor, and writes and reads the memory.
+The owner asked to take the recommended answers. Thus the plan of F4 takes this proposal for a
+standalone machine ([design/memory.md](design/memory.md), section 4, question 7 of HANDOFF). The
+first link is the USB serial of the board. An SPI link for a Raspberry Pi stays possible. Tell the
+project if you want the Raspberry in control instead.

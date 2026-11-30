@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """pnr_report.py - the summary of a run of nextpnr-ecp5 (make pnr): the resources of the device and
 the highest frequency of the system clock, from the log, and the slowest path. It fails if the log
-gives no frequency, or a frequency below the floor. The floor is below the 25 MHz of the board: the
-design does not reach that clock yet (docs/progress/system.md). The floor finds a design that gets
-slower.
+gives no frequency, or a frequency below the floor. The floor is the 25 MHz of the board: a design
+that does not reach the clock of the board fails (docs/design/snes-timing.md, step S9).
 
 Use: pnr_report.py <log of nextpnr> [lowest frequency in MHz]"""
 import re, sys
 
 BOARD_CLOCK = 25.0
-FLOOR = 19.0
+FLOOR = 25.0
 
 
 def read(text):

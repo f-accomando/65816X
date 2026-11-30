@@ -152,7 +152,8 @@ cycle, and holds `bus_wait` of the core until the cycle has its length. Input `m
 `$420D`: 1 gives 6 clocks to the upper ROM banks. A write without VDA and VPA, the modify cycle in
 emulation mode, takes 6 clocks.
 
-The system uses the unit. `$420D` (write only) holds MEMSEL in bit 0, and 0 after reset. The core
+The system uses the unit. A write of the processor reaches the devices from a register, in the second
+clock of its cycle. `$420D` (write only) holds MEMSEL in bit 0, and 0 after reset. The core
 takes its read data from a register of the 5A22, loaded in the first clock of phase 1. The DMA keeps
 each byte in a register between its read and its write. Thus no path goes from a memory to a device
 in one clock. The times of the HDMA are in the section "HDMA".

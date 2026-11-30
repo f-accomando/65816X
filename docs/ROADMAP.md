@@ -20,14 +20,14 @@ criterion and get a green CI.
 
 The CPU steps C1-C6 and C7a are done. They covered phase F1 (sequential dividers), phase F2, the
 part of F3 about internal cycles, and the first signed extensions of F8. The rest of C7 waits for
-the owner ([design/cpu-extensions.md](design/cpu-extensions.md)). The SNES bus timing (6, 8, 12
-clock cycles) stays in F3. Phase F1b is done (2026-11-30). The system
-reaches 24.41 MHz after the first steps of [design/snes-timing.md](design/snes-timing.md).
+the owner ([design/cpu-extensions.md](design/cpu-extensions.md)). Phases F1b and F3 are done
+(2026-11-30): the SNES timing and the accelerated mode ([design/snes-timing.md](design/snes-timing.md)).
+The system reaches 25.91 MHz on the chip.
 
 ## Next steps
 
 1. Owner decisions on the extensions (C7b) and on the PPU plan.
-2. Phase F3: the SNES timing, and a clock of 25 MHz or more on the chip.
+2. The video path in simulation (step P13 of [design/ppu-plan.md](design/ppu-plan.md)).
 
 ## To decide: host port
 

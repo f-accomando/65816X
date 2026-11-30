@@ -24,7 +24,7 @@
 | `make ppu-update` | same as above, and writes the CRC lists of the scenes from the model | iverilog |
 | `make ppu-mutation` | inserts faults in the PPU; fails if its benches miss even one | iverilog |
 | `make synth-ppu` | synthesis of the PPU alone, for information; not part of `make check` | yosys |
-| `make pnr` | synthesis of `rtl/board/ulx3s_top.v` and place and route for the ULX3S: resources, highest frequency, and slowest path; fails below 19 MHz | yosys, nextpnr-ecp5 |
+| `make pnr` | synthesis of `rtl/board/ulx3s_top.v` and place and route for the ULX3S: resources, highest frequency, and slowest path; fails below 25 MHz | yosys, nextpnr-ecp5 |
 | `make ppu-sys` | `tests/ppu_demo.asm` on the full system (DMA, mode 1, sprites, windows, HDMA): the picture equals `sim/ppu_ref.py` fed with the recorded writes; picture in `build/ppu-sys/` | iverilog |
 | `make hdma` | the examples of `sim/hdma_ref.py`, and programs on the full system: each HDMA write (value, place, and master clock), the time of each work, and the registers equal the model; one picture equals `sim/ppu_ref.py` | iverilog |
 | `make hdma-mutation` | inserts faults in the HDMA; the programs run without the picture part (`tb/ppu_stub.v`) and must fail. `HDMA_SHARD=<k>/<n>` runs one part | iverilog |
@@ -183,7 +183,7 @@ Older results are in the git history of this file.
 | `make demo-mutation` | 2 of 2 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
-| `make pnr` | in the CI only (run 46367033004, after step S7): 24.41 MHz, below the 25 MHz of the board (20.84 MHz before step S1). 16,314 of 83,640 `TRELLIS_COMB` (20%), 2,915 flip-flops, 130 `DP16KD`, 3 multipliers |
+| `make pnr` | in the CI only (run 46370870685, step S9): 25.91 MHz, above the 25 MHz of the board (20.84 MHz before step S1). 15,915 of 83,640 `TRELLIS_COMB` (19%), 2,932 flip-flops, 130 `DP16KD`, 3 multipliers |
 | `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
 | `make hdma-mutation` | 29 faults; the CI finds all of them |
 | `$div` and `$mod` cells before mapping | none |
@@ -348,28 +348,12 @@ counts 7277 equivalent LUT4 against 5411 for Yosys 0.52. Before step C6, with co
 dividers, the counts were 13307 and 5876. The cause of the difference is not investigated.
 Quote each LUT count with the yosys version.
 
-### Slowest path (2026-11-30, after step S1 of phase F3)
+### Slowest path (2026-11-30, after phase F3)
 
-The slowest path takes 40.6 ns: 16.1 ns of logic and 24.5 ns of routing. It starts at a read of the
-ROM in block memory. It goes through the read data multiplexer and the arithmetic of the processor to
-the flags. Before step S1 the path took 48.0 ns and went from the work RAM to the address of the video
-memory. Step S4 puts the read data in a register ([design/snes-timing.md](design/snes-timing.md)).
-
-After step S2 (run 46349451589) the frequency is 24.56 MHz: 15,571 `TRELLIS_COMB` and 2,855
-flip-flops.
-
-After step S4 (run 46355748891) the frequency is 24.69 MHz: 15,754 `TRELLIS_COMB` and 2,882
-flip-flops. The slowest path takes 40.5 ns. It starts at the decode table of the processor in block
-memory and goes through the arithmetic of the written byte. It ends at the data input of the work RAM.
-The run took 11 min 59 s; the job `cpu` took 682 s.
-
-After step S5 (run 46358927863) the frequency is 24.98 MHz: 15,841 `TRELLIS_COMB` and 2,884
-flip-flops. The run took 12 min 2 s.
-
-After step S6 (run 46363227513) the frequency is 23.97 MHz, and after step S7 (run 46367033004)
-24.41 MHz: 16,314 `TRELLIS_COMB` and 2,915 flip-flops. The slowest path takes 41.0 ns. It goes from
-the decode table of the processor through the arithmetic of the written byte to a register of the
-video part. The run after step S7 took 17 min 55 s.
+The slowest path takes 38.6 ns: 16.0 ns of logic and 22.6 ns of routing. It starts at the decode
+table of the processor in block memory, goes through the address unit, and ends at the flags (run
+46370870685). The frequency of each step of phase F3 is in
+[design/snes-timing.md](design/snes-timing.md), section 5.
 
 ## 6. Not verified
 

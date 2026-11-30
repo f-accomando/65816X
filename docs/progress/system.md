@@ -21,11 +21,9 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Interrupts**: add the exception of the timer at dot 153. Check on a chip the position of the
   IRQ. Check there also a read of `$4210` in the clock of the NMI flag
   ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
-- **Clock frequency**: the system reaches 24.41 MHz on the chip, and the board gives 25 MHz. Cut the
-  path from the decode table to the work RAM ([VERIFICATION.md](../VERIFICATION.md), section 5), then
-  raise the floor of `syn/pnr_report.py` (step S9).
-- **SNES timing (phase F3)**: steps S1 to S8 are done. Do step S9 of
-  [snes-timing.md](../design/snes-timing.md).
+- **SNES timing**: check on a chip the points with one source or none
+  ([snes-timing.md](../design/snes-timing.md), section 1). They are the refresh and its effect on a
+  DMA, the times of the DMA, and the write in emulation mode. `$5F02` has no effect yet (F8).
 - **PPU**: the owner answered Q1 of the PPU plan. Q2-Q10 are open.
 - **HDMA**: check on a chip the times of step S7 of [snes-timing.md](../design/snes-timing.md) and
   the rules with one source ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
@@ -49,7 +47,7 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
   chip or a third document.
 - **Certus-N2 CT20**: before phase F9, check again the tools, the board, the price, and the data sheet
   ([VARIANTS.md](../VARIANTS.md)).
-- From F3: see the roadmap.
+- Later phases: see the roadmap.
 
 ## Rules (do not break)
 

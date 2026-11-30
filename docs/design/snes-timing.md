@@ -1,6 +1,6 @@
 # SNES timing: plan of phase F3
 
-Status: steps S1 to S8 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
+Status: phase F3 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
 plan from the code and from public documents. Phase F3 gives the processor the speed of the original,
 adds an accelerated mode, and raises the frequency of the chip. Open work: [system.md](../progress/system.md).
 
@@ -77,7 +77,7 @@ Each step is one branch with a green CI. Each one adds at least two faults that 
 | S6 | DMA times | the processor stops for the time of the facts, from each start position |
 | S7 | HDMA times | each write equals the model in value and master clock |
 | S8 | refresh | one stop of 40 master clocks in each line |
-| S9 | raise the floor of `syn/pnr_report.py`; documents | the CI passes with the new floor |
+| S9 | cut the path of the written byte; raise the floor of `syn/pnr_report.py`; documents | the CI passes with the new floor |
 
 S3 can run beside S2. S6 to S8 need S4.
 
@@ -104,6 +104,11 @@ slots, so the count of a slot does not need to stop. `tb/tb_speed.v` counts one 
 SNES mode and none in accelerated mode, and `tb/speed_monitor.vh` checks the length of each one. The
 loop of the speed test now counts 5,256 passes in SNES mode, and 11,912 in accelerated mode.
 
+S9: the written byte of the processor goes through a register, so the write reaches the devices in
+the second clock of its cycle. The floor of `syn/pnr_report.py` is 25 MHz. The roadmap asks two things
+of phase F3. The cycle counts equal the vectors. No memory adds time to the 6, 8, or 12 master clocks
+of a cycle: there is no slow memory yet.
+
 S3 moved `$420D` to S4, where the system uses it. The counter of the master clocks since reset comes
 with S6. A write without VDA and VPA takes 6 master clocks, as a cycle without a memory access; no
 source gave this point.
@@ -119,6 +124,8 @@ source gave this point.
 | S5 | 24.98 MHz, 40.0 ns | the same kind of path |
 | S6 | 23.97 MHz | the same kind of path |
 | S7 | 24.41 MHz, 41.0 ns | decode table, arithmetic of the written byte, a register of the video part |
+| S8 | not recorded | |
+| S9 | 25.91 MHz, 38.6 ns | decode table, address unit, flags |
 
 The first path was false: the processor never writes in the clock in which it takes a read byte. The
 tool cannot know that, so S1 cut the path in the circuit. The board gives 25 MHz. The next cut is the

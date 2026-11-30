@@ -28,14 +28,11 @@ The list of what must continue to pass is in `tests/cpu_pass.txt`.
 | `WAI` | the core goes on one cycle after the request; the real chip needs more cycles |
 | reset | modeled from the data sheet (7 cycles); not compared with a chip |
 | `ABORT` | not implemented |
-| memory speed | every cycle takes 2 FPGA clocks; the SNES 6, 8, and 12 master clocks are not emulated (F3) |
 
 ## Open work
 
 To close a step, get a green CI.
 
-- **Clock frequency**: the slowest path of the system goes through the arithmetic of the core
-  ([system.md](system.md)).
 - **C7b** more extensions: R0-R7, DOT3, CROSS3, then MUL32 and DIV32. The owner approves the
   encoding first ([cpu-extensions.md](../design/cpu-extensions.md), section 3).
 - **Prefetch**: after the real memory (F4).

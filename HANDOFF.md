@@ -43,7 +43,7 @@ Verification done (measured, `make check`):
 - yosys synthesis: 128 BRAM blocks; about 5,700 LUT with Yosys 0.52.
 - The CI on GitHub passes.
 
-**Never run with verilator or on a board.** nextpnr runs in the CI (`make pnr`): 24.41 MHz.
+**Never run with verilator or on a board.** nextpnr runs in the CI (`make pnr`): 25.91 MHz.
 Details are in `docs/VERIFICATION.md`.
 The WRAM now uses one address. The previous version did not go into BRAM, and the
 project did not fit in either FPGA.
@@ -151,11 +151,11 @@ about 20-30k triangles for each frame. Cel-shaded look: toon table (~1k LUT), 2-
 
 ### List of improvements, in order
 
-1. Verification with real tools: `make iverilog`, `make synth`, the CI, and nextpnr (24.41 MHz) done; remaining: a frequency above 25 MHz.
+1. Verification with real tools: `make iverilog`, `make synth`, the CI, and nextpnr (25.91 MHz) done.
 2. Done (2026-11-28): sequential dividers.
 3. Interrupts: done (2026-11-28). The H and V timer IRQ of the 5A22: done (2026-11-29).
 4. Done (2026-11-28): full opcode set and verification with test vectors for each instruction (public 65816 suites, if available) and with the reference of section 8.
-5. Prefetch and one clock with enable for the 6/8/12 master clock cycles.
+5. Prefetch. Done (2026-11-30): one clock with enable for the 6/8/12 master clock cycles (phase F3).
 6. Real memory: SDRAM controller, ROM from SD, boot ROM overlay.
 7. Show an image: HDMI and rendering of modes 0-7, then PPU+.
 8. APU: at least a fake boot handshake (the current echo probably blocks games), then SPC700 and S-DSP.

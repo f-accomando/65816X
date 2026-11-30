@@ -1,6 +1,6 @@
 # SNES timing: plan of phase F3
 
-Status: steps S1 to S4 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
+Status: steps S1 to S5 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
 plan from the code and from public documents. Phase F3 gives the processor the speed of the original,
 adds an accelerated mode, and raises the frequency of the chip. Open work: [system.md](../progress/system.md).
 
@@ -86,6 +86,10 @@ benches check each processor cycle (`tb/speed_monitor.vh`). S4 also corrected th
 `sim/asm.py`, which lost the bank. It moved `make mutation` to Icarus Verilog: on the Python
 simulator it took 26 minutes.
 
+S5: the extended mode is accelerated too. A cycle without a memory access takes 3 clocks also at an
+address of the video and I/O chips. `$5F02` has no effect yet. `tb/tb_speed.v` counts 5,414 passes of
+a loop in one picture in SNES mode, and 11,912 in accelerated mode.
+
 S3 moved `$420D` to S4, where the system uses it. The counter of the master clocks since reset comes
 with S6. A write without VDA and VPA takes 6 master clocks, as a cycle without a memory access; no
 source gave this point.
@@ -97,6 +101,7 @@ source gave this point.
 | before S1 | 20.84 MHz, 48.0 ns | work RAM, processor, address of the video memory |
 | S1 | 24.64 MHz, 40.6 ns | ROM, processor, flags |
 | S2 | 24.56 MHz | the same kind of path |
+| S4 | 24.69 MHz, 40.5 ns | decode table, arithmetic of the written byte, work RAM |
 
 The first path was false: the processor never writes in the clock in which it takes a read byte. The
 tool cannot know that, so S1 cut the path in the circuit. The board gives 25 MHz. The next cut is the

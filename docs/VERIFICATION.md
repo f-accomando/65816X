@@ -8,7 +8,7 @@
 | `make mutation` | inserts faults in the RTL; fails if the test program on `tb_snes_plus` misses even one | iverilog |
 | `make iverilog` | full system with Icarus Verilog, same values as `make test` | iverilog |
 | `make unit` | test for each module against a reference model (today: the video timing, the WRAM with 100,000 random cycles, the `WDM` unit with 20,000 operations, and the master clock enable, alone and in the board top) | iverilog |
-| `make cpu-timing` | lengths of the processor cycles: `rtl/s5a22_bus.v` alone in each bank, region, and kind of cycle, with 3 patterns of `mce`; then the core with the unit on the vectors (`TIMING_CASES` for each opcode and mode), with both values of MEMSEL. `sim/snes_speed.py` checks each cycle | iverilog, Python 3 |
+| `make cpu-timing` | lengths of the processor cycles: `rtl/s5a22_bus.v` alone in each bank, region, and kind of cycle, in both speeds, with 3 patterns of `mce`; then the core with the unit on the vectors (`TIMING_CASES` for each opcode and mode), with both values of MEMSEL and in accelerated mode. `sim/snes_speed.py` checks each cycle | iverilog, Python 3 |
 | `make cpu` | CPU only: one instruction for each vector, score in `build/cpu_score.txt`, pass list `tests/cpu_pass.txt`. It checks the cycle count and each bus cycle when the vectors give them. | iverilog |
 | `make cpu-update` | same as above, and writes `tests/cpu_pass.txt` again | iverilog |
 | `make synth` | ECP5 synthesis and budget check of the LFE5U-85F | yosys |
@@ -164,26 +164,26 @@ Older results are in the git history of this file.
 
 | Check | Result |
 |---|---|
-| `make test` | 106/106, and each processor cycle has its length; the program ends after 8,756 clocks (137 s) |
-| `make mutation` | 23 of 23 faults found, with Icarus Verilog (12 s) |
-| `make iverilog` | 106/106; 0 of 1,137 processor cycles with a wrong length |
+| `make test` | 106/106, and each processor cycle has its length; the program ends after 6,039 clocks (91 s) |
+| `make mutation` | 25 of 25 faults found, with Icarus Verilog (5 s) |
+| `make iverilog` | 106/106; 0 of 1,161 processor cycles with a wrong length |
 | `make unit` | 0 differences: 28,123 accesses to the WRAM port and 20,000 operations of the `WDM` unit; the video timing passes; the PPU registers: 0 differences in 30,000 accesses; the master clock enable passes: 17,182 pulses in 20,000 clocks of the board |
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
-| `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,330 clocks |
+| `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,330 clocks; the speed test counts 5,414 passes in SNES mode and 11,912 in accelerated mode, and 0 of 301,488 cycles have a wrong length |
 | `make cpu-mutation` | 69 of 69 faults found: 33 of the core, 28 of the interrupts of the system, 8 of the master clock enable |
 | `make ppu` | 373 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 17 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 21 directed and 50 random; screen settings: 18 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
-| `make cpu-timing` | 0 wrong lengths: 98,304 cycles of the bus unit alone, and 103,230 cycles of the core on 10,240 vectors. With `TIMING_CASES=200`: 1,032,170 cycles on 102,400 vectors (140 s) |
-| `make bus-mutation` | 10 of 10 faults found |
+| `make cpu-timing` | 0 wrong lengths: 245,760 cycles of the bus unit alone, and 154,845 cycles of the core on 10,240 vectors in 3 modes |
+| `make bus-mutation` | 16 of 16 faults found |
 | `make ppu-mutation` | 115 faults; the CI finds all of them (run 46342336907) |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
-| `make pnr` | in the CI only (run 46342336907): 24.64 MHz, below the 25 MHz of the board (20.84 MHz before step S1). 15,241 of 83,640 `TRELLIS_COMB` (18%), 2,823 flip-flops, 130 `DP16KD`, 3 multipliers |
+| `make pnr` | in the CI only (run 46355748891, after step S4): 24.69 MHz, below the 25 MHz of the board (20.84 MHz before step S1). 15,754 of 83,640 `TRELLIS_COMB` (19%), 2,882 flip-flops, 130 `DP16KD`, 3 multipliers |
 | `make hdma` | 23 examples of the reference model pass; 11 programs on the system give equal HDMA writes and registers, and one gives the same picture |
 | `make hdma-mutation` | 23 of 23 faults found (299 s) |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 (`make synth`) | 10064 (12% of the 85F) |
+| equivalent LUT4 (`make synth`) | 10084 (12% of the 85F) |
 | `DP16KD` | 130 (62% of the 85F); yosys puts the decode table in one block |
 | `MULT18X18D` | 3 |
 | `TRELLIS_FF` | 2786 |
@@ -353,6 +353,11 @@ memory. Step S4 puts the read data in a register ([design/snes-timing.md](design
 
 After step S2 (run 46349451589) the frequency is 24.56 MHz: 15,571 `TRELLIS_COMB` and 2,855
 flip-flops.
+
+After step S4 (run 46355748891) the frequency is 24.69 MHz: 15,754 `TRELLIS_COMB` and 2,882
+flip-flops. The slowest path takes 40.5 ns. It starts at the decode table of the processor in block
+memory and goes through the arithmetic of the written byte. It ends at the data input of the work RAM.
+The run took 11 min 59 s; the job `cpu` took 682 s.
 
 ## 6. Not verified
 

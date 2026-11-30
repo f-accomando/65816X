@@ -153,6 +153,10 @@ each byte in a register between its read and its write: 3 clocks for a byte. Thu
 memory to a device in one clock. A DMA and an HDMA start after the processor cycle that runs. Their
 own times come with the next steps of [design/snes-timing.md](design/snes-timing.md).
 
+In accelerated mode (`$5F01` = 1 or 2, output `accelerated` of `ext_regs.v`) a cycle takes 3 clocks,
+whatever `mce` does. Only an access to `$2100-$21FF` or `$4000-$43FF` of banks `$00-$3F` and
+`$80-$BF` keeps its length in master clocks. The unit takes the mode in phase 0.
+
 ## Video timing
 
 `rtl/ppu/ppu_timing.v` counts the master clocks of the video chips. The master clock is the enable

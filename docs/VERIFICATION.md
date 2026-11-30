@@ -30,11 +30,13 @@
 | `make hdma-mutation` | inserts faults in the HDMA; the programs run without the picture part (`tb/ppu_stub.v`) and must fail. `HDMA_SHARD=<k>/<n>` runs one part | iverilog |
 | `make demo` | the rules of the ROM loader, and a ROM of the project on the full system: each pixel equals the expected picture; picture in `build/demo/` | iverilog |
 | `make demo-mutation` | inserts faults in the cartridge and in the DMA; fails if the demo misses one | iverilog |
+| `make video` | the video output behind the video timing of the SNES, with two clocks (`tb/tb_video.v`, `sim/video_run.py`). NTSC, interlace, overscan, PAL, and PAL with the two settings: each pixel from the fourth picture, the sync signals, the length of each line and frame, and the lock. 2 more modes must set a flag | iverilog |
+| `make video-mutation` | inserts faults in the video output; fails if `make video` misses even one | iverilog |
 | `make run ROM=<file>` | one picture of a small LoROM in `build/run/`, for information; not part of `make check` | iverilog |
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
 | `make tables` | writes the generated tables of the new CPU core | Python 3 |
 | `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt` | Python 3 |
-| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
+| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `video`, `video-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
 
 Keep `sim/vsim.py` while the RTL needs no parameters, `generate`, or `function`.
 Do not shape the RTL for the mini simulator: the design would get worse.
@@ -88,6 +90,9 @@ gives `m7`; `mosaic` and `block` give `mos`; `interlace`, `pseudo`, and `$2133` 
 
 Rule: when you add a module or a family of scenes, add it to `PPU_FIRST_SCENES` and to this table.
 
+`make video-mutation` runs the modes of one fault in turn, and stops at the first one that fails. The
+table `VIDEO_FIRST_MODE` gives the first mode of each fault. When you add a video fault, add its mode.
+
 ### Parts of the PPU scenes and fault tests
 
 `make ppu PPU_SHARD=<k>/<n>` runs each `n`-th scene, from the `k`-th. The `n` parts together are the
@@ -106,10 +111,11 @@ Its jobs run at the same time.
 | Job | Targets | Artifacts |
 |---|---|---|
 | `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `ppu-sys`, `hdma-mutation` (part 1 of 2), `manual-check`, `synth` | `demo-picture`, `system-picture`, `manual`, `sintesi` |
-| `cpu` | `cpu`, `cpu-int`, `cpu-mutation`, `pnr` | `pagella-cpu`, `place-and-route` |
+| `cpu` | `cpu`, `cpu-int`, `cpu-mutation` | `pagella-cpu` |
+| `video` | `video`, `video-mutation`, `pnr` | `place-and-route` |
 | `unit` | `unit`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
 | `ppu` (4 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-3` |
-| `ppu-mutation` (13 jobs) | `ppu-mutation`, one part in each job | none |
+| `ppu-mutation` (12 jobs) | `ppu-mutation`, one part in each job | none |
 
 Put each target of `check` in exactly one job. The job `ppu-mutation` is a matrix: the number and the
 count of its jobs give `PPU_SHARD`. To change the number of parts, change only the list `part`.
@@ -182,6 +188,8 @@ Older results are in the git history of this file.
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
+| `make video` | 7 modes pass; the 5 picture modes check 921,600 to 1,228,800 pixels each (131 s) |
+| `make video-mutation` | 12 of 12 faults found (382 s) |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
 | `make pnr` | in the CI only (run 46370870685, step S9): 25.91 MHz, above the 25 MHz of the board (20.84 MHz before step S1). 15,915 of 83,640 `TRELLIS_COMB` (19%), 2,932 flip-flops, 130 `DP16KD`, 3 multipliers |
 | `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
@@ -364,5 +372,8 @@ table of the processor in block memory, goes through the address unit, and ends 
 - The rule that the HDMA does not take the bus between the read and the write of a DMA byte. With
   the positions of the HDMA of today, no test can reach that case.
 - Operation on a real board.
+- The video output on a monitor.
+- The synchronizers and the Gray code between the two clocks of the video output. The simulation has
+  no delays: it cannot find a missing register between the clocks.
 - No picture was compared with a real console. Three pictures of one game were compared with one
   emulator ([design/ppu-plan.md](design/ppu-plan.md), section 1.5, step P9).

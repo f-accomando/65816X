@@ -24,6 +24,9 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **SNES timing**: check on a chip the points with one source or none
   ([snes-timing.md](../design/snes-timing.md), section 1). They are the refresh and its effect on a
   DMA, the times of the DMA, and the write in emulation mode. `$5F02` has no effect yet (F8).
+- **Video output**: connect `rtl/video/` to the board top and add the DVI encoder (P14). Scale the
+  colour by the brightness there. Check the totals of 794 x 524 and 801 x 624 on a monitor. Check the
+  crossings between the two clocks with the timing report of nextpnr.
 - **PPU**: the owner answered Q1 of the PPU plan. Q2-Q10 are open.
 - **HDMA**: check on a chip the times of step S7 of [snes-timing.md](../design/snes-timing.md) and
   the rules with one source ([ppu-plan.md](../design/ppu-plan.md), section 1.5).

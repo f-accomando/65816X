@@ -209,6 +209,40 @@ one clock at most. The processor, the DMA, and the HDMA count `mce` too
 The system uses NTSC. `$2133` selects interlace (bit 0), sprite interlace (bit 1), overscan (bit 2),
 and pseudo high resolution (bit 3). The sources of the values are in [design/ppu-plan.md](design/ppu-plan.md), section 1.5.
 
+## Video output
+
+`rtl/video/` makes a 640 x 480 picture from the pixel stream of the PPU. It is not yet part of the
+board top: step P14 of [design/ppu-plan.md](design/ppu-plan.md) adds the encoder and the pins. The
+pixel clock is 25 MHz.
+
+| Module | Function |
+|---|---|
+| `vid_linebuf.v` | a ring of 8 lines of 512 pixels in block memory, with one clock for each side; a word holds the brightness and the colour |
+| `vid_timing.v` | the counters, the sync signals, and the lock to the frames of the SNES |
+| `vid_top.v` | writes the two halves of each dot, reads the ring, and moves the signals between the clocks |
+
+| Item | NTSC | PAL |
+|---|---|---|
+| Pixel clocks in a line | 794 | 801 |
+| Lines in a frame | 524 | 624 |
+| Frames in a second | 60.09 (SNES 60.10) | 50.02 |
+
+- The picture of the SNES is 512 x 448, from column 64 and line 16. With overscan it is 512 x 478,
+  from line 1. The output is black around it.
+- With interlace the output frame has one line more. The picture of field 1 is one line lower.
+- The first start of a SNES frame moves the output to the lock line: line 9, or the sixth line from
+  the end with overscan. Then the output makes a frame one line longer or shorter, as necessary. A
+  start 3 lines or more from the lock line moves the output immediately.
+- `hsync` (clocks 656 to 751) and `vsync` (lines 490 and 491) are active low.
+- These signals cross the two clocks: a frame toggle, the field, interlace, and overscan. A line
+  number in Gray code goes in each direction. One bit says that the screen shows a line. Each signal
+  passes two registers. The video standard `pal` is an input of the pixel side.
+- The flag `late` sets when the screen starts a line that the SNES did not complete. The flag `lost`
+  sets when the SNES writes into a line that the screen shows. Only a reset clears them.
+- The output gives the colour of 15 bits and the brightness. Step P14 scales the colour.
+- Synthesis of `vid_top` alone (yosys 0.52): 190 LUT4, 62 carry cells, 136 flip-flops, and
+  5 `DP16KD`. It has no latch. `make synth` does not include it yet.
+
 ## PPU registers
 
 `rtl/ppu/ppu_regs.v` holds all registers of `$2100-$213F`. Most of them get their effect with the later

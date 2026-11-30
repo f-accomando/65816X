@@ -11,7 +11,7 @@ import os, sys, collections, itertools, shutil, subprocess
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import demo_check, dma_time, hdma_run, ppu_regs_run, ppu_run, run_tests, snes_speed
+import demo_check, dma_time, hdma_run, ppu_regs_run, ppu_run, run_tests, snes_speed, video_run
 
 # (modulo, testo originale, testo guasto, descrizione)
 MUTANTS = [
@@ -889,6 +889,67 @@ def run_dma():
     return 1 if missed else 0
 
 
+# faults that the test of the video output must find (make video-mutation, needs iverilog)
+VIDEO_MUTANTS = [
+    ('vid_timing', "longer <= near_early ? 2'b11 : near_late ? 2'b01 : 2'b00;", "longer <= 2'b00;",
+     "no correction after the first frame"),
+    ('vid_timing', "near_early ? 2'b11 : near_late ? 2'b01 :", "near_early ? 2'b01 : near_late ? 2'b11 :",
+     "the correction goes the wrong way"),
+    ('vid_timing', "+ {9'd0, interlace};", ";", "no longer frame with interlace"),
+    ('vid_timing', "pal ? 10'd800 : 10'd793;", "10'd793;", "PAL with the line of NTSC"),
+    ('vid_timing', "tall ? (vbase - 10'd5) : 10'd9;", "10'd9;", "the lock line of the short picture with overscan"),
+    ('vid_top', "lower <= sync_interlace[2] && sync_field[2];", "lower <= sync_interlace[2] && !sync_field[2];",
+     "the other field stands lower"),
+    ('vid_top', ".raddr({line[2:0], column[8:0]})", ".raddr({1'b0, line[1:0], column[8:0]})",
+     "a ring of 4 lines on the screen side"),
+    ('vid_top', "wire we = pix_valid || second;", "wire we = pix_valid;", "the right half of a dot is lost"),
+    ('vid_top', "wire [9:0] column = h - 10'd64;", "wire [9:0] column = h - 10'd63;", "the picture starts one column early"),
+    ('vid_top', "vid_de <= de;", "vid_de <= de && (h != 10'd639);", "a line of 639 pixels"),
+    ('vid_top', "(done <= line)) late <= 1'b1;", "(1'b0)) late <= 1'b1;", "no flag for a late line"),
+    ('vid_top', "else if (pix_valid && shown_s2[8] && ", "else if (1'b0 && ", "no flag for a lost line"),
+]
+
+
+# the mode of the video test that finds each fault; it runs first (measured in step P13)
+VIDEO_FIRST_MODE = {
+    "no correction after the first frame": 'interlace',
+    "the correction goes the wrong way": 'ntsc',
+    "no longer frame with interlace": 'interlace',
+    "PAL with the line of NTSC": 'pal',
+    "the lock line of the short picture with overscan": 'overscan',
+    "the other field stands lower": 'interlace',
+    "a ring of 4 lines on the screen side": 'ntsc',
+    "the right half of a dot is lost": 'ntsc',
+    "the picture starts one column early": 'ntsc',
+    "a line of 639 pixels": 'ntsc',
+    "no flag for a late line": 'late',
+    "no flag for a lost line": 'lost',
+}
+
+
+def run_video():
+    root = run_tests.ROOT
+    work = os.path.join(root, 'build', 'mut', 'video')
+    sources = [os.path.join(root, p) for p in video_run.SOURCES]
+    faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(VIDEO_MUTANTS)]
+    if video_run.run(sources, os.path.join(work, 'clean'), report=None):
+        print("ERROR: the video test fails without any fault")
+        return 1
+
+    def found(item):
+        (files, folder), first = item
+        order = [first] + [mode for mode in video_run.MODES if mode != first]
+        return video_run.run(files, folder, modes=order, report=None, stop=True) != 0
+
+    missed = 0
+    first = [VIDEO_FIRST_MODE.get(m[3], 'ntsc') for m in VIDEO_MUTANTS]
+    for m, hit in zip(VIDEO_MUTANTS, in_parallel(ThreadPoolExecutor, found, list(zip(faults, first)))):
+        missed += not hit
+        print("%-8s %s" % ('FOUND' if hit else 'MISSED', m[3]), flush=True)
+    print("video: %d faults of %d missed" % (missed, len(VIDEO_MUTANTS)))
+    return 1 if missed else 0
+
+
 # faults that the HDMA test of the system must find (make hdma-mutation, needs iverilog)
 HDMA_MUTANTS = [
     ('s5a22_hdma', ": (r_das + 16'd1);", ": r_das;", "the indirect address does not move"),
@@ -1026,6 +1087,8 @@ if __name__ == '__main__':
         sys.exit(run_bus())
     if sys.argv[1:] == ['--dma']:
         sys.exit(run_dma())
+    if sys.argv[1:] == ['--video']:
+        sys.exit(run_video())
     if sys.argv[1:] == ['--demo']:
         sys.exit(run_demo())
     if sys.argv[1:]:                           # do not run another list than the one asked for

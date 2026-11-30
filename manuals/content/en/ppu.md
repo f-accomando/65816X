@@ -31,7 +31,8 @@ footer: 65816X PPU manual
 | Windows and colour math | works |
 | Mosaic, backgrounds | works |
 | Overscan, interlace, 512 pixels in the other modes | works in the simulator |
-| Video output on a screen (HDMI) | **[to be developed]** |
+| Video output, 640 x 480 picture | works in the simulator |
+| Video output on a screen (HDMI connector) | **[to be developed]** |
 | Enhanced 3D video (PPU+) | **[to be developed]** |
 
 ## Specifications
@@ -470,7 +471,7 @@ Some bits that no register drives keep the last value that the chip put on the b
 
 - The video part sends one pixel for each visible dot. In modes 5 and 6 the pixel has two colours: the left one and the right one.
 - A register write during a dot acts from the next dot. The background registers are read while the tiles are fetched: change them in the horizontal blank or the vertical blank.
-- The pixel carries the colour and the brightness. The video output will scale the colour.
+- The pixel carries the colour and the brightness. The screen connector will scale the colour **[to be developed]**.
 - The test pictures scale a colour by brightness / 15. No document gives the formula.
 
 ![The brightness from 0 to 15, from the top to the bottom. The black band is a black screen.](shots/65816x-backdrop.png)
@@ -961,15 +962,33 @@ fill:   LDA #$01
 
 ![Mode 7: the matrix changes on each line and gives a floor in perspective.](shots/ppu-mode7.png)
 
+# Video output
+
+The video output changes the picture of the SNES into a picture of 640 x 480 pixels for a screen. It works in the simulator. The connector of the screen is **[to be developed]**.
+
+| Item | NTSC | PAL |
+|---|---|---|
+| Pixel clock | 25 MHz | 25 MHz |
+| Clocks in a line | 794 | 801 |
+| Lines in a frame | 524 | 624 |
+| Frames in a second | 60.09 | 50.02 |
+
+- Each pixel of the SNES is 2 pixels wide and 2 lines high. In modes 5 and 6 each half dot is 1 pixel wide.
+- The picture is 512 x 448, in the middle of the screen. With overscan it is 512 x 478.
+- With interlace, the picture of the second field is one line lower.
+- The output follows the frames of the console. It makes a frame one line longer or shorter, as necessary.
+- The output shows each line less than 1 ms after the video part draws it. The design keeps 8 lines, and no full picture.
+
+A game does nothing to use the video output. It uses `$2100` and `$2133` as on the console.
+
 # The next steps
 
-All these parts are **[to be developed]**. Their registers already keep the values.
+All these parts are **[to be developed]**.
 
 | Step | Content |
 |---|---|
-| P11, P12 | video interrupts, transfers in each line |
-| P13, P14 | video output and HDMI |
-| P15, P16 | full test and fine corrections |
+| P14 | screen connector and brightness of the output |
+| P16 | fine corrections |
 
 # Enhanced video
 
@@ -992,6 +1011,7 @@ The enhanced video acts only in extended mode. It is **[to be developed]** and a
 |---|---|
 | `make ppu` | 373 test pictures against a reference model; pictures in `build/ppu/` |
 | `make ppu-sys` | one picture of the full system against the model; in `build/ppu-sys/` |
+| `make video` | the 640 x 480 picture of the video output, with a test source |
 | `make ppu-unit` | the timing, and 30,000 random register accesses against the model |
 | `make ppu-mutation` | that these tests find faults that a script puts into the design |
 | `make synth-ppu` | the FPGA resources of the video part |

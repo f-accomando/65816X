@@ -513,7 +513,21 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - Mutants: indirect address not incremented; repeat bit ignored; no init at frame start.
 - Depends on: P4, P7, P11. Risk: high (timing). Agent: expensive, N=4.
 
-### P13. Video path in simulation
+### P13. Video path in simulation (done)
+- Result: `rtl/video/vid_linebuf.v`, `vid_timing.v`, and `vid_top.v`; `tb/tb_video.v` and
+  `sim/video_run.py` (`make video`). `rtl/mclk_nco.v` came with step S1 of phase F3.
+- The bench uses the video timing of the PPU and a source of pixels in the place of the PPU. It
+  computes the expected picture itself, and not with `sim/ppu_cmp.py --scale 2`.
+- No `vid_scale.v`: the scale of 2 x 2 is part of `vid_top.v`.
+- The lock acts on the start of each SNES frame in the lock line, within one line. The first start
+  moves the output at once.
+- The line numbers cross the clocks in Gray code. The ring has no pointers of a queue: the two flags
+  compare the line numbers.
+- The brightness stays beside the colour. Step P14 scales the colour.
+- Mutants: 12 (`make video-mutation`). The plan asked for a missing synchronizer: a simulation
+  without delays cannot show it. It asked also for a wrong step of the accumulator: the step is a
+  value of the board top, and `make unit` checks it. Other faults replace the two.
+- The first plan of this step:
 - Content: `mclk_nco.v`, `vid_linebuf.v` (8 lines, Gray-code pointers), `vid_timing.v` (totals of section 1.4), `vid_scale.v` (2x2, centre, bob), frame lock.
 - Files: `rtl/mclk_nco.v`, `rtl/video/*`, `rtl/board.f`, `tb/tb_video.v`.
 - Done when: `tb_video` runs 6 frames with `clk_sys` 50 MHz, `clk_pix` 25 MHz, and the NCO. From frame 3, the delay from SNES `frame_start` to HDMI vsync stays within ±1 line. The captured 640x480 image equals the model image scaled 2x2 (`sim/ppu_cmp.py --scale 2`). The overflow and underflow flags stay 0.

@@ -99,8 +99,26 @@ jobs:
         run: make cpu-int
       - name: make cpu-mutation (faults in the new core)
         run: make cpu-mutation
-      - name: Install yosys and nextpnr for the ECP5
-        run: sudo apt-get install -y --no-install-recommends yosys nextpnr-ecp5
+
+  video:
+    name: video, place and route
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installa iverilog, yosys e nextpnr
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends iverilog yosys nextpnr-ecp5
+      - name: Versioni degli strumenti
+        run: |
+          python3 --version
+          iverilog -V 2>&1 | head -n 1
+          yosys -V
+      - name: make video (the video output)
+        run: make video
+      - name: make video-mutation (faults in the video output)
+        run: make video-mutation
       - name: make pnr (place and route for the ULX3S)
         timeout-minutes: 15
         run: make pnr
@@ -182,7 +200,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
       - name: Installa iverilog

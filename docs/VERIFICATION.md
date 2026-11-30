@@ -34,8 +34,8 @@
 | `make video-mutation` | inserts faults in the video output; fails if `make video` misses even one | iverilog |
 | `make cart` | the cartridge behind the memory port (`tb/tb_cart.v`): 20,000 random reads while the memory takes requests at random and changes its latency from 3 to 7 | iverilog |
 | `make cart-mutation` | inserts faults in the port; fails if `make cart` misses even one | iverilog |
-| `make sdram` | the model of the SDRAM (`tb/sdram_model.v`) against directed sequences (`tb/tb_sdram_model.v`): good ones give no error and the data; each wrong one gives its rule | iverilog |
-| `make sdram-mutation` | inserts faults in the model of the SDRAM; fails if `make sdram` misses even one | iverilog |
+| `make sdram` | the model of the SDRAM (`tb/sdram_model.v`) against directed sequences (`tb/tb_sdram_model.v`): good ones give no error and the data; each wrong one gives its rule. Then the controller with the model (`tb/tb_sdram.v`): random requests of 1 to 16 words with byte masks, 200,000 for 32 MB (`SDRAM_OPS=<n>`) and 40,000 for 64 MB; each word, its clock, the pins, and the refreshes, free and in the windows of SNES mode | iverilog |
+| `make sdram-mutation` | inserts faults in the model of the SDRAM and in the controller; fails if their tests miss even one | iverilog |
 | `make run ROM=<file>` | one picture of a small LoROM in `build/run/`, for information; not part of `make check` | iverilog |
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
 | `make tables` | writes the generated tables of the new CPU core | Python 3 |
@@ -194,12 +194,12 @@ Older results are in the git history of this file.
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
 | `make cart` | 20,000 reads of the ROM and 4,544 other reads pass (1 s) |
 | `make cart-mutation` | 7 of 7 faults found |
-| `make sdram` | 29 checks pass (2 s) |
-| `make sdram-mutation` | 8 of 8 faults found |
+| `make sdram` | 29 checks of the model pass; the controller passes 200,000 requests for 32 MB and 40,000 for 64 MB (45 s) |
+| `make sdram-mutation` | 8 of 8 faults of the model and 10 of 10 of the controller found (105 s) |
 | `make video` | 11 modes pass; the 5 picture modes check 921,600 to 1,228,800 pixels each; 100,000 DVI symbols, 524,284 pixels at all brightnesses, 4,989 symbols on the pins, and 51,200 pixels on the pins of the board top (229 s) |
 | `make video-mutation` | 27 of 27 faults found (635 s) |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
-| `make pnr` | in the CI only (run 46396909782, step P14): the system 26.38 MHz, the pixel clock 76.49 MHz, the bit clock 353.48 MHz. 17,322 of 83,640 `TRELLIS_COMB` (20%), 3,276 flip-flops, 134 `DP16KD`, 3 multipliers |
+| `make pnr` | in the CI only (run 46413180079, step S1 of phase F4): the system 27.52 MHz, the pixel clock 80.17 MHz, the bit clock 344.95 MHz. 17,281 of 83,640 `TRELLIS_COMB` (20%), 3,321 flip-flops, 134 `DP16KD`, 3 multipliers |
 | `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
 | `make hdma-mutation` | 31 of 31 faults found (461 s) |
 | `$div` and `$mod` cells before mapping | none |
@@ -364,11 +364,11 @@ counts 7277 equivalent LUT4 against 5411 for Yosys 0.52. Before step C6, with co
 dividers, the counts were 13307 and 5876. The cause of the difference is not investigated.
 Quote each LUT count with the yosys version.
 
-### Slowest path (2026-11-30, after step P14)
+### Slowest path (2026-11-30, after step S1 of phase F4)
 
-The slowest path takes 37.9 ns: 12.5 ns of logic and 25.4 ns of routing. It starts at the mode
-register of the extensions, goes through the processor and its address unit, and ends at the flags
-(run 46396909782). With the video output and the decode table in block memory, the system reached
+The slowest path takes 36.3 ns: 12.7 ns of logic and 23.7 ns of routing. It starts at the
+instruction register of the processor and ends at its flags (run 46413180079). After step P14 it took
+37.9 ns (26.38 MHz). With the video output and the decode table in block memory, the system reached
 only 22.90 MHz (run 46391845209). The frequency of each step is in
 [design/snes-timing.md](design/snes-timing.md), section 5.
 

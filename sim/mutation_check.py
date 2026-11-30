@@ -933,6 +933,24 @@ CART_MUTANTS = [
 ]
 
 
+# faults that the test of the SDRAM controller must find (make sdram-mutation)
+SDRAM_CTRL_MUTANTS = [
+    ('sdram_ctrl', "busy <= 3'd1;                                 // 2 more clks",
+     "busy <= 3'd0;                                 // 2 more clks", "one clk short after an access"),
+    ('sdram_ctrl', "PER_WINDOW = 4'd9;", "PER_WINDOW = 4'd8;", "a refresh lost in each window"),
+    ('sdram_ctrl', "since == INTERVAL - 8'd1", "since == 8'd255", "too few refreshes"),
+    ('sdram_ctrl', "{2'b00, last, here}", "{2'b00, 1'b0, here}", "no auto precharge"),
+    ('sdram_ctrl', "sd_dqm <= we ? ~be : 2'b00;", "sd_dqm <= we ? {~be[0], ~be[1]} : 2'b00;",
+     "the byte masks change places"),
+    ('sdram_ctrl', "mp_rvalid <= read_due;", "mp_rvalid <= read_now;", "the read word comes one clk early"),
+    ('sdram_ctrl', "START = 12'd2600", "START = 12'd2000", "a start shorter than 100 us"),
+    ('sdram_ctrl', "sd_a <= 13'h0020;", "sd_a <= 13'h0030;", "CAS latency 3 in the mode register"),
+    ('sdram_ctrl', "&& we && (n != 4'd0);", "&& we;", "mp_wnext in the clk of the first word"),
+    ('sdram_ctrl', "? mp_addr[24:12] : mp_addr[23:11];", "? mp_addr[24:12] : mp_addr[24:12];",
+     "the row of a chip of 32 MB from the wrong bits"),
+]
+
+
 def run_bench(name, bench, files, mutants):
     """The faults of "mutants" in the files, each against the bench tb/<bench>.v."""
     root = run_tests.ROOT
@@ -1208,7 +1226,9 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['--video']:
         sys.exit(run_video())
     if sys.argv[1:] == ['--sdram']:
-        sys.exit(run_bench('sdram', 'tb_sdram_model', ['tb/sdram_model.v'], SDRAM_MUTANTS))
+        bad = run_bench('sdram', 'tb_sdram_model', ['tb/sdram_model.v'], SDRAM_MUTANTS)
+        sys.exit(run_bench('sdramctl', 'tb_sdram', ['rtl/sdram_ctrl.v', 'tb/sdram_model.v'],
+                           SDRAM_CTRL_MUTANTS) or bad)
     if sys.argv[1:] == ['--cart']:
         sys.exit(run_bench('cart', 'tb_cart', ['rtl/cart_map.v', 'rtl/mp_bram.v'], CART_MUTANTS))
     if sys.argv[1:] == ['--demo']:

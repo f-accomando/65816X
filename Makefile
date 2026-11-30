@@ -166,13 +166,18 @@ cpu-timing: build/cpu_timing_vectors.txt
 dma: rom.hex
 	$(PY) sim/dma_time.py
 
-# The SDRAM: the model of the chip against directed sequences (needs iverilog)
+# The SDRAM: the model of the chip against directed sequences, then the controller with the model,
+# for 32 MB (SDRAM_OPS=<n> requests, 200,000 without it) and 64 MB (needs iverilog)
 sdram:
 	mkdir -p build
 	$(IVERILOG) -g2012 -s tb_sdram_model -o build/tb_sdram_model.vvp tb/sdram_model.v tb/tb_sdram_model.v
 	$(VVP) -n build/tb_sdram_model.vvp
+	$(IVERILOG) -g2012 -s tb_sdram -o build/tb_sdram.vvp rtl/sdram_ctrl.v tb/sdram_model.v tb/tb_sdram.v
+	$(VVP) -n build/tb_sdram.vvp $(if $(SDRAM_OPS),+ops=$(SDRAM_OPS))
+	$(IVERILOG) -g2012 -DSDRAM64 -s tb_sdram -o build/tb_sdram64.vvp rtl/sdram_ctrl.v tb/sdram_model.v tb/tb_sdram.v
+	$(VVP) -n build/tb_sdram64.vvp +ops=40000
 
-# Faults in the model of the SDRAM: "make sdram" must find each one
+# Faults in the model of the SDRAM and in its controller: "make sdram" must find each one
 sdram-mutation:
 	$(PY) sim/mutation_check.py --sdram
 

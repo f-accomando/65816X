@@ -1,6 +1,6 @@
 # Real memory: plan of phase F4
 
-Status: steps S1 and S2 done; the other steps are not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
+Status: steps S1, S2, and S3 done; the other steps are not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
 ULX3S. It adds the memory port `mp_*`, an SDRAM controller, an arbiter, a loader, and a boot ROM.
 The plan follows the form of [snes-timing.md](snes-timing.md). Open work: [system.md](../progress/system.md).
 
@@ -84,8 +84,9 @@ Rules:
 
 Timing with an idle controller: a request taken at the end of clock c gives the first `mp_rvalid` in
 clock c+4 (the read latency, 4). The next words follow, one in each clock. A 1-word read keeps `mp_rdy` at 0 for 3 clocks.
-A 1-word write keeps it at 0 for 4 clocks: the chip takes 2 clocks after the data before the auto
-precharge. The model of step S2 checks this rule.
+A 1-word write keeps it at 0 for 3 clocks. Then the next ACTIVE comes late enough for the 2 clocks
+that the chip takes after the data, and for the precharge. The model of
+step S2 checks this rule.
 
 ### 2.3 Worst case of a ROM read in SNES mode
 
@@ -241,6 +242,10 @@ to 8 MB of the SDRAM and gives `$2180` its own address counter.
 - **S2** (2026-11-30): `tb/sdram_model.v` and `tb/tb_sdram_model.v` (`make sdram`), 8 faults
   (`make sdram-mutation`). The model takes a burst of 1 word only. It holds the data of 2048 rows.
   It asks 2 clocks between a write and its auto precharge.
+
+- **S3** (2026-11-30): `rtl/sdram_ctrl.v` and `tb/tb_sdram.v`, 10 faults. The controller waits
+  2,600 clocks after reset, then sends PRECHARGE ALL, 8 refreshes, and the mode register. An access
+  of `n` words keeps `mp_rdy` at 0 for `n + 2` clocks. No system uses the controller yet (S4).
 
 ## 6. Risks
 

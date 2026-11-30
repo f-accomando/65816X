@@ -22,7 +22,7 @@ The CPU steps C1-C6 and C7a are done. They covered phase F1 (sequential dividers
 part of F3 about internal cycles, and the first signed extensions of F8. The rest of C7 waits for
 the owner ([design/cpu-extensions.md](design/cpu-extensions.md)). Phases F1b and F3 are done
 (2026-11-30): the SNES timing and the accelerated mode ([design/snes-timing.md](design/snes-timing.md)).
-The system reaches 26.38 MHz on the chip.
+The system reaches 27.52 MHz on the chip.
 The video output of steps P13 and P14 of the PPU plan works in the simulation and passes place and
 route. No monitor has shown it.
 

@@ -82,7 +82,7 @@ module snes_plus_top (
     .regs_rdata(rd_cpu), .regs_hit(hit_cpu),
     .dbg_pc(dbg_pc), .dbg_a(dbg_a), .dbg_x(dbg_x), .dbg_y(dbg_y), .dbg_illegal(dbg_illegal)
   );
-  cart_map u_cart (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .rom_mask(rom_mask), .rdata(rd_rom), .valid(mem_valid),
+  cart_map u_cart (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .fast(ext_fast), .rom_mask(rom_mask), .rdata(rd_rom), .valid(mem_valid),
                    .pending(mem_pending), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
                    .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata));
   wire running_snes = !rst && !ext_fast;

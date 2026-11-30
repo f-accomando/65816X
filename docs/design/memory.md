@@ -1,6 +1,6 @@
 # Real memory: plan of phase F4
 
-Status: steps S1 to S6 done; the other steps are not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
+Status: steps S1 to S6 and S8 done; S7 and S9 are not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
 ULX3S. It adds the memory port `mp_*`, an SDRAM controller, an arbiter, a loader, and a boot ROM.
 The plan follows the form of [snes-timing.md](snes-timing.md). Open work: [system.md](../progress/system.md).
 
@@ -135,10 +135,11 @@ master clock, 9 clocks or more later. The byte arrives in clock 4.
 
 ### 2.5 Accelerated mode
 
-`bus_wait` is allowed. A ROM read takes 6 clocks instead of 3: `mp_rvalid` in clock 4, the core in
-clock 5. A write takes 3 clocks if the port is ready. A refresh can add 2 clocks. The loop of
-`tb/tb_speed.v` gives 11,912 passes in one picture today (measured). With the SDRAM it gives about
-7,000 (estimate). Step S8 adds a read buffer of 8 words for code reads. A hit then takes 3 clocks.
+`bus_wait` is allowed. Without a buffer, a ROM read takes 6 clocks instead of 3: `mp_rvalid` in
+clock 4, the core in clock 5. A write takes 3 clocks if the port is ready. A refresh can add 2
+clocks. The loop of `tb/tb_speed.v` gave 11,912 passes in one picture before the memory port, and
+7,445 with it (measured). Step S8 adds a read buffer of 8 words. With it, a word of the buffer takes
+3 clocks and a miss takes 7. The loop gives 11,911 passes (measured in the simulation).
 
 ### 2.6 The arbiter in F4
 
@@ -261,6 +262,11 @@ to 8 MB of the SDRAM and gives `$2180` its own address counter.
   size in `cart_map.v`. The system now waits for the command `G`. The command that turns the boot ROM
   off comes with S7. `make host` sends the demo ROM over the serial line, and the picture of the
   board top equals the picture of `make demo`. 8 faults. Open: step B3.
+
+- **S8** (2026-11-30): a buffer of 8 words in `rtl/cart_map.v`, one for each value of the address
+  bits 3 to 1. It looks one clock after the strobe. Thus the path of the processor
+  address does not grow. A miss takes 7 clocks in place of 6. A word of the buffer takes 3. The loop of `tb/tb_speed.v`
+  gives 11,911 passes in accelerated mode. 5 faults.
 
 ## 6. Risks
 

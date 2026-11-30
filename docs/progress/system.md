@@ -32,9 +32,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Frequency**: the system reaches 27.52 MHz, 10% above the clock of the board. The slowest path
   goes through the address unit of the processor ([VERIFICATION.md](../VERIFICATION.md), section 5).
   Cut it before large additions.
-- **Real memory (F4)**: the plan is in [memory.md](../design/memory.md). Steps S1 to S6 are done in
-  the simulation. Next steps: S7 (the boot ROM and the SD card) and S8 (the read buffer).
-  Until step S8, a read of the cartridge takes 6 clocks in accelerated mode.
+- **Real memory (F4)**: the plan is in [memory.md](../design/memory.md). Steps S1 to S6 and S8 are
+  done in the simulation. Next steps: S7 (the boot ROM and the SD card) and S9 (the documents).
 - **Benchmark of one minute** (after F4, the owner, 2026-11-30): one ROM of the project that starts by
   itself, with no controller. It reads `$5F00` to find the 65816X. On a SNES or an emulator it skips
   the enhanced tests.
@@ -45,7 +44,7 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
     part. Add the enhanced video when it exists.
   - Run the full minute on the board or on an emulator. The simulation runs a short form.
   - Write the results in [PERFORMANCE.md](../PERFORMANCE.md), section 7.
-  - Today's reference: the loop of `tb/tb_speed.v` gives 5,256 passes in SNES mode and 7,445 in
+  - Today's reference: the loop of `tb/tb_speed.v` gives 5,256 passes in SNES mode and 11,911 in
     accelerated mode in one picture.
 - **Monitor test of P14**: build commit `1196666` of `main`. It has the ROM in block memory.
 - **Memory test on the board** (step B1 of [memory.md](../design/memory.md)): the owner loads the

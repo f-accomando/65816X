@@ -92,9 +92,9 @@ module tb_speed;
     check(dut.u_wram.mem[17'h104] === 8'hA5, "the program did not end, pc", pc);
     check(illegal === 1'b0, "illegal opcode", illegal);
     check(slow > 1000, "passes in SNES mode", slow);
-    // a read of the cartridge takes 6 clocks in accelerated mode until the read buffer of step S8
-    // of phase F4 (docs/design/memory.md): the loop of this test lives in the cartridge
-    check(4 * fast >= 5 * slow, "passes in accelerated mode", fast);
+    // the loop of this test lives in the cartridge: the read buffer of step S8 of phase F4 must give
+    // it at least 90% of the 11,912 passes of a memory without wait (docs/PERFORMANCE.md)
+    check(fast >= 10720, "passes in accelerated mode", fast);
     check(pictures >= 3, "pictures", pictures);
     check(slow_lines > 200 && fast_lines > 200, "lines in each speed", slow_lines * 10000 + fast_lines);
     if (fails != 0) $fatal(1);

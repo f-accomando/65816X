@@ -18,7 +18,7 @@ Units: MB/s means millions of bytes in each second in this document.
 |---|---|---|
 | Master clock of the console, NTSC / PAL | 21.47727 / 21.28137 MHz | C |
 | System clock of the board | 25 MHz | C |
-| Highest system clock | 28.34 MHz (step S5 of phase F4) | M |
+| Highest system clock | 26.47 MHz (step S6 of phase F4) | M |
 | Pixel clock / bit clock of the video output | 25 / 125 MHz | C |
 | Target of the project | 50 to 80 MHz | E |
 | System clocks without a master clock at 25 MHz | 14% | C |
@@ -47,7 +47,8 @@ Units: MB/s means millions of bytes in each second in this document.
 | SNES mode, fast / slow / serial ports | 6 / 8 / 12 master clocks | 3.58 / 2.68 / 1.79 million | C |
 | SNES mode, memory refresh | 40 of 1,364 master clocks stop | 2.9% less | C |
 | Accelerated, no access to the cartridge | 3 | 8.33 million | C |
-| Accelerated, a read of the cartridge | 6 | 4.17 million | C |
+| Accelerated, a read of the cartridge in the read buffer | 3 | 8.33 million | C |
+| Accelerated, a read of the cartridge that misses the buffer | 7 | 3.57 million | C |
 | The core without added waits | 2 | 12.5 million at 25 MHz | C |
 | The same at 28.34 / 42.95 / 50 MHz | 2 | 14.2 / 21.5 / 25 million | C |
 
@@ -86,13 +87,13 @@ Units: MB/s means millions of bytes in each second in this document.
 | Bottleneck of the original | In the 65816X | Potential not used |
 |---|---|---|
 | 3.58 MHz at most, often 2.68 | passed in accelerated mode | 2 clocks for each cycle in place of 3; `$5F02` has no effect yet |
-| Slow ROM | 6 clocks for a read in accelerated mode | read buffer (step S8 of phase F4), then a cache |
+| Slow ROM | a read buffer of 16 bytes gives 3 clocks to a loop; a miss takes 7 | a larger cache, bursts, prefetch |
 | Slow multiply and divide | solved with `WDM` | R0-R7, DOT3, CROSS3 (approved, not built) |
 | 8-bit data | no change | a read of the SDRAM brings 16 bits and uses 8 |
 | No prefetch, no cache | no change | prefetch of 3 stages, 4 KB instruction cache |
 | DMA at 8 master clocks for each byte | no change, also in accelerated mode | copy engines (plan only) |
 | Memory refresh | none in accelerated mode | - |
-| System clock | 25 MHz | 28.34 MHz measured; 50 to 80 MHz is far |
+| System clock | 25 MHz | 26.47 MHz measured; 50 to 80 MHz is far |
 
 ### Video
 
@@ -123,7 +124,7 @@ yosys 0.52 here are "equivalent LUT4" (see [VERIFICATION.md](VERIFICATION.md), s
 | Host port and serial line | - | about 440 | M, difference of two builds at step S6 |
 | Audio: SPC700 and DSP | 7,000 | - | E |
 | Memories, cartridge, SDRAM controller | 2,600 | - | E; to measure |
-| **Total** | **about 26,500 (32%)** | board top today: 12,001 | E / M |
+| **Total** | **about 26,500 (32%)** | board top today: 11,967 | E / M |
 
 ### Additions of the enhanced machine
 
@@ -147,7 +148,7 @@ The sources of the estimates are [VARIANTS.md](VARIANTS.md) and
 
 | Step | Target | Compare with |
 |---|---|---|
-| S8 of phase F4, read buffer | the loop of `tb/tb_speed.v` gives 10,700 passes or more in accelerated mode (90% of 11,912) | 7,445 today |
+| S8 of phase F4, read buffer | the loop of `tb/tb_speed.v` gives 10,720 passes or more in accelerated mode (90% of 11,912) | reached: 11,911 |
 | R0-R7 and DOT3 | 500 to 900 LUT4 | section 4 |
 | Prefetch and cache | about 800 LUT4 and 3 blocks | section 4 |
 | Each step | system clock above 25 MHz | section 6 |
@@ -166,6 +167,7 @@ Place and route of the board top in the CI (yosys 0.33, nextpnr 0.6). "Logic" is
 | F4, S3, SDRAM controller | 46419502819 | 27.81 | 318 | 17,687 | 3,321 | 134 | 3 |
 | F4, S4, system with the controller | 46432981832 | 28.43 | 357 | 17,398 | 3,321 | 134 | 3 |
 | F4, S5, SDRAM on the board | 46448543334 | 28.34 | 228 | 16,540 | 3,463 | 105 | 3 |
+| F4, S6, host port | 46468453366 | 26.47 | 227 | 17,011 | 3,617 | 105 | 3 |
 
 The first run of step P14 gave 22.90 MHz. The decode table of the processor then moved into logic.
 Changes of a few MHz also come from the placement.
@@ -177,6 +179,7 @@ Loop of `tb/tb_speed.v`, passes in one picture:
 | F3, S5 | 5,414 | 11,912 |
 | F3, S8, with the memory refresh | 5,256 | 11,912 |
 | F4, S1, memory of 4 clocks of latency | 5,256 | 7,445 |
+| F4, S8, read buffer of 16 bytes | 5,256 | 11,911 |
 
 ## 7. Benchmark of one minute
 

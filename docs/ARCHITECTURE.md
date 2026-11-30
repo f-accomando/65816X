@@ -47,6 +47,10 @@ of block memory, answers 4 clocks later, as the SDRAM controller will do.
 - In the clock of `valid`, only the byte of the cartridge is on the read bus.
 - A request that the memory does not take waits in `cart_map.v`.
 - In SNES mode, each cycle keeps its length: the byte arrives before the shortest cycle ends.
+- In accelerated mode, `cart_map.v` keeps the last words in a buffer of 8 places, chosen by the
+  address bits 3 to 1. It looks there one clock after the strobe. A word of the buffer gives `valid`
+  in that clock: the read takes 3 clocks. Else the request goes out then: the read takes 7 clocks.
+- The SNES mode does not use the buffer. The reset of the system empties it.
 
 ### Behind the port: sys_mem
 
@@ -218,7 +222,8 @@ in one clock. The times of the HDMA are in the section "HDMA".
 In accelerated mode (`$5F01` = 1 or 2, output `accelerated` of `ext_regs.v`) a cycle takes 3 clocks,
 whatever `mce` does. Only an access to `$2100-$21FF` or `$4000-$43FF` of banks `$00-$3F` and
 `$80-$BF` keeps its length in master clocks. The unit takes the mode in phase 0. A read of the
-cartridge takes 6 clocks: its byte arrives in the fifth one. Step S8 of phase F4 adds a read buffer.
+cartridge takes 3 clocks when the read buffer holds its word, and 7 clocks else (section "Memory
+port").
 
 ## Memory refresh
 

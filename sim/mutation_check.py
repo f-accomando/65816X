@@ -921,14 +921,20 @@ SDRAM_MUTANTS = [
 
 # faults that the test of the cartridge port must find (make cart-mutation, needs iverilog)
 CART_MUTANTS = [
-    ('cart_map', "assign pending = want || taken;", "assign pending = taken;",
+    ('cart_map', "assign pending = want || taken || missed;", "assign pending = taken || missed;",
      "a request that waits does not hold the processor"),
-    ('cart_map', "wire [21:0] asked = want ? held : place;", "wire [21:0] asked = place;",
+    ('cart_map', "assign pending = want || taken || missed;", "assign pending = want || taken;",
+     "a miss of the buffer does not hold the processor"),
+    ('cart_map', "wire [21:0] asked = (want || looking) ? held : place;", "wire [21:0] asked = place;",
      "a request that waits follows the address bus"),
+    ('cart_map', "taken <= 1'b0; looking <= 1'b0; full <= 8'h00;", "taken <= 1'b0; looking <= 1'b0;",
+     "the buffer keeps old words after a reset"),
+    ('cart_map', "looking <= start && fast;", "looking <= start;", "the buffer works in SNES mode"),
+    ('cart_map', "(tag[slot] == held[21:4])", "1'b1", "the buffer gives the word of another place"),
     ('cart_map', "{addr[22:16], addr[14:0]} & rom_mask;", "{addr[22:16], addr[14:0]};",
      "the size of the ROM has no effect"),
     ('cart_map', "want <= mp_req && !mp_rdy;", "want <= 1'b0;", "a request that the memory did not take is lost"),
-    ('cart_map', "held[0] ? mp_rdata[15:8] : mp_rdata[7:0]", "held[0] ? mp_rdata[7:0] : mp_rdata[15:8]",
+    ('cart_map', "held[0] ? given[15:8] : given[7:0]", "held[0] ? given[7:0] : given[15:8]",
      "the two bytes of a word change places"),
     ('cart_map', "wire start = rd && hit;", "wire start = rd;", "reads outside the ROM ask the memory"),
     ('mp_bram', "assign mp_rvalid = busy && (n == latency);", "assign mp_rvalid = busy && (n == 3'd4);",

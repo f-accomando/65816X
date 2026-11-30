@@ -7,9 +7,10 @@ Each line of the log: "<address> <vda> <vpa> <memsel> <fast> <pulses> <clocks> <
 address in hexadecimal. "pulses" counts the master clocks of the cycle, "clocks" the clocks of the
 circuit, "end" is 1 if the last clock holds a master clock, and "read" is 1 for a read. In
 accelerated mode (fast = 1) a cycle takes 3 clocks, except an access to the video and I/O chips,
-which keeps its master clocks, and a read of the cartridge, which takes 6 clocks: the memory answers
-in the fifth one (docs/design/memory.md, section 2.5). A line without "read" is no read of a
-cartridge. With the SDRAM (--sdram), a refresh can make such a read wait: up to 2 clocks more.
+which keeps its master clocks, and a read of the cartridge that misses the read buffer, which takes
+7 clocks: the request goes out one clock after the strobe (docs/design/memory.md, section 2.5). A
+read that the buffer holds takes 3 clocks. A line without "read" is no read of a cartridge. With
+the SDRAM (--sdram), a refresh can make a miss wait: up to 2 clocks more.
 The program fails if a cycle has another length, or if the log is empty. With --regions it also
 fails if one region, one kind of cycle, one value of MEMSEL, or one speed of the accelerated mode
 never appears."""
@@ -26,8 +27,8 @@ SYSTEM = [
 ]
 IO_CLOCKS = 6                           # a cycle without a memory access
 QUICK_CLOCKS = 3                        # clocks of the circuit in accelerated mode
-CARTRIDGE_CLOCKS = 6                    # the same for a read of the cartridge
-REFRESH_CLOCKS = 2                      # what a refresh of the SDRAM can add to it
+MISS_CLOCKS = 7                         # the same for a read of the cartridge that misses the buffer
+REFRESH_CLOCKS = 2                      # what a refresh of the SDRAM can add to a miss
 WINDOWS = ((0x2100, 0x21FF), (0x4000, 0x43FF))   # of the system banks: the video and I/O chips
 
 
@@ -79,10 +80,12 @@ def check_line(line, sdram=False):
     vda, vpa, memsel, fast, pulses, clocks, end = (int(value) for value in fields[1:8])
     read = len(fields) > 8 and int(fields[8]) == 1
     if fast and not keeps_time(address, vda, vpa):
-        expected = CARTRIDGE_CLOCKS if read and cartridge(address) else QUICK_CLOCKS
-        slack = REFRESH_CLOCKS if sdram and expected == CARTRIDGE_CLOCKS else 0
-        right = expected <= clocks <= expected + slack
-        want = "%d clocks" % expected
+        right = clocks == QUICK_CLOCKS
+        want = "%d clocks" % QUICK_CLOCKS
+        if read and cartridge(address):
+            slack = REFRESH_CLOCKS if sdram else 0
+            right = right or MISS_CLOCKS <= clocks <= MISS_CLOCKS + slack
+            want = "%d clocks, or %d" % (QUICK_CLOCKS, MISS_CLOCKS)
         kind = ('quick',)
     else:
         right = pulses == length(address, vda, vpa, memsel) and end == 1

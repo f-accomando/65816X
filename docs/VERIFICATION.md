@@ -34,7 +34,7 @@
 | `make video-mutation` | inserts faults in the video output; fails if `make video` misses even one | iverilog |
 | `make host` | the host port: its commands and random blocks with the SDRAM and its model (`tb/tb_host.v`, uneven serial edges); the program of the computer against a board written in Python (`sim/host_load_test.py`); the demo ROM from the serial line to the picture of the board top (`tb/tb_load.v`) | iverilog, Python 3 |
 | `make host-mutation` | inserts faults in the serial parts and the host port; fails if `tb/tb_host.v` misses even one | iverilog |
-| `make cart` | the cartridge behind the memory port (`tb/tb_cart.v`): 20,000 random reads while the memory takes requests at random and changes its latency from 3 to 7 | iverilog |
+| `make cart` | the cartridge behind the memory port (`tb/tb_cart.v`): 40,000 random reads, mostly near the one before, while the memory takes requests at random and changes its latency from 3 to 7; in accelerated mode against a copy of the read buffer; resets that change the memory | iverilog |
 | `make cart-mutation` | inserts faults in the port; fails if `make cart` misses even one | iverilog |
 | `make sdram` | the model of the SDRAM (`tb/sdram_model.v`) against directed sequences (`tb/tb_sdram_model.v`): good ones give no error and the data; each wrong one gives its rule. Then the controller with the model (`tb/tb_sdram.v`): random requests of 1 to 16 words with byte masks, 200,000 for 32 MB (`SDRAM_OPS=<n>`) and 40,000 for 64 MB; each word, its clock, the pins, and the refreshes, free and in the windows of SNES mode. Then the arbiter (`tb/tb_mp_arb.v`) and the memory test of the board (`tb/tb_bist.v`): chips of 32 and 64 MB, and a chip with a changed bit | iverilog |
 | `make sdram-mutation` | inserts faults in the model of the SDRAM, the controller, the arbiter, and the system with the SDRAM; fails if their tests miss even one | iverilog |
@@ -183,7 +183,7 @@ Older results are in the git history of this file.
 | `make iverilog` | 106/106; 0 of 1,161 processor cycles with a wrong length |
 | `make unit` | 0 differences: 28,123 accesses to the WRAM port and 20,000 operations of the `WDM` unit; the video timing passes; the PPU registers: 0 differences in 30,000 accesses; the master clock enable passes: 17,182 pulses in 20,000 clocks of the board |
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
-| `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,330 clocks; the speed test counts 5,256 passes in SNES mode and 7,445 in accelerated mode (11,912 before the memory port), 487 memory refreshes in 487 lines in SNES mode and none in 523 lines in accelerated mode, and 0 of 298,841 cycles have a wrong length |
+| `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,330 clocks; the speed test counts 5,256 passes in SNES mode and 11,911 in accelerated mode, with the read buffer (7,445 without it), 487 memory refreshes in 487 lines in SNES mode and none in 523 lines in accelerated mode, and 0 of 298,841 cycles have a wrong length |
 | `make cpu-mutation` | 69 of 69 faults found: 33 of the core, 28 of the interrupts of the system, 8 of the master clock enable |
 | `make ppu` | 373 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 17 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 21 directed and 50 random; screen settings: 18 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
 | `make cpu-timing` | 0 wrong lengths: 245,760 cycles of the bus unit alone, and 154,845 cycles of the core on 10,240 vectors in 3 modes |
@@ -194,8 +194,8 @@ Older results are in the git history of this file.
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 3 of 3 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
-| `make cart` | 20,000 reads of the ROM and 4,671 other reads pass, with ROM sizes of 32 KB to 4 MB (2 s) |
-| `make cart-mutation` | 8 of 8 faults found |
+| `make cart` | 40,000 reads of the ROM (4,222 from the buffer) and 9,611 other reads pass (9 s) |
+| `make cart-mutation` | 12 of 12 faults found (77 s) |
 | `make host` | the three parts pass; the demo ROM goes over the serial line in 3,919 bytes and gives its picture (145 s) |
 | `make host-mutation` | 8 of 8 faults found (355 s) |
 | `make sdram` | 29 checks of the model pass; the controller passes 200,000 requests for 32 MB and 40,000 for 64 MB (45 s) |

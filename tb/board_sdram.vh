@@ -16,6 +16,11 @@
     .clk(sdram_clk), .cke(sdram_cke), .cs_n(sdram_csn), .ras_n(sdram_rasn), .cas_n(sdram_casn),
     .we_n(sdram_wen), .ba(sdram_ba), .a(sdram_a), .dqm(sdram_dqm), .dq(sdram_d));
 
+  // the switch and the SD card: off and without a card, unless the bench changes them
+  reg board_switch = 1'b0;
+  wire card_clk, card_mosi, card_cs_n, card_miso;
+  pullup (card_miso);
+
   reg [7:0] board_image [0:65535];
   integer board_word;
   initial begin
@@ -39,4 +44,5 @@
   endtask
 `define BOARD_PINS .sdram_clk(sdram_clk), .sdram_cke(sdram_cke), .sdram_csn(sdram_csn), \
     .sdram_rasn(sdram_rasn), .sdram_casn(sdram_casn), .sdram_wen(sdram_wen), .sdram_ba(sdram_ba), \
-    .sdram_a(sdram_a), .sdram_dqm(sdram_dqm), .sdram_d(sdram_d)
+    .sdram_a(sdram_a), .sdram_dqm(sdram_dqm), .sdram_d(sdram_d), .sw_boot(board_switch), \
+    .card_clk(card_clk), .card_mosi(card_mosi), .card_cs_n(card_cs_n), .card_miso(card_miso)

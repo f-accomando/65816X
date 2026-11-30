@@ -53,7 +53,13 @@ module snes_plus_top (
   input uart_in,
   output uart_out,
   input [2:0] test_status,      // {the SDRAM holds 64 MB, its test passed, its test is over}
-  output host_run               // 1 = the system may run
+  output host_run,              // 1 = the system may run
+  // the start from an SD card (boot_unit.v): "autoboot" holds from the end of mem_rst
+  input autoboot,
+  output card_clk,
+  output card_mosi,
+  output card_cs_n,
+  input card_miso
 );
   wire [23:0] bus_addr;
   wire bus_rd, bus_wr;
@@ -65,6 +71,12 @@ module snes_plus_top (
   wire vblank, hblank, tick, hv_gate;
   wire [10:0] hclk;
   wire [8:0] vcnt;
+
+  // the boot ROM, the SD card, and the write port of the cartridge memory
+  wire boot, boot_on, boot_sized, w_req, w_rdy;
+  wire [21:0] boot_mask, host_mask;
+  wire [22:0] w_addr;
+  wire [7:0] w_data, rd_boot;
 
   // the cartridge behind the memory port
   wire mem_pending, mem_valid, mp_req, mp_rdy, mp_rvalid;
@@ -82,17 +94,20 @@ module snes_plus_top (
     .regs_rdata(rd_cpu), .regs_hit(hit_cpu),
     .dbg_pc(dbg_pc), .dbg_a(dbg_a), .dbg_x(dbg_x), .dbg_y(dbg_y), .dbg_illegal(dbg_illegal)
   );
-  cart_map u_cart (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .fast(ext_fast), .rom_mask(rom_mask), .rdata(rd_rom), .valid(mem_valid),
+  // while the boot ROM is on, the cartridge rests: the memory port is free for the write port
+  assign rom_mask = boot_sized ? boot_mask : host_mask;
+  cart_map u_cart (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd && !boot_on), .fast(ext_fast), .rom_mask(rom_mask), .rdata(rd_rom), .valid(mem_valid),
                    .pending(mem_pending), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
                    .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata));
-  wire running_snes = !rst && !ext_fast;
+  wire running_snes = !rst && !ext_fast && !boot_on;
   sys_mem u_mem (
     .clk(clk), .rst(rst), .mem_rst(mem_rst), .running_snes(running_snes), .window(ref_window),
     .c_req(mp_req), .c_addr(mp_addr), .c_rdy(mp_rdy), .c_rvalid(mp_rvalid), .c_rdata(mp_rdata),
     .ready(mem_ready), .t_col10(mt_col10), .t_req(mt_req), .t_we(mt_we), .t_addr(mt_addr),
     .t_len(mt_len), .t_be(mt_be), .t_wdata(mt_wdata), .t_rdy(mt_rdy), .t_wnext(mt_wnext),
     .t_rvalid(mt_rvalid), .uart_in(uart_in), .uart_out(uart_out), .test_status(test_status),
-    .host_run(host_run), .rom_mask(rom_mask), .sd_cke(sd_cke), .sd_csn(sd_csn), .sd_rasn(sd_rasn), .sd_casn(sd_casn),
+    .host_run(host_run), .rom_mask(host_mask), .autoboot(autoboot), .boot(boot),
+    .w_req(w_req), .w_addr(w_addr), .w_data(w_data), .w_rdy(w_rdy), .sd_cke(sd_cke), .sd_csn(sd_csn), .sd_rasn(sd_rasn), .sd_casn(sd_casn),
     .sd_wen(sd_wen), .sd_ba(sd_ba), .sd_a(sd_a), .sd_dqm(sd_dqm), .sd_dq_o(sd_dq_o),
     .sd_dq_oe(sd_dq_oe), .sd_dq_i(sd_dq_i));
   wram u_wram (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_wram), .hit(hit_wram));
@@ -107,6 +122,11 @@ module snes_plus_top (
   apu_stub u_apu (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_apu), .hit(hit_apu));
   ext_regs u_ext (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ext), .hit(hit_ext), .mode(ext_mode), .speed(ext_speed), .enhanced(ext_enhanced), .accelerated(ext_fast));
 
+  boot_unit u_boot (.clk(clk), .rst(rst), .boot(boot), .addr(bus_addr), .wr(bus_wr), .wdata(bus_wdata),
+    .rdata(rd_boot), .boot_on(boot_on), .sized(boot_sized), .size_mask(boot_mask), .w_req(w_req),
+    .w_addr(w_addr), .w_data(w_data), .w_rdy(w_rdy), .card_clk(card_clk), .card_mosi(card_mosi),
+    .card_cs_n(card_cs_n), .card_miso(card_miso));
+
   reg q_wram, q_ppu, q_apu, q_cpu, q_ext;
   always @(posedge clk) begin
     q_wram <= hit_wram; q_ppu <= hit_ppu;
@@ -116,7 +136,7 @@ module snes_plus_top (
   // The byte of the cartridge comes in the clk of mem_valid, some clocks after the read. The address
   // bus can show another device then: the other devices must not add their bits to it.
   wire [7:0] devices = (rd_wram & {8{q_wram}}) | (rd_ppu & {8{q_ppu}}) | (rd_apu & {8{q_apu}})
-                     | (rd_cpu & {8{q_cpu}}) | (rd_ext & {8{q_ext}});
+                     | (rd_cpu & {8{q_cpu}}) | (rd_ext & {8{q_ext}}) | rd_boot;
   assign bus_rdata = mem_valid ? rd_rom : devices;
   assign dbg_vblank = vblank;
   assign mt_rdata = mp_rdata;

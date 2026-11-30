@@ -32,8 +32,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Frequency**: the system reaches 27.52 MHz, 10% above the clock of the board. The slowest path
   goes through the address unit of the processor ([VERIFICATION.md](../VERIFICATION.md), section 5).
   Cut it before large additions.
-- **Real memory (F4)**: the plan is in [memory.md](../design/memory.md). Steps S1 to S6 and S8 are
-  done in the simulation. Next steps: S7 (the boot ROM and the SD card) and S9 (the documents).
+- **Real memory (F4)**: the plan is in [memory.md](../design/memory.md). Steps S1 to S8 are done in
+  the simulation. Next step: S9 (the documents).
 - **Benchmark of one minute** (after F4, the owner, 2026-11-30): one ROM of the project that starts by
   itself, with no controller. It reads `$5F00` to find the 65816X. On a SNES or an emulator it skips
   the enhanced tests.
@@ -51,6 +51,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
   latest board top and reads the LEDs 2 to 0.
 - **ROM over USB on the board** (step B3): the owner runs `sim/host_load.py` with a ROM of the
   project and looks at the monitor.
+- **Start from an SD card on the board** (step B4): the owner puts a project ROM on a card
+  (`sim/card_image.py`). Then the owner sets switch 1 to on and looks at the monitor.
 - **Board**: write the steps to load the design (`ecppack`, `openFPGALoader` or `fujprog`). The tools
   are not part of the project yet.
 - **PPU**: the owner answered Q1 of the PPU plan. Q2-Q10 are open.

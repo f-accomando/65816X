@@ -34,15 +34,17 @@
 | `make video-mutation` | inserts faults in the video output; fails if `make video` misses even one | iverilog |
 | `make host` | the host port: its commands and random blocks with the SDRAM and its model (`tb/tb_host.v`, uneven serial edges); the program of the computer against a board written in Python (`sim/host_load_test.py`); the demo ROM from the serial line to the picture of the board top (`tb/tb_load.v`) | iverilog, Python 3 |
 | `make host-mutation` | inserts faults in the serial parts and the host port; fails if `tb/tb_host.v` misses even one | iverilog |
+| `make boot` | the start from an SD card (`tb/tb_boot.v`, `sim/boot_run.py`): the board top with the card model `tb/sd_model.v` loads the demo ROM; the memory equals the image, and the picture equals the expected one; without a card the screen is red, with a wrong image yellow | iverilog |
+| `make boot-mutation` | faults in the boot unit, the link to the card, and the program of the boot ROM: `make boot` must find each one | iverilog |
 | `make cart` | the cartridge behind the memory port (`tb/tb_cart.v`): 40,000 random reads, mostly near the one before, while the memory takes requests at random and changes its latency from 3 to 7; in accelerated mode against a copy of the read buffer; resets that change the memory | iverilog |
 | `make cart-mutation` | inserts faults in the port; fails if `make cart` misses even one | iverilog |
 | `make sdram` | the model of the SDRAM (`tb/sdram_model.v`) against directed sequences (`tb/tb_sdram_model.v`): good ones give no error and the data; each wrong one gives its rule. Then the controller with the model (`tb/tb_sdram.v`): random requests of 1 to 16 words with byte masks, 200,000 for 32 MB (`SDRAM_OPS=<n>`) and 40,000 for 64 MB; each word, its clock, the pins, and the refreshes, free and in the windows of SNES mode. Then the arbiter (`tb/tb_mp_arb.v`) and the memory test of the board (`tb/tb_bist.v`): chips of 32 and 64 MB, and a chip with a changed bit | iverilog |
 | `make sdram-mutation` | inserts faults in the model of the SDRAM, the controller, the arbiter, and the system with the SDRAM; fails if their tests miss even one | iverilog |
 | `make run ROM=<file>` | one picture of a small LoROM in `build/run/`, for information; not part of `make check` | iverilog |
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
-| `make tables` | writes the generated tables of the new CPU core | Python 3 |
-| `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt` | Python 3 |
-| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `video`, `video-mutation`, `sdram`, `sdram-mutation`, `cart`, `cart-mutation`, `host`, `host-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
+| `make tables` | writes the generated tables of the new CPU core, and the boot ROM | Python 3 |
+| `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt`, and `rtl/boot_rom.v` matches `tests/boot.asm` | Python 3 |
+| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `video`, `video-mutation`, `sdram`, `sdram-mutation`, `cart`, `cart-mutation`, `host`, `host-mutation`, `boot`, `boot-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
 
 Keep `sim/vsim.py` while the RTL needs no parameters, `generate`, or `function`.
 Do not shape the RTL for the mini simulator: the design would get worse.
@@ -120,8 +122,9 @@ Its jobs run at the same time.
 | `cpu` | `cpu`, `cpu-int`, `cpu-mutation`, `dma`, `dma-mutation` | `pagella-cpu` |
 | `video` | `video`, `video-mutation`, `pnr` | `place-and-route` |
 | `unit` | `unit`, `host`, `host-mutation`, `cpu-timing`, `bus-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
+| `boot` | `boot`, `boot-mutation` | none |
 | `ppu` (4 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-3` |
-| `ppu-mutation` (12 jobs) | `ppu-mutation`, one part in each job | none |
+| `ppu-mutation` (11 jobs) | `ppu-mutation`, one part in each job | none |
 
 Put each target of `check` in exactly one job. The job `ppu-mutation` is a matrix: the number and the
 count of its jobs give `PPU_SHARD`. To change the number of parts, change only the list `part`.
@@ -196,8 +199,10 @@ Older results are in the git history of this file.
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
 | `make cart` | 40,000 reads of the ROM (4,222 from the buffer) and 9,611 other reads pass (9 s) |
 | `make cart-mutation` | 12 of 12 faults found (77 s) |
+| `make boot` | 129 sectors in 1,894,094 clocks, the memory equals the image, the picture is right; red and yellow screens as expected (199 s) |
+| `make boot-mutation` | 13 of 13 faults found (286 s) |
 | `make host` | the three parts pass; the demo ROM goes over the serial line in 3,919 bytes and gives its picture (145 s) |
-| `make host-mutation` | 8 of 8 faults found (355 s) |
+| `make host-mutation` | 10 of 10 faults found (435 s) |
 | `make sdram` | 29 checks of the model pass; the controller passes 200,000 requests for 32 MB and 40,000 for 64 MB (45 s) |
 | `make sdram-mutation` | all faults found: 8 of the model, 10 of the controller, 4 of the arbiter, 4 of the memory test, 3 of the system with the SDRAM (214 s) |
 | `make video` | 11 modes pass; the 5 picture modes check 921,600 to 1,228,800 pixels each; 100,000 DVI symbols, 524,284 pixels at all brightnesses, 4,989 symbols on the pins, and 51,200 pixels on the pins of the board top (229 s) |
@@ -207,11 +212,11 @@ Older results are in the git history of this file.
 | `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
 | `make hdma-mutation` | 31 of 31 faults found (461 s) |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 (`make synth`) | 10920 (13% of the 85F) |
+| equivalent LUT4 (`make synth`) | 11300 (14% of the 85F) |
 | `DP16KD` | 129 (62% of the 85F); the decode table is in logic since step P14 |
 | `MULT18X18D` | 3 |
-| `TRELLIS_FF` | 2893 |
-| `TRELLIS_DPR16X4` | 74 |
+| `TRELLIS_FF` | 2999 |
+| `TRELLIS_DPR16X4` | 83 |
 
 ### Duration of the fault tests
 

@@ -8,7 +8,7 @@ RTL := $(filter %.v,$(shell cat rtl/files.f))
 # the system with the SDRAM and its model: rtl/sdram.f takes the place of the block memory
 SDRAM_RTL := $(filter-out rtl/sys_mem_bram.v,$(RTL)) $(filter %.v,$(shell cat rtl/sdram.f)) tb/sdram_model.v
 
-.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys pnr synth-ppu demo demo-mutation run cpu cpu-run cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation host host-mutation cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
+.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys pnr synth-ppu demo demo-mutation run cpu cpu-run cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation host host-mutation boot boot-mutation cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
 
 # Collaudo con il mini simulatore Python (nessuna dipendenza esterna)
 test:
@@ -215,6 +215,15 @@ host:
 host-mutation:
 	$(PY) sim/mutation_check.py --host
 
+# The start from an SD card: the boot ROM of the board loads the demo ROM from a card model and
+# shows its picture; without a card or an image it shows a colour (needs iverilog)
+boot:
+	$(PY) sim/boot_run.py
+
+# Faults in the boot ROM, its registers, and the link to the card: "make boot" must find each one
+boot-mutation:
+	$(PY) sim/mutation_check.py --boot
+
 # The video output: the picture behind the timing of the SNES, the DVI signals, and the pins of the
 # board top (needs iverilog)
 video: rom.hex
@@ -250,9 +259,11 @@ ref-public:
 # Decode and sequence tables of the new CPU core: rtl/cpu/c816_tables.txt is the only source
 tables:
 	$(PY) sim/gen_c816_tables.py
+	$(PY) sim/gen_boot_rom.py
 
 tables-check:
 	$(PY) sim/gen_c816_tables.py --check
+	$(PY) sim/gen_boot_rom.py --check
 
 # Sintesi ECP5 con yosys: conteggio reale delle celle e controllo del budget
 synth: rom.hex
@@ -287,7 +298,7 @@ manual-check:
 
 # Tutto quello che esegue la CI. The CI runs these targets in parallel jobs (.github/workflows/ci.yml).
 # The test runners start one test for each processor; SIM_JOBS=<n> sets another number.
-check: tables-check test mutation iverilog unit cpu cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation host host-mutation cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
+check: tables-check test mutation iverilog unit cpu cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation host host-mutation boot boot-mutation cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
 
 clean:
 	rm -rf build rom.hex

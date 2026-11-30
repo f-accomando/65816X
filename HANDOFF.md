@@ -85,6 +85,8 @@ project did not fit in either FPGA.
 12. **CPU extensions** (2026-11-30): registers R0-R7, DOT3, and CROSS3 as in
     `docs/design/cpu-extensions.md`, section 3.
 13. **No 32-bit mode for now** (2026-11-30). R0-R7 give 32-bit data.
+14. **Board** (2026-11-30): keep the ULX3S with the 85F. The Sipeed Tang Console 138K was considered
+    and is not used.
 
 ## 4. Proposals of the user (from ChatGPT chats) and results
 

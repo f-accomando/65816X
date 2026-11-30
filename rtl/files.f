@@ -35,4 +35,7 @@ rtl/cart_map.v
 rtl/mp_bram.v
 rtl/sys_mem_bram.v
 rtl/ext_regs.v
+rtl/spi_sd.v
+rtl/boot_rom.v
+rtl/boot_unit.v
 rtl/snes_plus_top.v

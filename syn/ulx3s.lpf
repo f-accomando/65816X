@@ -126,3 +126,18 @@ IOBUF PORT "led[4]" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
 IOBUF PORT "led[5]" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
 IOBUF PORT "led[6]" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
 IOBUF PORT "led[7]" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+
+# Switch 1: on = start from the SD card.
+LOCATE COMP "sw_boot" SITE "E8";
+IOBUF PORT "sw_boot" PULLMODE=DOWN IO_TYPE=LVCMOS33 DRIVE=4;
+
+# The SD card in its SPI mode: clock, CMD (data to the card), DAT3 (selection), DAT0 (data from the
+# card). The pins go to the second processor of the board too: it must leave them free.
+LOCATE COMP "card_clk" SITE "H2";
+LOCATE COMP "card_mosi" SITE "J1";
+LOCATE COMP "card_cs_n" SITE "K2";
+LOCATE COMP "card_miso" SITE "J3";
+IOBUF PORT "card_clk" PULLMODE=UP IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "card_mosi" PULLMODE=UP IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "card_cs_n" PULLMODE=UP IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "card_miso" PULLMODE=UP IO_TYPE=LVCMOS33 DRIVE=4;

@@ -11,6 +11,8 @@
 //   'R' a2 a1 a0 n       reads n + 1 bytes: the bytes
 // 'W' and 'R' while the system runs give 'E'; 'W' takes its bytes first. Another command gives '?'.
 // A command that waits for a byte for 2^23 clocks (a third of a second at 25 MHz) ends.
+// With "autoboot", the system runs from the start, with the boot ROM (boot_unit.v), until the
+// first 'S' or 'G' of the computer: from then on the computer decides, without the boot ROM.
 module host_port (
   input clk,
   input rst,
@@ -18,7 +20,9 @@ module host_port (
   input line_in,
   output line_out,
   input [2:0] test,             // {the chip holds 64 MB, the test passed, the test is over}
-  output reg run,               // 1 = the system runs
+  input autoboot,               // start from the SD card: a register that holds after rst
+  output run,                   // 1 = the system runs
+  output boot,                  // 1 = it starts with the boot ROM
   output reg [21:0] rom_mask,   // the last byte of the ROM
   // the memory port: one word at a time
   output reg req,
@@ -43,6 +47,10 @@ module host_port (
                 .line(line_out));
 
   reg [3:0] state;
+  reg started;                  // the state that the computer gave last: 1 = run
+  reg touched;                  // the computer sent 'S' or 'G'
+  assign run = touched ? started : autoboot;
+  assign boot = autoboot && !touched;
   reg reading;                  // the command under way is 'R', else 'W'
   reg [1:0] n_address;          // bytes of the address that came
   reg [23:0] place;             // the byte address
@@ -62,7 +70,7 @@ module host_port (
   always @(posedge clk) begin
     send <= 1'b0;
     if (rst) begin
-      state <= S_COMMAND; run <= 1'b0; rom_mask <= 22'h00FFFF; req <= 1'b0; we <= 1'b0; reading <= 1'b0;
+      state <= S_COMMAND; started <= 1'b0; touched <= 1'b0; rom_mask <= 22'h00FFFF; req <= 1'b0; we <= 1'b0; reading <= 1'b0;
       n_address <= 2'd0; place <= 24'd0; left <= 8'd0; held <= 8'd0; refuse <= 1'b0; quiet <= 23'd0;
       byte_out <= 8'd0; waiting <= 1'b0;
     end else begin
@@ -74,8 +82,8 @@ module host_port (
           refuse <= run;
           case (byte_in)
             "I": begin byte_out <= "K"; state <= S_STATUS; end
-            "S": begin run <= 1'b0; byte_out <= "K"; state <= S_REPLY; end
-            "G": begin run <= 1'b1; byte_out <= "K"; state <= S_REPLY; end
+            "S": begin started <= 1'b0; touched <= 1'b1; byte_out <= "K"; state <= S_REPLY; end
+            "G": begin started <= 1'b1; touched <= 1'b1; byte_out <= "K"; state <= S_REPLY; end
             "M": state <= S_SIZE;
             "W", "R": state <= S_ADDRESS;
             default: begin byte_out <= "?"; state <= S_REPLY; end

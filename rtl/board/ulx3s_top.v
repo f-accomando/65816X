@@ -3,6 +3,10 @@
 // the HDMI connector as DVI signals of 640 x 480 (rtl/video/). It has no controllers. After the
 // start, a test of the SDRAM runs (sdram_bist.v). Then a computer loads a ROM through the USB serial
 // port and starts the system (sim/host_load.py, rtl/host_port.v).
+// With switch 1 of the board on at the power-up, the system starts at once from the SD card: the
+// boot ROM reads the ROM into the SDRAM (rtl/boot_unit.v, tests/boot.asm). A computer on the USB
+// serial port can still stop it and load another ROM.
+//   sw_boot  switch 1: on = start from the SD card (read at the power-up)
 //   btn1     reset while it is pressed
 //   led 7    an unknown instruction
 //   led 6    the vertical blank
@@ -30,6 +34,11 @@ module ulx3s_top (
   inout [15:0] sdram_d,
   input ftdi_txd,               // the USB serial port: from the computer
   output ftdi_rxd,              // to the computer
+  input sw_boot,
+  output card_clk,              // the SD card in its SPI mode: clock, data to the card,
+  output card_mosi,             // selection, data from the card
+  output card_cs_n,
+  input card_miso,
   output wifi_gpio0
 );
   // high: the second processor of the board does not take the board over
@@ -49,6 +58,13 @@ module ulx3s_top (
   reg [7:0] power = 8'd0;
   always @(posedge clk_25mhz) if (!power[7]) power <= power + 8'd1;
   wire mem_rst = !power[7];
+  // the switch of the start from the card, held from the end of the reset of the memory
+  reg [1:0] turned = 2'b00;
+  reg autoboot = 1'b0;
+  always @(posedge clk_25mhz) begin
+    turned <= {turned[0], sw_boot};
+    if (mem_rst) autoboot <= turned[1];
+  end
   // the system starts when the test of the memory is over
   wire bist_done, bist_pass, bist_wide;
   wire host_run;
@@ -96,7 +112,8 @@ module ulx3s_top (
     .mt_we(mt_we), .mt_addr(mt_addr), .mt_len(mt_len), .mt_be(mt_be), .mt_wdata(mt_wdata),
     .mt_rdy(mt_rdy), .mt_wnext(mt_wnext), .mt_rvalid(mt_rvalid), .mt_rdata(mt_rdata),
     .uart_in(ftdi_txd), .uart_out(ftdi_rxd), .test_status({bist_wide, bist_pass, bist_done}),
-    .host_run(host_run), .clk(clk_25mhz), .rst(sys_rst), .mce(mce), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y), .dbg_vblank(vblank),
+    .host_run(host_run), .autoboot(autoboot), .card_clk(card_clk),
+    .card_mosi(card_mosi), .card_cs_n(card_cs_n), .card_miso(card_miso), .clk(clk_25mhz), .rst(sys_rst), .mce(mce), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y), .dbg_vblank(vblank),
     .dbg_illegal(illegal), .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even),
     .pix_odd(pix_odd), .pix_hires(pix_hires), .bright(bright), .vid_frame_start(frame_start),
     .vid_field(field), .vid_interlace(interlace), .vid_overscan(overscan)

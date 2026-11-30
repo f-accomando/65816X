@@ -1,7 +1,8 @@
 // tb_host.v - the port of the computer (rtl/host_port.v) with the arbiter, the controller, and the
 // model of the SDRAM. The bench is the computer: it sends bytes on the serial line and takes the
 // answers. It checks each command, blocks of random bytes at random addresses against a copy and
-// against the chip, the refusals while the system runs, and a command that stops half way.
+// against the chip, the refusals while the system runs, a command that stops half way, and a start
+// with the boot ROM that the computer takes over.
 // The line runs at 8 clocks a bit here (25 on the board), and each edge that the computer sends
 // comes up to 2 clocks early or late, as with a clock that is not exact.
 `timescale 1ns/1ps
@@ -10,13 +11,14 @@ module tb_host;
   reg clk = 1'b0;
   always #20 clk = ~clk;                       // 25 MHz
   reg rst = 1'b1, line = 1'b1;
-  wire back, run, req, we, rdy, rvalid, ready;
+  reg autoboot = 1'b0;
+  wire back, run, boot, req, we, rdy, rvalid, ready;
   wire [21:0] rom_mask;
   wire [24:0] addr;
   wire [1:0] be;
   wire [15:0] wdata, rdata;
   host_port dut (.clk(clk), .rst(rst), .divider(BIT[7:0]), .line_in(line), .line_out(back), .test(3'b011),
-                 .run(run), .rom_mask(rom_mask), .req(req), .we(we), .addr(addr), .be(be), .wdata(wdata),
+                 .autoboot(autoboot), .run(run), .boot(boot), .rom_mask(rom_mask), .req(req), .we(we), .addr(addr), .be(be), .wdata(wdata),
                  .rdy(rdy), .rvalid(rvalid), .rdata(rdata));
 
   wire mp_req, mp_we, mp_rdy, mp_wnext, mp_rvalid;
@@ -128,7 +130,7 @@ module tb_host;
     repeat (10) @(posedge clk);
     rst = 1'b0;
     while (ready !== 1'b1) @(posedge clk);
-    check(run === 1'b0 && rom_mask === 22'h00FFFF, "the state after reset", rom_mask);
+    check(run === 1'b0 && boot === 1'b0 && rom_mask === 22'h00FFFF, "the state after reset", rom_mask);
     put("I"); answer("K", "I"); answer({4'h0, 1'b0, 3'b011}, "the status"); answer(8'd1, "the version");
     put("x"); answer("?", "an unknown command");
     for (i = 0; i < 8; i = i + 1) begin
@@ -164,6 +166,26 @@ module tb_host;
     put("W"); put(8'h00); put(8'h00);
     repeat (9000000) @(posedge clk);
     put("I"); answer("K", "a command after a broken one"); answer({4'h0, 1'b0, 3'b011}, "the status"); answer(8'd1, "the version");
+    // a start with the boot ROM: the system runs at once, and the computer takes it over
+    autoboot = 1'b1;
+    rst = 1'b1;
+    repeat (10) @(posedge clk);
+    rst = 1'b0;
+    while (ready !== 1'b1) @(posedge clk);
+    check(run === 1'b1 && boot === 1'b1, "the system starts with the boot ROM", {run, boot});
+    put("I"); answer("K", "I"); answer({4'h0, 1'b1, 3'b011}, "the status of a start"); answer(8'd1, "the version");
+    block_head("W", 24'h000200, 1); put(8'h5A); answer("E", "a write during a start");
+    check(boot === 1'b1, "a refused command keeps the boot ROM", boot);
+    put("S"); answer("K", "S"); check(run === 1'b0 && boot === 1'b0, "the computer stops the start", {run, boot});
+    block_head("W", 24'h000200, 1); put(8'hA7); answer("K", "a write after the stop");
+    block_head("R", 24'h000200, 1); answer(8'hA7, "the byte after the stop");
+    put("G"); answer("K", "G"); check(run === 1'b1 && boot === 1'b0, "no boot ROM after 'G'", {run, boot});
+    // 'G' alone also ends the boot ROM
+    rst = 1'b1;
+    repeat (10) @(posedge clk);
+    rst = 1'b0;
+    while (ready !== 1'b1) @(posedge clk);
+    put("G"); answer("K", "G"); check(run === 1'b1 && boot === 1'b0, "'G' during a start", {run, boot});
     repeat (2000) @(posedge clk);
     check(taken == used, "no byte more than asked", taken - used);
     chip.check_refresh;

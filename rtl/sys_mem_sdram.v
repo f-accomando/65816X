@@ -3,7 +3,8 @@
 // name: a build takes one of the two files. The SDRAM starts after mem_rst, and takes about 105 us:
 // keep the system in reset until "ready". In SNES mode the controller refreshes only in "window",
 // the refresh stop of the processor; else it refreshes by itself. The host port is client 1, and
-// the memory test client 2. The host port runs at 1,000,000 baud.
+// the memory test client 2. The host port runs at 1,000,000 baud. While the boot ROM is in use,
+// client 1 is the write port of boot_unit.v; the host port then makes no access.
 module sys_mem (
   input clk,
   input rst,                    // the reset of the system: no effect here
@@ -34,6 +35,13 @@ module sys_mem (
   input [2:0] test_status,      // {the chip holds 64 MB, the test passed, the test is over}
   output host_run,              // 1 = the system may run
   output [21:0] rom_mask,
+  // the start from the SD card (boot_unit.v): its write port into the cartridge memory
+  input autoboot,
+  output boot,                  // 1 = this start uses the boot ROM
+  input w_req,
+  input [22:0] w_addr,          // byte address
+  input [7:0] w_data,
+  output w_rdy,
   // the pins of the SDRAM
   output sd_cke,
   output sd_csn,
@@ -53,20 +61,26 @@ module sys_mem (
   wire [1:0] mp_be;
   wire [15:0] mp_wdata;
   wire [7:0] host_divider = 8'd25;      // 25 MHz / 1,000,000 baud; a bench can change it
-  wire h_req, h_we, h_rdy, h_rvalid;
+  wire h_req, h_we, h_rvalid;
   wire [24:0] h_addr;
   wire [1:0] h_be;
   wire [15:0] h_wdata;
+  wire c1_rdy;
+  wire h_ready = !boot && c1_rdy;
+  assign w_rdy = boot && c1_rdy;
   host_port u_host (
     .clk(clk), .rst(mem_rst), .divider(host_divider), .line_in(uart_in), .line_out(uart_out),
-    .test(test_status), .run(host_run), .rom_mask(rom_mask), .req(h_req), .we(h_we), .addr(h_addr),
-    .be(h_be), .wdata(h_wdata), .rdy(h_rdy), .rvalid(h_rvalid), .rdata(c_rdata)
+    .test(test_status), .autoboot(autoboot), .run(host_run),
+    .boot(boot), .rom_mask(rom_mask), .req(h_req), .we(h_we), .addr(h_addr),
+    .be(h_be), .wdata(h_wdata), .rdy(h_ready), .rvalid(h_rvalid), .rdata(c_rdata)
   );
   mp_arb u_arb (
     .clk(clk), .rst(mem_rst), .only_cpu(running_snes),
     .c0_req(c_req), .c0_addr(c_addr), .c0_rdy(c_rdy), .c0_rvalid(c_rvalid),
-    .c1_req(h_req), .c1_we(h_we), .c1_addr(h_addr), .c1_len(4'd0), .c1_be(h_be), .c1_wdata(h_wdata),
-    .c1_rdy(h_rdy), .c1_wnext(), .c1_rvalid(h_rvalid),
+    .c1_req(boot ? w_req : h_req), .c1_we(boot ? 1'b1 : h_we),
+    .c1_addr(boot ? {3'b000, w_addr[22:1]} : h_addr), .c1_len(4'd0),
+    .c1_be(boot ? (w_addr[0] ? 2'b10 : 2'b01) : h_be), .c1_wdata(boot ? {w_data, w_data} : h_wdata),
+    .c1_rdy(c1_rdy), .c1_wnext(), .c1_rvalid(h_rvalid),
     .c2_req(t_req), .c2_we(t_we), .c2_addr(t_addr), .c2_len(t_len), .c2_be(t_be), .c2_wdata(t_wdata),
     .c2_rdy(t_rdy), .c2_wnext(t_wnext), .c2_rvalid(t_rvalid),
     .mp_req(mp_req), .mp_we(mp_we), .mp_addr(mp_addr), .mp_len(mp_len), .mp_be(mp_be),

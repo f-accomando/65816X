@@ -1,6 +1,6 @@
 # Real memory: plan of phase F4
 
-Status: steps S1 to S6 and S8 done; S7 and S9 are not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
+Status: steps S1 to S8 done; S9 is not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
 ULX3S. It adds the memory port `mp_*`, an SDRAM controller, an arbiter, a loader, and a boot ROM.
 The plan follows the form of [snes-timing.md](snes-timing.md). Open work: [system.md](../progress/system.md).
 
@@ -262,6 +262,14 @@ to 8 MB of the SDRAM and gives `$2180` its own address counter.
   size in `cart_map.v`. The system now waits for the command `G`. The command that turns the boot ROM
   off comes with S7. `make host` sends the demo ROM over the serial line, and the picture of the
   board top equals the picture of `make demo`. 8 faults. Open: step B3.
+
+- **S7** (2026-11-30): `rtl/boot_unit.v`, `boot_rom.v`, `spi_sd.v`, `tests/boot.asm`,
+  `tb/sd_model.v`, `sim/card_image.py`, `sim/boot_run.py`. Three choices came with this step. The
+  processor cannot write the cartridge area. Thus the boot unit has its own write port on client 1
+  of the arbiter. It also copies 512 bytes without the processor. The card holds a raw image, with no
+  file system. The program of 4 KB stays small, and a file system can come with the monitor (F8).
+  Switch 1 of the board selects the start from the card, so that the start from a computer stays as
+  it was. 13 faults. A start of 64 KB takes 1,894,094 clocks in the simulation. Open: step B4.
 
 - **S8** (2026-11-30): a buffer of 8 words in `rtl/cart_map.v`, one for each value of the address
   bits 3 to 1. It looks one clock after the strobe. Thus the path of the processor

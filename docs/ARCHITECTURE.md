@@ -10,8 +10,8 @@
                  |  +-------------+  +---------+ |   addr[23:0], rd, wr, wdata[7:0]
                  |  regs $42xx/$43xx, mul/div    |--------+--------+--------+--------+
                  +-------------------------------+        |        |        |        |
-                                                       cart_map  wram   ppu_top  apu_stub ext_regs
-                                                           | memory port mp_*
+                                                       cart_map  wram   ppu_top  apu_stub ext_regs  boot_unit
+                                                           | memory port mp_*                          | SD card
                                                        sys_mem (block memory, or the SDRAM)
 ```
 
@@ -51,6 +51,7 @@ of block memory, answers 4 clocks later, as the SDRAM controller will do.
   address bits 3 to 1. It looks there one clock after the strobe. A word of the buffer gives `valid`
   in that clock: the read takes 3 clocks. Else the request goes out then: the read takes 7 clocks.
 - The SNES mode does not use the buffer. The reset of the system empties it.
+- While the boot ROM is on, `cart_map.v` takes no read (section "Boot ROM and SD card").
 
 ### Behind the port: sys_mem
 
@@ -67,8 +68,9 @@ The module `sys_mem` has two files with the same ports. A build takes one of the
 - In SNES mode the controller refreshes only in the refresh stop of the processor, 9 times in each
   one. Else it refreshes each 7.8 us. Such a refresh can add 2 clocks to a read in accelerated mode.
 - The HDMA never meets the refresh stop: its work of a line ends long before it.
-- `mp_arb.v` gives the port to the processor, then the host port, then the memory test. While the
-  system runs in SNES mode, only the processor gets it.
+- `mp_arb.v` gives the port to the processor, then client 1, then the memory test. Client 1 is the
+  host port, or the write port of the boot unit while the boot ROM is in use. While the system runs
+  in SNES mode, only the processor gets the port.
 - `cart_map.v` takes the size of the ROM, 32 KB to 4 MB: the ROM repeats above it. A build with
   block memory has 64 KB.
 
@@ -76,7 +78,8 @@ The module `sys_mem` has two files with the same ports. A build takes one of the
 
 `rtl/host_port.v` loads a cartridge from a computer over the serial line: 1,000,000 baud, 8 bits, no
 parity (`uart_rx.v`, `uart_tx.v`). It is in `sys_mem_sdram.v`. The system stands in reset until the
-computer starts it. `sim/host_load.py` is the program of the computer.
+computer starts it. `sim/host_load.py` is the program of the computer. With the input `autoboot`, the
+system runs from the start, with the boot ROM, until the first `S` or `G` of the computer.
 
 | Command | Bytes after it | Answer |
 |---|---|---|
@@ -91,6 +94,44 @@ computer starts it. `sim/host_load.py` is the program of the computer.
   the system runs.
 - `W` and `R` give `E` while the system runs. Another command gives `?`.
 - A command that waits a third of a second for a byte ends.
+
+## Boot ROM and SD card
+
+`rtl/boot_unit.v` starts the machine without a computer. It is on when `autoboot` is 1 and no
+command of the computer came.
+
+- The boot ROM (`rtl/boot_rom.v`, 4 KB of block memory) takes the place of the cartridge at
+  `$8000-$FFFF` of bank `$00`, repeated in each 4 KB. `sim/gen_boot_rom.py` makes the file from
+  `tests/boot.asm`; `make tables-check` compares them.
+- `rtl/spi_sd.v` is the link to the card in its SPI mode: 390 kHz for the start of the card, then
+  12.5 MHz.
+- A write port puts bytes into the cartridge memory through client 1 of the arbiter. While the boot
+  ROM is on, the controller refreshes by itself.
+
+| Register | Write | Read |
+|---|---|---|
+| `$5F04` | bit 0 = 1: the boot ROM goes off until the next reset | bit 0: 1 = off |
+| `$5F05` | the size of the ROM: 32 KB shifted by 0 to 7 | 0 |
+| `$5F08` | send this byte to the card | the byte that the card sent |
+| `$5F09` | bit 0: select the card. Bit 1: fast clock | bit 7: a transfer runs |
+| `$5F10-$5F12` | the byte address in the cartridge memory | 0 |
+| `$5F13` | write this byte, and add 1 to the address | 0 |
+| `$5F14` | copy 512 bytes from the card to the memory | bit 7: the copy runs |
+
+`$5F05` and `$5F10-$5F14` work only while the boot ROM is on. While a copy runs, a program does not
+use `$5F08` and `$5F13`.
+
+The program of the boot ROM:
+
+1. Shows a blue screen and sets the accelerated mode.
+2. Starts the card: CMD0, CMD8, ACMD41, CMD58. It takes SDHC and SDXC cards.
+3. Reads sector 0: `65816X`, the version 1, and the size code of the ROM.
+4. Reads the ROM from sector 1 on, with one copy (`$5F14`) for each sector.
+5. Runs its last instructions in the WRAM: SNES mode, boot ROM off, emulation mode, and a jump
+   through the reset vector of the ROM.
+
+The screen stays red without a card that answers, yellow without an image, and magenta after a
+sector that cannot be read. `sim/card_image.py` makes the image of a card from a ROM file.
 
 ## WRAM and BRAM
 
@@ -109,7 +150,7 @@ The reference model for `make unit` is `tb/wram_ref.v`.
 | `$2180-$2183` | WRAM port (data and 17-bit address with auto-increment) |
 | `$4200-$421F` | 5A22 registers: NMITIMEN, `$4201` WRIO, timer `$4207-$420A`, mul/div, `$420B` MDMAEN, `$4210-$4212` status |
 | `$4300-$437F` | DMA and HDMA registers for each channel (`$43x0-$43xB`, `$43xF`) |
-| `$5F00-$5FFF` | **SNES+ extensions**: `$5F00` ID (`$58`), `$5F01` mode (0 SNES, 1 accelerated, 2 extended), `$5F02` speed, `$5F03` version of the CPU extensions (`$02`) |
+| `$5F00-$5FFF` | **SNES+ extensions**: `$5F00` ID (`$58`), `$5F01` mode (0 SNES, 1 accelerated, 2 extended), `$5F02` speed, `$5F03` version of the CPU extensions (`$02`), `$5F04-$5F14` boot unit (see "Boot ROM and SD card") |
 | `$8000-$FFFF` | LoROM ROM |
 
 Banks `$7E-$7F`: the full WRAM. Banks `$40-$7D` and `$C0-$FF`: ROM (only `$8000-$FFFF`).
@@ -396,6 +437,11 @@ After the start, `rtl/sdram_bist.v` tests the SDRAM while the system is in reset
 The reset button restarts the system only. The SDRAM keeps its refresh and its contents, and the
 test does not run again.
 
+With switch 1 on at the power-up, the system does not wait for the computer. It starts from the SD
+card (section "Boot ROM and SD card"). The reset button then loads the card again. A computer can
+still send `S`, load a ROM, and send `G`. The pins of the card also go to the second processor of
+the board (ESP32): its program must leave them free.
+
 | LED | Meaning |
 |---|---|
 | 7 | an unknown instruction |
@@ -407,7 +453,7 @@ test does not run again.
 | 1 | each word of the SDRAM came back |
 | 0 | the SDRAM holds 64 MB, else 32 MB |
 
-Synthesis of the board top (yosys 0.52): 12,001 equivalent LUT4, 3,617 flip-flops, 105 `DP16KD`,
+Synthesis of the board top (yosys 0.52): 12,519 equivalent LUT4, 3,723 flip-flops, 107 `DP16KD`,
 3 multipliers, 5 `ODDRX1F`, and 1 `EHXPLLL`.
 
 `rtl/board.f` lists the board sources, and `syn/ulx3s.lpf` gives the pins. `tb/ecp5_models.v` holds
@@ -442,8 +488,10 @@ models of `EHXPLLL` and `ODDRX1F` for the simulation.
   channel inside a DMA is a choice: one source gives the total only.
 - HDMA: some rules have one source, or the sources differ. The list is in
   [design/ppu-plan.md](design/ppu-plan.md), section 1.5.
-- The cartridge is LoROM: 64 KB in a build with block memory, up to 4 MB with the SDRAM and the host
-  port. It has no save memory and no extra chip.
+- The cartridge is LoROM: 64 KB in a build with block memory, and up to 4 MB with the SDRAM. There
+  it comes from the host port or from an SD card. It has no save memory and no extra chip.
+- The start from an SD card knows no file system. It takes SDHC and SDXC cards only. It was tried
+  with the model `tb/sd_model.v` only.
 - The 5A22 has no automatic controller read (`$4218-$421F`).
 - Here, a DMA from WRAM to `$2180` copies the data. On the real SNES it does not work (fix in phase F7).
 - The APU is a placeholder.

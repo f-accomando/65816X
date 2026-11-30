@@ -11,7 +11,7 @@ import os, sys, collections, itertools, shutil, subprocess
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import demo_check, dma_time, hdma_run, ppu_regs_run, ppu_run, run_tests, snes_speed, video_run
+import boot_run, demo_check, dma_time, gen_boot_rom, hdma_run, ppu_regs_run, ppu_run, run_tests, snes_speed, video_run
 
 # (modulo, testo originale, testo guasto, descrizione)
 MUTANTS = [
@@ -1000,12 +1000,77 @@ HOST_MUTANTS = [
      "if (left == 8'd1) begin byte_out <= \"K\"; state <= S_REPLY; end", "the last byte of a block is lost"),
     ('host_port', "assign be = place[0] ? 2'b10 : 2'b01;", "assign be = place[0] ? 2'b01 : 2'b10;",
      "the two bytes of a word change places"),
-    ('host_port', "\"G\": begin run <= 1'b1;", "\"G\": begin run <= 1'b0;", "the system does not start"),
+    ('host_port', "\"G\": begin started <= 1'b1;", "\"G\": begin started <= 1'b0;", "the system does not start"),
     ('host_port', "refuse <= run;", "refuse <= 1'b0;", "an access while the system runs"),
+    ('host_port', "assign boot = autoboot && !touched;", "assign boot = autoboot;",
+     "the boot ROM stays after a command of the computer"),
+    ('host_port', "\"S\": begin started <= 1'b0; touched <= 1'b1;", "\"S\": begin started <= 1'b0;",
+     "the computer cannot stop a start"),
     ('host_port', "((22'h3F8000 >> (3'd7 - byte_in[2:0])) & 22'h3F8000)", "22'h008000",
      "each ROM size is 64 KB"),
     ('host_port', "if (quiet == {23{1'b1}}) state <= S_COMMAND;", ";", "a broken command waits for ever"),
 ]
+
+
+# faults that the start from an SD card must find (make boot-mutation). A fault of the module
+# "boot" changes the program of the boot ROM, tests/boot.asm.
+BOOT_MUTANTS = [
+    ('boot_unit', "assign boot_on = boot && !off;", "assign boot_on = boot;", "the boot ROM stays on"),
+    ('boot_unit', "w_addr <= w_addr + 23'd1;", "w_addr <= w_addr;", "the address of the write port stands"),
+    ('boot_unit', "if (w_req && w_rdy) begin", "if (w_req) begin", "a byte leaves before the memory takes it"),
+    ('boot_unit', "sized <= 1'b1;", "sized <= 1'b0;", "the size of the ROM has no effect"),
+    ('boot_unit', "8'h14: left <= 10'd512;", "8'h14: left <= 10'd511;", "the copy of a sector is one byte short"),
+    ('boot_unit', "value = {copy || w_req, 7'h00};", "value = 8'h00;", "the program does not wait for the copy"),
+    ('spi_sd', "SLOW = 5'd31;", "SLOW = 5'd3;", "the card starts with a fast clock"),
+    ('spi_sd', "got <= {shift[6:0], level};", "got <= shift;", "the last bit of a byte is lost"),
+    ('sys_mem_sdram', "(w_addr[0] ? 2'b10 : 2'b01)", "(w_addr[0] ? 2'b01 : 2'b10)",
+     "the two bytes of a loaded word change places"),
+    ('snes_plus_top', ".rd(bus_rd && !boot_on),", ".rd(bus_rd),", "the cartridge answers during the start"),
+    ('boot', "LDA #$0001              ; the ROM starts", "LDA #$0000              ; the ROM starts",
+     "the sectors of the ROM are off by one"),
+    ('boot', "LDA #$0040              ; 32 KB", "LDA #$003F              ; 32 KB", "the last sector is not read"),
+    ('boot', "STA $5F01               ; the speed of the console", "STA $5F00",
+     "the ROM starts in accelerated mode"),
+]
+
+
+def run_boot():
+    root = run_tests.ROOT
+    work = os.path.join(root, 'build', 'mut', 'boot')
+    sources = video_run.sources()
+    faults = []
+    for n, mutant in enumerate(BOOT_MUTANTS):
+        folder = os.path.join(work, '%02d' % n)
+        if mutant[0] != 'boot':
+            faults.append(fault_files(sources, mutant, folder))
+            continue
+        with open(gen_boot_rom.SOURCE, encoding='utf-8') as f:
+            text = f.read()
+        if mutant[1] not in text:
+            raise SystemExit("pattern not found for the fault: " + mutant[3])
+        os.makedirs(folder, exist_ok=True)
+        copy = os.path.join(folder, 'boot_rom.v')
+        with open(copy, 'w', newline='\n') as f:
+            f.write(gen_boot_rom.module(text.replace(mutant[1], mutant[2], 1)))
+        faults.append(([copy if run_tests.module_name(p) == 'boot_rom' else p for p in sources], folder))
+
+    def fails(item):
+        files, folder = item
+        try:
+            return boot_run.problem(files, folder, quiet=True, modes=('short',)) is not None
+        except (subprocess.TimeoutExpired, ValueError, IndexError, KeyError):
+            return True
+
+    text = boot_run.problem(sources, os.path.join(work, 'clean'), quiet=True, modes=('short',))
+    if text is not None:
+        print("ERROR: the start from a card fails without any fault: " + text)
+        return 1
+    missed = 0
+    for m, found in zip(BOOT_MUTANTS, in_parallel(ThreadPoolExecutor, fails, faults)):
+        missed += not found
+        print("%-8s %s" % ('FOUND' if found else 'MISSED', m[3]), flush=True)
+    print("boot: %d faults of %d missed" % (missed, len(BOOT_MUTANTS)))
+    return 1 if missed else 0
 
 
 def run_system_sdram():
@@ -1318,6 +1383,8 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['--host']:
         sys.exit(run_bench('host', 'tb_host', ['rtl/uart_rx.v', 'rtl/uart_tx.v', 'rtl/host_port.v', 'rtl/mp_arb.v',
                                               'rtl/sdram_ctrl.v', 'tb/sdram_model.v'], HOST_MUTANTS))
+    if sys.argv[1:] == ['--boot']:
+        sys.exit(run_boot())
     if sys.argv[1:] == ['--demo']:
         sys.exit(run_demo())
     if sys.argv[1:]:                           # do not run another list than the one asked for

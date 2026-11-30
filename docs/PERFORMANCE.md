@@ -18,7 +18,7 @@ Units: MB/s means millions of bytes in each second in this document.
 |---|---|---|
 | Master clock of the console, NTSC / PAL | 21.47727 / 21.28137 MHz | C |
 | System clock of the board | 25 MHz | C |
-| Highest system clock | 26.47 MHz (step S6 of phase F4) | M |
+| Highest system clock | 26.41 MHz (step S8 of phase F4) | M |
 | Pixel clock / bit clock of the video output | 25 / 125 MHz | C |
 | Target of the project | 50 to 80 MHz | E |
 | System clocks without a master clock at 25 MHz | 14% | C |
@@ -93,7 +93,7 @@ Units: MB/s means millions of bytes in each second in this document.
 | No prefetch, no cache | no change | prefetch of 3 stages, 4 KB instruction cache |
 | DMA at 8 master clocks for each byte | no change, also in accelerated mode | copy engines (plan only) |
 | Memory refresh | none in accelerated mode | - |
-| System clock | 25 MHz | 26.47 MHz measured; 50 to 80 MHz is far |
+| System clock | 25 MHz | 26.41 MHz measured; 50 to 80 MHz is far |
 
 ### Video
 
@@ -124,7 +124,7 @@ yosys 0.52 here are "equivalent LUT4" (see [VERIFICATION.md](VERIFICATION.md), s
 | Host port and serial line | - | about 440 | M, difference of two builds at step S6 |
 | Audio: SPC700 and DSP | 7,000 | - | E |
 | Memories, cartridge, SDRAM controller | 2,600 | - | E; to measure |
-| **Total** | **about 26,500 (32%)** | board top today: 11,967 | E / M |
+| **Total** | **about 26,500 (32%)** | board top today: 12,519 | E / M |
 
 ### Additions of the enhanced machine
 
@@ -168,9 +168,13 @@ Place and route of the board top in the CI (yosys 0.33, nextpnr 0.6). "Logic" is
 | F4, S4, system with the controller | 46432981832 | 28.43 | 357 | 17,398 | 3,321 | 134 | 3 |
 | F4, S5, SDRAM on the board | 46448543334 | 28.34 | 228 | 16,540 | 3,463 | 105 | 3 |
 | F4, S6, host port | 46468453366 | 26.47 | 227 | 17,011 | 3,617 | 105 | 3 |
+| F4, S8, read buffer | 46482310968 | 26.41 | 301 | 17,844 | 3,629 | 105 | 3 |
 
 The first run of step P14 gave 22.90 MHz. The decode table of the processor then moved into logic.
 Changes of a few MHz also come from the placement.
+
+Start from an SD card (`make boot`): 64 KB take 1,894,094 clocks, 76 ms at 25 MHz. For 1 MB this
+gives about 1.1 s (calculated). A real card adds its own times.
 
 Loop of `tb/tb_speed.v`, passes in one picture:
 

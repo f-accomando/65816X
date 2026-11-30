@@ -87,8 +87,9 @@ module tb_nco;
       if (board.u_system.u_cpu.u_core.u_seq.ph === 1'b1 || board.u_system.u_cpu.halt === 1'b0) begin
         if (board.u_system.mce === 1'b1) in_cycle = in_cycle + 1;
         if (board.u_system.u_cpu.c_cyc_end === 1'b1) begin
-          // the first cycle of this window can have started before it
-          if (cpu_cycles > 0)
+          // the first cycle of this window can have started before it. A quick cycle of the
+          // accelerated mode counts clocks, not pulses
+          if (cpu_cycles > 0 && board.u_system.u_cpu.u_bus.quick === 1'b0)
             check(in_cycle == 6 || in_cycle == 8 || in_cycle == 12, "pulses of a processor cycle", in_cycle);
           cpu_cycles = cpu_cycles + 1;
           in_cycle = 0;

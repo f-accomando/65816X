@@ -12,11 +12,13 @@ module ext_regs (
   output hit,
   output reg [7:0] mode,
   output reg [7:0] speed,
-  output enhanced
+  output enhanced,
+  output accelerated             // the processor runs faster than the SNES (modes 1 and 2)
 );
   assign hit = (addr[22] == 1'b0) && (addr[15:8] == 8'h5F);
   // le estensioni della CPU agiscono solo in modalita' estesa
   assign enhanced = (mode == 8'd2);
+  assign accelerated = (mode == 8'd1) || (mode == 8'd2);
   reg [7:0] rb;
   always @* begin
     case (addr[7:0])

@@ -2,13 +2,14 @@
 // Moltiplicazione e divisione: un bit per ciclo di CPU, 8 e 16 cicli come l'originale; il
 // risultato letto prima e' quello parziale. Timer H/V: s5a22_timer.v. HDMA: s5a22_hdma.v, che
 // ha la precedenza sul DMA generale. Semplificazioni: registri joypad assenti, 3 clk per byte di DMA.
-// A processor cycle takes the master clocks of the SNES (s5a22_bus.v). A transfer starts after the
+// A processor cycle takes the master clocks of the SNES, or 3 clks in accelerated mode (s5a22_bus.v). A transfer starts after the
 // cycle that runs. The read data of the processor stays in a register from the first clk of phase 1.
 module s_cpu_5a22 (
   input clk,
   input rst,
   input mce,                    // master clock enable
   input ext_en,
+  input fast,                  // accelerated mode: shorter processor cycles
   output [23:0] bus_addr,
   output bus_rd,
   output bus_wr,
@@ -43,7 +44,8 @@ module s_cpu_5a22 (
   reg memsel;                     // $420D bit 0
   s5a22_bus u_bus (
     .clk(clk), .rst(rst), .mce(mce), .halt(halt), .addr(c_addr), .vda(c_vda), .vpa(c_vpa),
-    .memsel(memsel), .bus_wait(bus_wait), .busy(cpu_busy)
+    .memsel(memsel), .fast(fast), .bus_wait(bus_wait),
+    .busy(cpu_busy)
   );
   // the read data arrives in the clk after the strobe; a device can change it later
   reg rd_q;

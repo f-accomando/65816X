@@ -352,8 +352,10 @@ eqend:  STA $7E0024         ; 77
         STA $7E0069         ; 55 12: anche la parte alta di A (B) e' intatta
 
 ; MEMSEL: with bit 0 of $420D, the ROM of the upper banks takes 6 master clocks. The monitors of
-; the benches check the length of each cycle
+; the benches check the length of each cycle, also in accelerated mode above
         SEP #$20
+        LDA #$00
+        STA $5F01           ; SNES mode
         LDA #$01
         STA $420D
         JML $80E820

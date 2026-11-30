@@ -26,13 +26,13 @@ module snes_plus_top (
   wire hit_rom, hit_wram, hit_ppu, hit_apu, hit_cpu, hit_ext;
   wire [7:0] rd_rom, rd_wram, rd_ppu, rd_apu, rd_cpu, rd_ext;
   wire [7:0] ext_mode, ext_speed;
-  wire ext_enhanced;
+  wire ext_enhanced, ext_fast;
   wire vblank, hblank, tick, hv_gate;
   wire [10:0] hclk;
   wire [8:0] vcnt;
 
   s_cpu_5a22 u_cpu (
-    .clk(clk), .rst(rst), .mce(mce), .ext_en(ext_enhanced),
+    .clk(clk), .rst(rst), .mce(mce), .ext_en(ext_enhanced), .fast(ext_fast),
     .bus_addr(bus_addr), .bus_rd(bus_rd), .bus_wr(bus_wr), .bus_wdata(bus_wdata),
     .bus_rdata(bus_rdata), .vblank(vblank),
     .hblank(hblank), .tick(tick), .hclk(hclk), .vcnt(vcnt), .hv_gate(hv_gate),
@@ -48,7 +48,7 @@ module snes_plus_top (
     .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even), .pix_odd(pix_odd),
     .pix_hires(pix_hires), .bright(bright));
   apu_stub u_apu (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_apu), .hit(hit_apu));
-  ext_regs u_ext (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ext), .hit(hit_ext), .mode(ext_mode), .speed(ext_speed), .enhanced(ext_enhanced));
+  ext_regs u_ext (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ext), .hit(hit_ext), .mode(ext_mode), .speed(ext_speed), .enhanced(ext_enhanced), .accelerated(ext_fast));
 
   reg q_rom, q_wram, q_ppu, q_apu, q_cpu, q_ext;
   always @(posedge clk) begin

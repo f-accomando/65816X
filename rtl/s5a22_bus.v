@@ -8,6 +8,9 @@
 //   6 or 8, by memsel (bit 0 of $420D): banks $80-$BF $8000-$FFFF, and banks $C0-$FF
 // The length comes from the address of phase 0 and stays for the cycle. A write with vda and vpa
 // at 0 (the modify cycle in emulation mode) counts as a cycle without a memory access.
+// With fast at 1 (accelerated mode), a cycle takes 3 clks, whatever mce does. Only an access to
+// $2100-$21FF or $4000-$43FF of banks $00-$3F and $80-$BF keeps its length in master clocks, so
+// that the video and I/O chips keep their time. fast also counts from phase 0.
 module s5a22_bus (
   input clk,
   input rst,
@@ -17,6 +20,7 @@ module s5a22_bus (
   input vda,
   input vpa,
   input memsel,                 // 1 = fast ROM in the upper banks
+  input fast,                   // 1 = accelerated mode
   output bus_wait,
   output busy                   // 1 in phase 1: a cycle started and did not end
 );
@@ -41,11 +45,16 @@ module s5a22_bus (
     end
   end
 
+  wire window = !bank[6] && (low[15:8] == 8'h21 || low[15:10] == 6'b010000);
+  wire access = vda || vpa;
+
   reg second;                   // 1 in phase 1 of the core
+  reg quick;                    // a cycle of 3 clks, kept from phase 0
+  reg held;                     // 1 from the second clk of phase 1
   reg [3:0] count;              // pulses of mce of this cycle before this clk
   reg [3:0] len;                // the length, kept from phase 0
   wire [4:0] now = {1'b0, count} + {4'b0000, mce};
-  assign bus_wait = now < {1'b0, len};
+  assign bus_wait = quick ? !held : now < {1'b0, len};
   assign busy = second;
 
   always @(posedge clk) begin
@@ -53,12 +62,20 @@ module s5a22_bus (
       second <= 1'b0;
       count <= 4'd0;
       len <= 4'd8;
+      quick <= 1'b0;
+      held <= 1'b0;
     end else if (second && !bus_wait) begin              // the cycle ends in this clk
       second <= 1'b0;
       count <= 4'd0;
+      held <= 1'b0;
     end else if (second || !halt) begin
       second <= 1'b1;
-      if (!second) len <= length;
+      if (!second) begin
+        len <= length;
+        quick <= fast && !(window && access);
+      end else begin
+        held <= 1'b1;
+      end
       if (mce) count <= count + 4'd1;
     end
   end

@@ -30,6 +30,10 @@ cpu-int: rom.hex
 	$(PY) sim/asm.py tests/irq_program.asm build/irq.hex
 	$(IVERILOG) -g2012 -s tb_snes_irq -o build/tb_snes_irq.vvp $(RTL) tb/tb_snes_irq.v
 	$(VVP) -n build/tb_snes_irq.vvp
+	$(PY) sim/asm.py tests/speed_program.asm build/speed.hex
+	$(IVERILOG) -g2012 -I tb -s tb_speed -o build/tb_speed.vvp $(RTL) tb/tb_speed.v
+	$(VVP) -n build/tb_speed.vvp +speed=build/speed_modes.txt
+	$(PY) sim/snes_speed.py build/speed_modes.txt
 
 # Faults in the new core: the CPU test bench must find each one (needs iverilog)
 cpu-mutation: rom.hex
@@ -151,9 +155,11 @@ cpu-timing: build/cpu_timing_vectors.txt
 	$(IVERILOG) -g2012 -s tb_cpu -DBUS_UNIT -I tb -o build/tb_cpu_timing.vvp $(RTL) tb/tb_cpu.v
 	$(VVP) -n build/tb_cpu_timing.vvp +vec=$(TIMING_VEC) +out=build/timing0.txt +speed=build/speed0.txt +memsel=0
 	$(VVP) -n build/tb_cpu_timing.vvp +vec=$(TIMING_VEC) +out=build/timing1.txt +speed=build/speed1.txt +memsel=1
+	$(VVP) -n build/tb_cpu_timing.vvp +vec=$(TIMING_VEC) +out=build/timing2.txt +speed=build/speed2.txt +fast=1
+	$(PY) sim/cpu_score.py build/timing2.txt build/timing_score.txt --passlist $(CPU_PASS)
 	$(PY) sim/cpu_score.py build/timing0.txt build/timing_score.txt --passlist $(CPU_PASS)
 	$(PY) sim/cpu_score.py build/timing1.txt build/timing_score.txt --passlist $(CPU_PASS)
-	cat build/speed0.txt build/speed1.txt > build/speed.txt
+	cat build/speed0.txt build/speed1.txt build/speed2.txt > build/speed.txt
 	$(PY) sim/snes_speed.py build/speed.txt --regions
 
 # Faults in the bus unit: the test of the cycle lengths must find each one (needs iverilog)

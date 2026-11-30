@@ -9,17 +9,18 @@
   assign cycle_over = cyc_end;
 
   // With BUS_UNIT, the cycles take the SNES lengths (rtl/s5a22_bus.v, mce = 1). +memsel=1 selects
-  // the fast ROM. +speed=<file> writes one line for each cycle, for sim/snes_speed.py
+  // the fast ROM, +fast=1 the accelerated mode. +speed=<file> writes one line for each cycle, for sim/snes_speed.py
 `ifdef BUS_UNIT
-  reg memsel;
+  reg memsel, fast;
   integer speed = 0;
   reg [1023:0] speedname;
   initial begin
     if (!$value$plusargs("memsel=%d", memsel)) memsel = 1'b0;
+    if (!$value$plusargs("fast=%d", fast)) fast = 1'b0;
     if ($value$plusargs("speed=%s", speedname)) speed = $fopen(speedname, "w");
   end
   s5a22_bus u_bus (.clk(clk), .rst(rst), .mce(1'b1), .halt(1'b0), .addr(addr), .vda(vda), .vpa(vpa),
-                   .memsel(memsel), .bus_wait(bus_wait));
+                   .memsel(memsel), .fast(fast), .bus_wait(bus_wait));
 `else
   assign bus_wait = 1'b0;
 `endif
@@ -44,7 +45,7 @@
       dut.al = 8'h5A; dut.ah = 8'hA5; dut.ba = 8'h3C; dut.dl = 8'hC3; dut.dh = 8'h96; dut.of = 8'h69;
       dut.nmi_pend = 1'b0; dut.take_nmi = 1'b0; dut.take_irq = 1'b0;
 `ifdef BUS_UNIT
-      u_bus.second = 1'b0; u_bus.count = 4'd0;
+      u_bus.second = 1'b0; u_bus.count = 4'd0; u_bus.held = 1'b0;
 `endif
     end
   endtask
@@ -83,7 +84,7 @@
         if (age > 0 && (rd !== 1'b0 || wr !== 1'b0)) bus_bad = 1'b1;
 `ifdef BUS_UNIT
         if (ce === 1'b1 && speed != 0)
-          $fdisplay(speed, "%h %0d %0d %0d %0d", addr, vda, vpa, memsel, age + 1);
+          $fdisplay(speed, "%h %0d %0d %0d %0d %0d %0d 1", addr, vda, vpa, memsel, fast, age + 1, age + 1);
 `endif
         if (ce !== 1'b1) begin
           // phase 0: keep the strobes for the check at the end of the cycle

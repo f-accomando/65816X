@@ -3,9 +3,13 @@
 facts of docs/design/snes-timing.md, section 1, without looking at the Verilog.
 
 Use: snes_speed.py <log> [--regions]
-Each line of the log: "<address> <vda> <vpa> <memsel> <clocks>", the address in hexadecimal. The
-program fails if a cycle has another length, or if the log is empty. With --regions it also fails
-if one region, one kind of cycle, or one value of MEMSEL never appears."""
+Each line of the log: "<address> <vda> <vpa> <memsel> <fast> <pulses> <clocks> <end>", the address
+in hexadecimal. "pulses" counts the master clocks of the cycle, "clocks" the clocks of the circuit,
+and "end" is 1 if the last clock holds a master clock. In accelerated mode (fast = 1) a cycle takes
+3 clocks, except an access to the video and I/O chips, which keeps its master clocks.
+The program fails if a cycle has another length, or if the log is empty. With --regions it also
+fails if one region, one kind of cycle, one value of MEMSEL, or one speed of the accelerated mode
+never appears."""
 import sys
 
 # (name, first bank, last bank, first address, last address, clocks, clocks with MEMSEL 1)
@@ -18,6 +22,8 @@ SYSTEM = [
     ('expansion', 0x6000, 0x7FFF, 8),
 ]
 IO_CLOCKS = 6                           # a cycle without a memory access
+QUICK_CLOCKS = 3                        # clocks of the circuit in accelerated mode
+WINDOWS = ((0x2100, 0x21FF), (0x4000, 0x43FF))   # of the system banks: the video and I/O chips
 
 
 def region(address):
@@ -48,21 +54,50 @@ ALL_REGIONS = [entry[0] for entry in SYSTEM] + [
     'ROM of banks $00-$3F', 'ROM of banks $80-$BF', 'banks $40-$7F', 'upper banks $C0-$FF']
 
 
+def keeps_time(address, vda, vpa):
+    """True for an access that keeps its length in accelerated mode."""
+    if not (vda or vpa) or (address >> 16) & 0x40:
+        return False
+    low = address & 0xFFFF
+    return any(first <= low <= last for first, last in WINDOWS)
+
+
+def check_line(line):
+    """(None or a text about a wrong length, the kind of the cycle for the coverage)."""
+    fields = line.split()
+    address = int(fields[0], 16)
+    vda, vpa, memsel, fast, pulses, clocks, end = (int(value) for value in fields[1:8])
+    if fast and not keeps_time(address, vda, vpa):
+        right = clocks == QUICK_CLOCKS
+        want = "%d clocks" % QUICK_CLOCKS
+        kind = ('quick',)
+    else:
+        right = pulses == length(address, vda, vpa, memsel) and end == 1
+        want = "%d master clocks" % length(address, vda, vpa, memsel)
+        if fast:
+            kind = ('window', address & 0xFF00 > 0x3000)
+        elif vda or vpa:
+            kind = (region(address)[0], vda, vpa, memsel)
+        else:
+            kind = ('no access', 0, 0, memsel)
+    if right:
+        return None, kind
+    return "$%06X (vda %d, vpa %d, memsel %d, fast %d) took %d master clocks in %d clocks, end %d: %s expected" % (
+        address, vda, vpa, memsel, fast, pulses, clocks, end, want), kind
+
+
 def problem(path):
     """None if each cycle of the log has its length, or a text about the first wrong one."""
     total = 0
     with open(path) as log:
         for number, line in enumerate(log, 1):
-            fields = line.split()
             try:
-                address = int(fields[0], 16)
-                vda, vpa, memsel, clocks = (int(value) for value in fields[1:5])
+                wrong, _ = check_line(line)
             except (ValueError, IndexError):
                 return "line %d of the cycle log is not readable: %s" % (number, line.strip())
             total += 1
-            if clocks != length(address, vda, vpa, memsel):
-                return "line %d of the cycle log: $%06X took %d clocks, %d expected" % (
-                    number, address, clocks, length(address, vda, vpa, memsel))
+            if wrong:
+                return "line %d of the cycle log: %s" % (number, wrong)
     return None if total else "the cycle log is empty"
 
 
@@ -73,29 +108,23 @@ def main(argv):
     seen = set()
     with open(argv[1]) as log:
         for number, line in enumerate(log, 1):
-            fields = line.split()
-            address = int(fields[0], 16)
-            vda, vpa, memsel, clocks = (int(value) for value in fields[1:5])
-            want = length(address, vda, vpa, memsel)
+            wrong, kind = check_line(line)
             total += 1
-            if clocks != want:
+            seen.add(kind)
+            if wrong:
                 bad += 1
                 if bad <= 10:
-                    print("line %d: $%06X vda %d vpa %d memsel %d: %d clocks, %d expected"
-                          % (number, address, vda, vpa, memsel, clocks, want))
-            if vda or vpa:
-                seen.add((region(address)[0], vda, vpa, memsel))
-            else:
-                seen.add(('no access', 0, 0, memsel))
+                    print("line %d: %s" % (number, wrong))
     print("%d cycles, %d with a wrong length" % (total, bad))
     missing = []
     if len(argv) == 3:
         wanted = [(name, vda, vpa, memsel) for name in ALL_REGIONS
                   for vda, vpa in ((0, 1), (1, 0), (1, 1)) for memsel in (0, 1)]
         wanted += [('no access', 0, 0, memsel) for memsel in (0, 1)]
+        wanted += [('quick',), ('window', False), ('window', True)]
         missing = [item for item in wanted if item not in seen]
         for item in missing[:10]:
-            print("never seen: %s, vda %d, vpa %d, memsel %d" % item)
+            print("never seen: %s" % (item,))
         print("%d kinds of cycle never seen" % len(missing))
     return 1 if bad or missing or total == 0 else 0
 

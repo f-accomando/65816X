@@ -167,7 +167,7 @@ steps of [design/ppu-plan.md](design/ppu-plan.md). A blank period is the forced 
 | `$2102-$2104`, `$2138` | sprite memory: 10-bit byte address; the low table takes words, the high table bytes; reload from `$2102/$2103` at the start of the vertical blank without forced blank |
 | `$210D-$2114` | scroll values, 10 bits, with two shared latches; `$210D/$210E` also load the Mode 7 scroll |
 | `$211B-$2120` | Mode 7 values, two writes each, with their own latch |
-| `$2115-$2119`, `$2139-$213A` | video memory: step 1, 32, or 128, three address remaps, prefetch of reads; outside a blank period a write is lost and the buffer keeps its value |
+| `$2115-$2119`, `$2139-$213A` | video memory: step 1, 32, or 128, three address remaps, prefetch of reads; the buffer loads in the clock after a write of `$2116-$2117`; outside a blank period a write is lost and the buffer keeps its value |
 | `$2121-$2122`, `$213B` | colour memory: two bytes for each word, one flip-flop for writes and reads |
 | `$2134-$2136` | signed product of M7A (16 bits) and the last byte of `$211C` |
 | `$2137`, `$213C-$213D` | latch of the dot and line counters; two reads for each counter |

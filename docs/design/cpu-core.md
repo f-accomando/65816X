@@ -55,7 +55,7 @@ With SDRAM, the memory latency dominates, so option B loses most of its gain.
 | `rtl/cpu/c816_decode.v` | `c816_decode` | **generated**: opcode (9-bit IR) to decode fields |
 | `rtl/cpu/c816_ucode.v` | `c816_ucode` | **generated**: (sequence, step) to the cycle descriptor |
 | `rtl/cpu/c816_regs.v` | `c816_regs` | A X Y S D PC PBR DBR P E, write ports, width and emulation rules |
-| `rtl/cpu/c816_alu.v` | `c816_alu` | the one ALU, combinational |
+| `rtl/cpu/c816_alu.v` | `c816_alu` | the ALU, combinational; two copies (section 3.2) |
 | `rtl/cpu/c816_addr.v` | `c816_addr` | address of each cycle, effective address, page carry, branch target |
 | `rtl/cpu/c816_ext.v` | `c816_ext` | `WDM` extensions (MUL, DIV, MAC, MACRD, MACCLR), active only with `ext_en = 1` |
 | `rtl/cpu/c816_tables.txt` | - | single source of the two generated files |
@@ -162,6 +162,11 @@ Priority when two ports write the same register in one clock: `wr_en`, then `ext
 | AND, ORA, EOR | 5, 6, 7 | logic | - |
 | INC, DEC | 8, 9 | A + 1, A - 1 | - |
 | 10-15 | reserved | ASL, LSR, ROL, ROR, BIT, TSB/TRB (C4) | |
+
+The core has two copies of the ALU (step S1 of [snes-timing.md](snes-timing.md)). The first one takes
+the read data of the cycle and gives the registers and the flags. The second one takes only registers and
+latches, and gives the written byte of a read-modify-write instruction. Thus no path of the circuit goes
+from `din` to `wdata`.
 
 `w16 = 0` uses bits 7:0. Then N = r[7], Z = (r[7:0] == 0), and V comes from bit 7. `r[15:8]` is "don't care"; the register rules keep the high byte. V for ADD is `~(a^b) & (a^r)` at the sign bit; for SUB it is `(a^b) & (a^r)`. Input `dec` (P.D) is reserved for C5; ignore it in C2.
 
@@ -508,7 +513,7 @@ Levels follow `CLAUDE.md` (Necessity N; N >= 4 uses the expensive model). "Own" 
 | Risk | Effect | Action |
 |---|---|---|
 | vsim is too slow for the case tables and more modules | `make test` and `make mutation` slow | measure in WO3; retire vsim by §7.4 |
-| The din-to-ALU-to-register path limits Fmax | lower clock (nextpnr is not installed) | measure in C6; move execute to phase 0 of the next cycle if necessary |
+| The din-to-ALU-to-register path limits Fmax | lower clock | measured in phase F1b; [snes-timing.md](snes-timing.md) cuts it |
 | `halt` inside an instruction changes DMA timing | system results change | WO8 runs the 56 system checks |
 | 16-bit access at a bank end (one vector only) | a rare wrong address | keep the 24-bit increment; check again in C3 |
 | IO cycles without `rd` | SNES behavior not verified | check in F3 |

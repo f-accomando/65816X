@@ -153,10 +153,11 @@ Trap: with `iverilog -g2012`, the word `ref` is reserved. Do not use it as an in
 
 Check the device numbers in the script against the Lattice datasheet.
 
-## 5. Results measured on 2026-11-29
+## 5. Results measured on 2026-11-30
 
-In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52. After step P15 of the PPU, the rows
-`test`, `ppu`, and the synthesis were measured again. The CI runs the other targets and all faults.
+In WSL (Ubuntu 26.04), with Icarus Verilog 12.0 and Yosys 0.52. After step S1 of phase F3, all
+targets of the table ran again, except `mutation`, `demo-mutation`, `ppu-mutation`, `synth-ppu`,
+`hdma-mutation`, and `pnr`. The CI runs these (run 46342336907, and the run of `main`).
 Older results are in the git history of this file.
 
 | Check | Result |
@@ -167,22 +168,22 @@ Older results are in the git history of this file.
 | `make unit` | 0 differences: 28,123 accesses to the WRAM port and 20,000 operations of the `WDM` unit; the video timing passes; the PPU registers: 0 differences in 30,000 accesses |
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
 | `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,016 clocks |
-| `make cpu-mutation` | 60 of 60 faults found: 32 of the core, 28 of the interrupts of the system |
+| `make cpu-mutation` | 61 of 61 faults found: 33 of the core, 28 of the interrupts of the system |
 | `make ppu` | 373 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 17 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 21 directed and 50 random; screen settings: 18 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
-| `make ppu-mutation` | 114 faults; the CI runs all of them |
+| `make ppu-mutation` | 115 faults; the CI finds all of them (run 46342336907) |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
-| `make pnr` | in the CI only (run 46326758407): 20.84 MHz, below the 25 MHz of the board. 15,136 of 83,640 `TRELLIS_COMB` (18%), 2,805 flip-flops, 130 `DP16KD`, 3 multipliers |
+| `make pnr` | in the CI only (run 46342336907): 24.64 MHz, below the 25 MHz of the board (20.84 MHz before step S1). 15,241 of 83,640 `TRELLIS_COMB` (18%), 2,823 flip-flops, 130 `DP16KD`, 3 multipliers |
 | `make hdma` | 23 examples of the reference model pass; 11 programs on the system give equal HDMA writes and registers, and one gives the same picture |
 | `make hdma-mutation` | 22 of 22 faults found; 6 minutes with 4 tests at a time |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 | 5931 (7% of the 85F); the system does not use the pixel outputs yet |
-| `DP16KD` | 128 (62% of the 85F); yosys puts the decode table in one block |
-| `MULT18X18D` | 2 |
-| `TRELLIS_FF` | 846 |
-| `TRELLIS_DPR16X4` | 54 |
+| equivalent LUT4 (`make synth`) | 9901 (12% of the 85F) |
+| `DP16KD` | 130 (62% of the 85F); yosys puts the decode table in one block |
+| `MULT18X18D` | 3 |
+| `TRELLIS_FF` | 2786 |
+| `TRELLIS_DPR16X4` | 74 |
 
 ### Duration of the fault tests
 
@@ -223,7 +224,7 @@ All vectors, with the cycle and bus checks.
 | Run | Result |
 |---|---|
 | `make ref-public` (reference model, after step C5) | 0 of 5,080,400 vectors differ, cycles included |
-| `make cpu-public SST_FLAGS="--bus"` (after the native-mode rule) | **256 of 256 opcodes**; 5,080,400 of 5,080,400 vectors; 0 cycle differences |
+| `make cpu-public SST_FLAGS="--bus"` (after step S1 of phase F3) | **256 of 256 opcodes**; 5,080,400 of 5,080,400 vectors; 0 cycle differences |
 
 The comparisons found three errors during the development. All are fixed.
 
@@ -294,6 +295,10 @@ The run after step P12 (run 46318958931) took 12 min 53 s. The job `unit`, with 
 took 768 s. The job `system` took 566 s and `cpu` 526 s. The jobs of `ppu-mutation` took 251 to
 572 s, and the jobs of `ppu` 292 to 438 s.
 
+The trial run of step S1 of phase F3 (run 46342336907) took 15 min 52 s. The job `cpu` took 949 s,
+`system` 604 s, and `unit` 536 s. The jobs of `ppu-mutation` took 264 to 788 s, and the jobs of `ppu`
+297 to 535 s.
+
 ### Order by module, measured on single faults
 
 Each row runs one fault with the runner, 4 processes on the processors 0 to 3 (`taskset -c 0-3`). It
@@ -330,11 +335,12 @@ counts 7277 equivalent LUT4 against 5411 for Yosys 0.52. Before step C6, with co
 dividers, the counts were 13307 and 5876. The cause of the difference is not investigated.
 Quote each LUT count with the yosys version.
 
-### Slowest path (2026-11-30, after step P15)
+### Slowest path (2026-11-30, after step S1 of phase F3)
 
-The slowest path takes 48.0 ns: 16.4 ns of logic and 31.6 ns of routing. It starts at a read of the
-work RAM. It goes through the read data multiplexer and the arithmetic of the processor to the write
-data. It ends at the address of the video memory.
+The slowest path takes 40.6 ns: 16.1 ns of logic and 24.5 ns of routing. It starts at a read of the
+ROM in block memory. It goes through the read data multiplexer and the arithmetic of the processor to
+the flags. Before step S1 the path took 48.0 ns and went from the work RAM to the address of the video
+memory. Step S4 puts the read data in a register ([design/snes-timing.md](design/snes-timing.md)).
 
 ## 6. Not verified
 

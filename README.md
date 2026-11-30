@@ -12,7 +12,7 @@ The project starts from the **multi-chip structure of the original SNES** (not t
 The skeleton works. The Python mini simulator, Icarus Verilog, and yosys synthesis for ECP5 verify it.
 The CI on GitHub passes. Measured: 128 BRAM blocks, and about 5,700 LUT with Yosys 0.52. The target is the ECP5 LFE5U-85F.
 CPU: all 256 opcodes pass all 5,080,400 public test vectors, cycle by cycle.
-Place and route for the ULX3S gives 20.84 MHz, below the 25 MHz of the board.
+Place and route for the ULX3S gives 24.64 MHz, below the 25 MHz of the board.
 **Not verified**: verilator and real hardware.
 Details are in [docs/VERIFICATION.md](docs/VERIFICATION.md) and [docs/progress/cpu.md](docs/progress/cpu.md).
 

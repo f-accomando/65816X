@@ -5,9 +5,9 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 
 ## Open work
 
-- **CI duration**: the target is a run of 8 minutes or less. The run after step P12 took 12 min 53 s.
-  The longest job was `unit`, with 768 s ([VERIFICATION.md](../VERIFICATION.md), section 5). The
-  run has 20 jobs, the limit of GitHub. Move work from `unit` to shorter jobs.
+- **CI duration**: the target is a run of 8 minutes or less. A run of step S1 of phase F3 took
+  15 min 52 s. The longest job was `cpu`, with 949 s ([VERIFICATION.md](../VERIFICATION.md),
+  section 5). The run has 20 jobs, the limit of GitHub. Move work from the long jobs to shorter jobs.
 - **CI**: GitHub warns that `actions/checkout@v4` and `actions/upload-artifact@v4` use Node.js 20,
   which is deprecated. Move to versions that use Node.js 24.
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52
@@ -21,10 +21,11 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Interrupts**: add the exception of the timer at dot 153. Check on a chip the position of the
   IRQ. Check there also a read of `$4210` in the clock of the NMI flag
   ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
-- **Clock frequency**: the system reaches 20.84 MHz on the chip. The original console needs
-  21.48 MHz, and the board gives 25 MHz. Cut the slowest path
-  ([VERIFICATION.md](../VERIFICATION.md), section 5), then raise the floor of `syn/pnr_report.py`.
-  Do it with phase F3.
+- **Clock frequency**: the system reaches 24.64 MHz on the chip, and the board gives 25 MHz. Do
+  step S4 of [snes-timing.md](../design/snes-timing.md), then raise the floor of
+  `syn/pnr_report.py` (step S9).
+- **SNES timing (phase F3)**: step S1 is done. Do steps S2-S9 of
+  [snes-timing.md](../design/snes-timing.md).
 - **PPU**: the owner answered Q1 of the PPU plan. Q2-Q10 are open.
 - **HDMA**: add the extra cycles of the real chip with the SNES timing (phase F3). Check on a chip
   the rules with one source ([ppu-plan.md](../design/ppu-plan.md), section 1.5).

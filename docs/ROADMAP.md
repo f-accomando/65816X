@@ -21,7 +21,8 @@ criterion and get a green CI.
 The CPU steps C1-C6 and C7a are done. They covered phase F1 (sequential dividers), phase F2, the
 part of F3 about internal cycles, and the first signed extensions of F8. The rest of C7 waits for
 the owner ([design/cpu-extensions.md](design/cpu-extensions.md)). The SNES bus timing (6, 8, 12
-clock cycles) stays in F3. Phase F1b is done (2026-11-30): the system reaches 20.84 MHz.
+clock cycles) stays in F3. Phase F1b is done (2026-11-30). The system
+reaches 24.64 MHz after the first step of [design/snes-timing.md](design/snes-timing.md).
 
 ## Next steps
 

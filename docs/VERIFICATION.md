@@ -34,7 +34,7 @@
 | `make video-mutation` | inserts faults in the video output; fails if `make video` misses even one | iverilog |
 | `make cart` | the cartridge behind the memory port (`tb/tb_cart.v`): 20,000 random reads while the memory takes requests at random and changes its latency from 3 to 7 | iverilog |
 | `make cart-mutation` | inserts faults in the port; fails if `make cart` misses even one | iverilog |
-| `make sdram` | the model of the SDRAM (`tb/sdram_model.v`) against directed sequences (`tb/tb_sdram_model.v`): good ones give no error and the data; each wrong one gives its rule. Then the controller with the model (`tb/tb_sdram.v`): random requests of 1 to 16 words with byte masks, 200,000 for 32 MB (`SDRAM_OPS=<n>`) and 40,000 for 64 MB; each word, its clock, the pins, and the refreshes, free and in the windows of SNES mode. Then the arbiter (`tb/tb_mp_arb.v`) | iverilog |
+| `make sdram` | the model of the SDRAM (`tb/sdram_model.v`) against directed sequences (`tb/tb_sdram_model.v`): good ones give no error and the data; each wrong one gives its rule. Then the controller with the model (`tb/tb_sdram.v`): random requests of 1 to 16 words with byte masks, 200,000 for 32 MB (`SDRAM_OPS=<n>`) and 40,000 for 64 MB; each word, its clock, the pins, and the refreshes, free and in the windows of SNES mode. Then the arbiter (`tb/tb_mp_arb.v`) and the memory test of the board (`tb/tb_bist.v`): chips of 32 and 64 MB, and a chip with a changed bit | iverilog |
 | `make sdram-mutation` | inserts faults in the model of the SDRAM, the controller, the arbiter, and the system with the SDRAM; fails if their tests miss even one | iverilog |
 | `make run ROM=<file>` | one picture of a small LoROM in `build/run/`, for information; not part of `make check` | iverilog |
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
@@ -195,7 +195,7 @@ Older results are in the git history of this file.
 | `make cart` | 20,000 reads of the ROM and 4,544 other reads pass (1 s) |
 | `make cart-mutation` | 7 of 7 faults found |
 | `make sdram` | 29 checks of the model pass; the controller passes 200,000 requests for 32 MB and 40,000 for 64 MB (45 s) |
-| `make sdram-mutation` | all faults found: 8 of the model, 10 of the controller, 4 of the arbiter, 3 of the system with the SDRAM (218 s) |
+| `make sdram-mutation` | all faults found: 8 of the model, 10 of the controller, 4 of the arbiter, 4 of the memory test, 3 of the system with the SDRAM (214 s) |
 | `make video` | 11 modes pass; the 5 picture modes check 921,600 to 1,228,800 pixels each; 100,000 DVI symbols, 524,284 pixels at all brightnesses, 4,989 symbols on the pins, and 51,200 pixels on the pins of the board top (229 s) |
 | `make video-mutation` | 27 of 27 faults found (635 s) |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
@@ -384,7 +384,8 @@ does not touch the slowest path.
 - The rule that the HDMA does not take the bus between the read and the write of a DMA byte. With
   the positions of the HDMA of today, no test can reach that case.
 - Operation on a real board.
-- The tri-state data pins of the SDRAM: the benches drive them, the board part comes with step S5.
+- The SDRAM on the board: the clock through `ODDRX1F`, the data pins, the pin file, and the memory
+  test. The benches of the board use the model and a short test.
 - The model of the SDRAM against a real chip. Its times are estimates
   ([design/memory.md](design/memory.md), section 1).
 - The video output on a monitor, and the picture of the board on a screen.

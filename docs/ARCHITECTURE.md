@@ -354,8 +354,20 @@ and the colour math.
 
 `rtl/board/ulx3s_top.v` holds the system on the ULX3S. The system runs on the 25 MHz oscillator, and
 its `mclk_nco` gives the video part 21.47727 MHz. The picture goes to the HDMI connector through
-`rtl/video/` (see "Video output"). The cartridge is the ROM in block memory: the board has no loader,
-no controllers, and no use of its SDRAM. Nothing was tried on a board.
+`rtl/video/` (see "Video output"). The cartridge is in the SDRAM (`sys_mem_sdram.v`), through
+`rtl/board/sdram_phy_ecp5.v`. The board has no controllers and no way to load a program yet (step S6
+of phase F4). Nothing was tried on a board.
+
+After the start, `rtl/sdram_bist.v` tests the SDRAM while the system is in reset:
+
+1. It finds the size: a chip of 32 MB takes the words 0 and 512 for the same place.
+2. It writes each word with a value from its address and reads all words. Then it does the same with
+   the values inverted. A chip of 32 MB takes about 2 seconds (estimate).
+3. Then the system starts. Until step S6, the memory holds no program: the processor runs the values
+   of the test, and the picture means nothing.
+
+The reset button restarts the system only. The SDRAM keeps its refresh, and the test does not run
+again.
 
 | LED | Meaning |
 |---|---|
@@ -364,11 +376,12 @@ no controllers, and no use of its SDRAM. Nothing was tried on a board.
 | 5 | a line of the picture was shown before the console drew it |
 | 4 | the console wrote into a line that the screen showed |
 | 3 | the video output follows the frames of the console |
-| 2 | the PLL is locked |
-| 1-0 | a mix of the processor registers |
+| 2 | the test of the SDRAM is over |
+| 1 | each word of the SDRAM came back |
+| 0 | the SDRAM holds 64 MB, else 32 MB |
 
-Synthesis of the board top (yosys 0.52): 11,539 equivalent LUT4, 3,276 flip-flops, 134 `DP16KD`,
-3 multipliers, 4 `ODDRX1F`, and 1 `EHXPLLL`.
+Synthesis of the board top (yosys 0.52): 11,558 equivalent LUT4, 3,463 flip-flops, 105 `DP16KD`,
+3 multipliers, 5 `ODDRX1F`, and 1 `EHXPLLL`.
 
 `rtl/board.f` lists the board sources, and `syn/ulx3s.lpf` gives the pins. `tb/ecp5_models.v` holds
 models of `EHXPLLL` and `ODDRX1F` for the simulation.

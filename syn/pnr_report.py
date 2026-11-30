@@ -23,12 +23,30 @@ def read(text):
     return resources, clocks
 
 
+def slowest_path(text, most=90):
+    """The lines of the last report of the slowest path between two registers of a clock."""
+    lines = text.splitlines()
+    starts = [i for i, line in enumerate(lines)
+              if "Critical path report for clock" in line and 'cross-domain' not in line]
+    if not starts:
+        return []
+    out = []
+    for line in lines[starts[-1]:]:
+        if out and ('Critical path report' in line or 'Max frequency' in line or 'Max delay' in line):
+            break
+        out.append(line)
+    return out if len(out) <= most else out[:most // 2] + ['   ... %d lines ...' % (len(out) - most)] + out[-most // 2:]
+
+
 def main():
     if len(sys.argv) not in (2, 3):
         raise SystemExit("use: pnr_report.py <log of nextpnr> [lowest frequency in MHz]")
     lowest = float(sys.argv[2]) if len(sys.argv) == 3 else BOARD_CLOCK
     with open(sys.argv[1], errors='replace') as f:
-        resources, clocks = read(f.read())
+        text = f.read()
+    resources, clocks = read(text)
+    for line in slowest_path(text):
+        print(line)
     for line in resources:
         print(line)
     for name, value in clocks.items():

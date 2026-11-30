@@ -161,7 +161,7 @@ about 20-30k triangles for each frame. Cel-shaded look: toon table (~1k LUT), 2-
 3. Interrupts: done (2026-11-28). The H and V timer IRQ of the 5A22: done (2026-11-29).
 4. Done (2026-11-28): full opcode set and verification with test vectors for each instruction (public 65816 suites, if available) and with the reference of section 8.
 5. Prefetch. Done (2026-11-30): one clock with enable for the 6/8/12 master clock cycles (phase F3).
-6. Real memory: SDRAM controller, ROM from SD, boot ROM overlay.
+6. Real memory: done in the simulation (2026-11-30, phase F4): SDRAM controller, ROM from SD or USB, boot ROM. The tests on the board are open.
 7. Show an image: HDMI and rendering of modes 0-7, then PPU+.
 8. APU: at least a fake boot handshake (the current echo probably blocks games), then SPC700 and S-DSP.
 9. HDMA: done (2026-11-29). Cycle-correct DMA and HDMA: open.
@@ -230,10 +230,11 @@ of the SNES mode.
 4. License of the repository (not chosen).
 5. Do you want the "enhanced mode" in the `bm` emulator, with access to it?
 6. Do we discuss the question about the Switch OLED screens again?
-7. Standalone machine or ARM in control (Pi Zero W, later possibly CM3)? In a standalone machine, the
-   system lives in the FPGA, and a Raspberry is only a development tool. Proposal of Claude: a small boot ROM in the FPGA and an
-   SPI host port; Pi Zero W first, CM3 only if it is not sufficient. It blocks phase F4 and the place of the host port.
-8. Which ULX3S 85F do you have, and how much SDRAM? It blocks the board tests of F4.
+7. Answered on 2026-11-30 with the recommended option: a standalone machine. The system lives in the
+   FPGA. A boot ROM and a host port on the USB serial are in phase F4. A Raspberry is a development
+   tool; an SPI link for it stays possible.
+8. Answered in part on 2026-11-30: the ULX3S with the 85F (decision 14). The size of the SDRAM is not
+   known. The memory test shows it on the LEDs (step B1 of `docs/design/memory.md`).
 9. Permission to download the 65816 test vectors (SingleStepTests) in the CI, without a copy in the repository?
    The user permitted a local download on 2026-11-27 (folder `65816-test-vectors`, next to the repository).
 10. Answered on 2026-11-30: R0-R7 and DOT3 are approved (decision 12).
@@ -243,9 +244,8 @@ Question 3 blocks F8 and F10; question 4 blocks the import of third-party files.
 
 ## 10. Suggested next step
 
-The work rules are in `CLAUDE.md`, and the open work is in `docs/progress/`. The CPU waits for the decisions of
-`docs/design/cpu-extensions.md`. Steps P1 to P12 and P15 of the PPU plan (`docs/design/ppu-plan.md`) are done.
-The next step of the PPU is P13.
+The work rules are in `CLAUDE.md`, and the open work is in `docs/progress/`. The order of the steps is
+in `docs/ROADMAP.md`. The next one is the benchmark of one minute (`docs/progress/system.md`).
 Criteria for each step:
 - The affected targets pass, and the CI of the branch is green.
 - Each new function has a check and at least one fault in `sim/mutation_check.py`.

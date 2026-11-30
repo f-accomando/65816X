@@ -32,8 +32,6 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Frequency**: the system reaches 27.52 MHz, 10% above the clock of the board. The slowest path
   goes through the address unit of the processor ([VERIFICATION.md](../VERIFICATION.md), section 5).
   Cut it before large additions.
-- **Real memory (F4)**: the plan is in [memory.md](../design/memory.md). Steps S1 to S8 are done in
-  the simulation. Next step: S9 (the documents).
 - **Benchmark of one minute** (after F4, the owner, 2026-11-30): one ROM of the project that starts by
   itself, with no controller. It reads `$5F00` to find the 65816X. On a SNES or an emulator it skips
   the enhanced tests.

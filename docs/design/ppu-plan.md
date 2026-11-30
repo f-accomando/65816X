@@ -630,9 +630,11 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - PPU+ runs on `clk_sys` at full rate, not on `mce`. It meets the legacy PPU only at the scan-out line FIFO.
 - The scan-out reads line N+1 of the front buffer during line N (512 bytes per 63.5 us, 8 MB/s [E]).
 - The 3D frame rate is free (target 30 fps). The front and back buffers swap at a vblank after `END_FRAME`.
-- Memory port `mp_*` (defined in F4): `req`, `we`, `addr[24:0]`, `len` (burst of 1-16 words), `wdata[15:0]`, `rdata[15:0]`, `ack`, `rvalid`. PPU+ uses only this port.
-- Arbiter priority: 1 scan-out (deadline 1 line); 2 CPU and ROM; 3 advanced DMA; 4 bins and command fetch; 5 texture; 6 write-back.
+- Memory port `mp_*` (built in phase F4, [memory.md](memory.md), section 2.2). PPU+ uses only this port. Its signals: `mp_req`, `mp_rdy`, `mp_ack`, `mp_we`, `mp_addr[24:0]`, `mp_len` (1-16 words in one aligned block), `mp_be`, `mp_wdata`, `mp_wnext`, `mp_rvalid`, `mp_rdata`.
+- Today `rtl/mp_arb.v` has three clients with a fixed priority: the CPU and ROM, the host port or the boot unit, and the memory test. It has no deadline.
+- Step X1 adds the PPU+ clients. Priority: 1 scan-out (deadline 1 line); 2 CPU and ROM; 3 advanced DMA; 4 bins and command fetch; 5 texture; 6 write-back.
 - In SNES mode, only the CPU and ROM client is active. Its latency stays the same as without PPU+.
+- Today the controller runs on the system clock of 25 MHz: the peak is 50 MB/s. Section 2.5 needs more. Step X1 must choose a faster memory clock or a smaller scene.
 
 ## 2.4 Important choices
 

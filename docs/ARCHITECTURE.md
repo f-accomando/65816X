@@ -38,7 +38,7 @@ The cartridge is different: it is behind the memory port (section "Memory port")
 
 The cartridge answers through the port `mp_*` ([design/memory.md](design/memory.md), section 2.2).
 `cart_map.v` sends a request for the word of the byte in the clock of the strobe. `mp_bram.v`, 64 KB
-of block memory, answers 4 clocks later, as the SDRAM controller will do.
+of block memory, answers 4 clocks later, as the SDRAM controller does.
 
 - `pending` is 1 from the next clock until the clock in which the byte arrives (`valid`).
 - The 5A22 holds `bus_wait` while `pending` is 1. The processor takes the byte with `valid`.
@@ -59,8 +59,8 @@ The module `sys_mem` has two files with the same ports. A build takes one of the
 
 | File | Memory | Used by |
 |---|---|---|
-| `rtl/sys_mem_bram.v` (in `rtl/files.f`) | `mp_bram.v`, 64 KB of block memory | `make test`, the fault tests, the board today |
-| `rtl/sys_mem_sdram.v` (in `rtl/sdram.f`) | `mp_arb.v` and `sdram_ctrl.v`, an SDRAM outside | `make iverilog`, `make dma`, `make demo`, `make ppu-sys`, with the model `tb/sdram_model.v` |
+| `rtl/sys_mem_bram.v` (in `rtl/files.f`) | `mp_bram.v`, 64 KB of block memory | `make test` and fault tests |
+| `rtl/sys_mem_sdram.v` (in `rtl/sdram.f`) | `mp_arb.v` and `sdram_ctrl.v`, an SDRAM outside | the board; `make iverilog`, `make dma`, `make demo`, `make ppu-sys`, `make host`, and `make boot`, with the model `tb/sdram_model.v` |
 
 - `sdram_ctrl.v` runs on the system clock. A 1-word read answers 4 clocks after the request.
 - The SDRAM has its own reset, `mem_rst`. Its start takes about 105 us. Keep the system in reset

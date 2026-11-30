@@ -1,6 +1,6 @@
 # Real memory: plan of phase F4
 
-Status: steps S1 to S8 done; S9 is not started. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
+Status: steps S1 to S9 done; the tests on the board (B1 to B4) are open. Date: 2026-11-30. Phase F4 puts the cartridge ROM into the SDRAM of the
 ULX3S. It adds the memory port `mp_*`, an SDRAM controller, an arbiter, a loader, and a boot ROM.
 The plan follows the form of [snes-timing.md](snes-timing.md). Open work: [system.md](../progress/system.md).
 
@@ -275,6 +275,8 @@ to 8 MB of the SDRAM and gives `$2180` its own address counter.
   bits 3 to 1. It looks one clock after the strobe. Thus the path of the processor
   address does not grow. A miss takes 7 clocks in place of 6. A word of the buffer takes 3. The loop of `tb/tb_speed.v`
   gives 11,911 passes in accelerated mode. 5 faults.
+
+- **S9** (2026-11-30): the documents. Phase F4 is done in the simulation.
 
 ## 6. Risks
 

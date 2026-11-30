@@ -32,7 +32,7 @@
 | `make demo-mutation` | inserts faults in the cartridge and in the DMA; fails if the demo misses one | iverilog |
 | `make video` | the video output (`sim/video_run.py`). The picture behind the video timing of the SNES, with two clocks (`tb/tb_video.v`): NTSC, interlace, overscan, PAL, and PAL with the two settings, each pixel from the fourth picture, the sync signals, the lengths, and the lock; 2 more modes must set a flag. The DVI code against `sim/tmds_ref.py` (100,000 symbols), each colour at each brightness, the PLL and the pins, and 80 lines of the picture on the pins of the board top with the full system | iverilog |
 | `make video-mutation` | inserts faults in the video output; fails if `make video` misses even one | iverilog |
-| `make host` | the host port: its commands and random blocks with the SDRAM and its model (`tb/tb_host.v`, uneven serial edges); the program of the computer against a board written in Python (`sim/host_load_test.py`); the demo ROM from the serial line to the picture of the board top (`tb/tb_load.v`) | iverilog, Python 3 |
+| `make host` | the host port: its commands and random blocks with the SDRAM and its model (`tb/tb_host.v`, uneven serial edges); the program of the computer against a board written in Python (`sim/host_load_test.py`); the demo ROM from the serial line to the picture of the board top (`tb/tb_load.v`, `sim/load_run.py`) | iverilog, Python 3 |
 | `make host-mutation` | inserts faults in the serial parts and the host port; fails if `tb/tb_host.v` misses even one | iverilog |
 | `make boot` | the start from an SD card (`tb/tb_boot.v`, `sim/boot_run.py`): the board top with the card model `tb/sd_model.v` loads the demo ROM; the memory equals the image, and the picture equals the expected one; without a card the screen is red, with a wrong image yellow | iverilog |
 | `make boot-mutation` | faults in the boot unit, the link to the card, and the program of the boot ROM: `make boot` must find each one | iverilog |
@@ -45,6 +45,9 @@
 | `make tables` | writes the generated tables of the new CPU core, and the boot ROM | Python 3 |
 | `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt`, and `rtl/boot_rom.v` matches `tests/boot.asm` | Python 3 |
 | `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `video`, `video-mutation`, `sdram`, `sdram-mutation`, `cart`, `cart-mutation`, `host`, `host-mutation`, `boot`, `boot-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
+
+A bench of the system takes the SDRAM pins and the model from `tb/sdram_sim.vh`. A bench of the
+board top takes them from `tb/board_sdram.vh`.
 
 Keep `sim/vsim.py` while the RTL needs no parameters, `generate`, or `function`.
 Do not shape the RTL for the mini simulator: the design would get worse.

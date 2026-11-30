@@ -22,7 +22,10 @@ The CPU steps C1-C6 and C7a are done. They covered phase F1 (sequential dividers
 part of F3 about internal cycles, and the first signed extensions of F8. The rest of C7 waits for
 the owner ([design/cpu-extensions.md](design/cpu-extensions.md)). Phases F1b and F3 are done
 (2026-11-30): the SNES timing and the accelerated mode ([design/snes-timing.md](design/snes-timing.md)).
-The system reaches 27.52 MHz on the chip.
+Phase F4 is done in the simulation (2026-11-30). The cartridge ROM is in the SDRAM. A host port and
+a boot ROM load it, from a computer or from an SD card. A read buffer serves the accelerated mode
+([design/memory.md](design/memory.md)). Its tests on the board are open (steps B1 to B4).
+The system reaches 26.4 MHz on the chip.
 The video output of steps P13 and P14 of the PPU plan works in the simulation and passes place and
 route. No monitor has shown it.
 
@@ -31,9 +34,9 @@ route. No monitor has shown it.
 1. Owner decisions on the PPU plan. The owner approved the extensions R0-R7, DOT3, and CROSS3 (C7b)
    on 2026-11-30.
 2. Load the design into the board and look at a monitor (the open part of step P14 of
-   [design/ppu-plan.md](design/ppu-plan.md)). The owner does it.
-3. Real memory (phase F4), in the steps of [design/memory.md](design/memory.md).
-4. After F4, the benchmark of one minute: a ROM of the project. It measures the machine in SNES mode
+   [design/ppu-plan.md](design/ppu-plan.md)). Do the memory tests of phase F4 (steps B1 to B4 of
+   [design/memory.md](design/memory.md)). The owner does these tests.
+3. The benchmark of one minute: a ROM of the project. It measures the machine in SNES mode
    and in the enhanced modes (the owner, 2026-11-30; [progress/system.md](progress/system.md)).
 
 Speed, resources, and their history are in [PERFORMANCE.md](PERFORMANCE.md).
@@ -41,7 +44,6 @@ Speed, resources, and their history are in [PERFORMANCE.md](PERFORMANCE.md).
 ## Host port
 
 A host port in the FPGA loads ROMs, starts and stops the processor, and writes and reads the memory.
-The owner asked to take the recommended answers. Thus the plan of F4 takes this proposal for a
-standalone machine ([design/memory.md](design/memory.md), section 4, question 7 of HANDOFF). The
-first link is the USB serial of the board. An SPI link for a Raspberry Pi stays possible. Tell the
-project if you want the Raspberry in control instead.
+It follows the proposal for a standalone machine ([design/memory.md](design/memory.md), section 4,
+question 7 of HANDOFF). Its link is the USB serial of the board. An SPI link for a Raspberry Pi
+stays possible. Tell the project if you want the Raspberry in control instead.

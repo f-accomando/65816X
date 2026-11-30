@@ -22,7 +22,9 @@ module s5a22_bus (
   input memsel,                 // 1 = fast ROM in the upper banks
   input fast,                   // 1 = accelerated mode
   output bus_wait,
-  output busy                   // 1 in phase 1: a cycle started and did not end
+  output busy,                  // 1 in phase 1: a cycle started and did not end
+  output reg [2:0] mphase,      // pulses of mce since reset, modulo 8: the alignment of the DMA
+  output [3:0] next_length      // the length of a cycle at "addr", also while the core waits
 );
   wire [7:0] bank = addr[23:16];
   wire [15:0] low = addr[15:0];
@@ -56,6 +58,12 @@ module s5a22_bus (
   wire [4:0] now = {1'b0, count} + {4'b0000, mce};
   assign bus_wait = quick ? !held : now < {1'b0, len};
   assign busy = second;
+  assign next_length = length;
+
+  always @(posedge clk) begin
+    if (rst) mphase <= 3'd0;
+    else if (mce) mphase <= mphase + 3'd1;
+  end
 
   always @(posedge clk) begin
     if (rst) begin

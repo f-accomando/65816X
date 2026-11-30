@@ -131,6 +131,10 @@ jobs:
         run: make cpu-timing
       - name: make bus-mutation (faults in the cycle lengths)
         run: make bus-mutation
+      - name: make dma (times of the DMA)
+        run: make dma
+      - name: make dma-mutation (faults in the DMA times)
+        run: make dma-mutation
       - name: make hdma (HDMA on the full system)
         run: make hdma
       - name: make hdma-mutation (faults in the HDMA, part 2 of 2)

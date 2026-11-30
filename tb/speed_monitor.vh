@@ -1,9 +1,9 @@
 // speed_monitor.vh - for a bench of the full system with the instance "dut" and the clock "clk".
 // +speed=<file> writes a line for each processor cycle, for sim/snes_speed.py. A cycle starts in
 // phase 0 with halt at 0. MEMSEL and the speed come from the writes of the processor to $420D and
-// $5F01, as they are at the start of the cycle. The bench runs with mce = 1. It stops if a transfer
-// uses the bus inside a cycle.
-  integer speed_log = 0, speed_count = 0;
+// $5F01, as they are at the start of the cycle. The bench stops if a transfer uses the bus inside a
+// cycle.
+  integer speed_log = 0, speed_count = 0, speed_clocks = 0;
   reg speed_memsel = 1'b0, speed_fast = 1'b0, cycle_memsel = 1'b0, cycle_fast = 1'b0;
   reg [1023:0] speed_name;
   initial if ($value$plusargs("speed=%s", speed_name)) speed_log = $fopen(speed_name, "w");
@@ -11,10 +11,11 @@
   always @(posedge clk) begin
     if (dut.u_cpu.rst !== 1'b0) begin
       speed_count = 0;
+      speed_clocks = 0;
       speed_memsel = 1'b0;
       speed_fast = 1'b0;
     end else begin
-      if (speed_count == 0) begin
+      if (speed_clocks == 0) begin
         cycle_memsel = speed_memsel;
         cycle_fast = speed_fast;
       end
@@ -28,11 +29,13 @@
         speed_fast = (dut.bus_wdata == 8'd1) || (dut.bus_wdata == 8'd2);
       if (dut.u_cpu.u_core.u_seq.ph || !dut.u_cpu.halt) begin
         if (dut.mce) speed_count = speed_count + 1;
+        speed_clocks = speed_clocks + 1;
         if (dut.u_cpu.c_cyc_end) begin
           if (speed_log != 0)
-            $fdisplay(speed_log, "%h %0d %0d %0d %0d %0d %0d 1", dut.u_cpu.c_addr, dut.u_cpu.c_vda,
-                      dut.u_cpu.c_vpa, cycle_memsel, cycle_fast, speed_count, speed_count);
+            $fdisplay(speed_log, "%h %0d %0d %0d %0d %0d %0d %0d", dut.u_cpu.c_addr, dut.u_cpu.c_vda,
+                      dut.u_cpu.c_vpa, cycle_memsel, cycle_fast, speed_count, speed_clocks, dut.mce);
           speed_count = 0;
+          speed_clocks = 0;
         end
       end
     end

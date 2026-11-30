@@ -6,7 +6,7 @@ YOSYS ?= yosys
 
 RTL := $(filter %.v,$(shell cat rtl/files.f))
 
-.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys pnr synth-ppu demo demo-mutation run cpu cpu-run cpu-timing bus-mutation cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
+.PHONY: test mutation cpu-mutation cpu-int rom iverilog unit ppu-unit ppu ppu-update ppu-mutation hdma hdma-mutation ppu-sys pnr synth-ppu demo demo-mutation run cpu cpu-run cpu-timing bus-mutation dma dma-mutation cpu-update cpu-public ref-public tables tables-check synth manual manual-check check clean
 
 # Collaudo con il mini simulatore Python (nessuna dipendenza esterna)
 test:
@@ -162,6 +162,14 @@ cpu-timing: build/cpu_timing_vectors.txt
 	cat build/speed0.txt build/speed1.txt build/speed2.txt > build/speed.txt
 	$(PY) sim/snes_speed.py build/speed.txt --regions
 
+# Times of the DMA on the full system (needs iverilog)
+dma: rom.hex
+	$(PY) sim/dma_time.py
+
+# Faults in the DMA times: "make dma" must find each one
+dma-mutation: rom.hex
+	$(PY) sim/mutation_check.py --dma
+
 # Faults in the bus unit: the test of the cycle lengths must find each one (needs iverilog)
 bus-mutation:
 	$(PY) sim/mutation_check.py --bus
@@ -219,7 +227,7 @@ manual-check:
 
 # Tutto quello che esegue la CI. The CI runs these targets in parallel jobs (.github/workflows/ci.yml).
 # The test runners start one test for each processor; SIM_JOBS=<n> sets another number.
-check: tables-check test mutation iverilog unit cpu cpu-timing bus-mutation cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
+check: tables-check test mutation iverilog unit cpu cpu-timing bus-mutation dma dma-mutation cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
 
 clean:
 	rm -rf build rom.hex

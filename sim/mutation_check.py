@@ -11,7 +11,7 @@ import os, sys, collections, itertools, shutil, subprocess
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import demo_check, hdma_run, ppu_regs_run, ppu_run, run_tests, snes_speed
+import demo_check, dma_time, hdma_run, ppu_regs_run, ppu_run, run_tests, snes_speed
 
 # (modulo, testo originale, testo guasto, descrizione)
 MUTANTS = [
@@ -19,13 +19,12 @@ MUTANTS = [
     ('s_cpu_5a22', "if (rd_q) din_q <= bus_rdata;", "din_q <= bus_rdata;",
      "the read data of the processor follows the bus"),
     ('s_cpu_5a22', "dph == 2'd1) dbuf <= bus_rdata;", "dph == 2'd2) dbuf <= bus_rdata;",
-     "the DMA takes its byte in the write clk"),
+     "the DMA takes its byte late"),
     ('s_cpu_5a22', "memsel <= bus_wdata[0];", "memsel <= bus_wdata[1];", "MEMSEL on bit 1"),
     ('ext_regs', "assign accelerated = (mode == 8'd1) || (mode == 8'd2);",
      "assign accelerated = (speed == 8'd1) || (speed == 8'd2);", "the speed comes from $5F02"),
     ('ext_regs', "assign accelerated = (mode == 8'd1) || (mode == 8'd2);",
      "assign accelerated = (mode == 8'd1);", "the extended mode runs at the speed of the SNES"),
-    ('s_cpu_5a22', "!hd_req && !cpu_busy) begin", "!hd_req) begin", "a transfer starts inside a cycle"),
     ('c816_core', "(r_p[arg[2:0]] == arg[3])", "(r_p[arg[2:0]] != arg[3])", "salti condizionati invertiti"),
     ('c816_ext', "wire [31:0] prod = {16'h0000, a} * {16'h0000, x};", "wire [31:0] prod = {16'h0000, a} + {16'h0000, x};", "WDM MUL somma invece di moltiplicare"),
     ('s_cpu_5a22', "3'd1: boff = {7'd0, dpat[0]};", "3'd1: boff = 8'd0;", "DMA modo 1 senza alternanza dei registri B"),
@@ -822,6 +821,46 @@ def run_bus():
     return 1 if missed else 0
 
 
+# faults that the test of the DMA times must find (make dma-mutation, needs iverilog)
+DMA_MUTANTS = [
+    ('s_cpu_5a22', "D_LAST: if (c_cyc_end) begin", "D_LAST: if (1'b1) begin", "no cycle after the write of $420B"),
+    ('s_cpu_5a22', "mphase == 3'd7) begin", "hclk[2:0] == 3'd7) begin", "the alignment to the line"),
+    ('s_cpu_5a22', "D_HEAD: if (slot_end) dstate", "D_HEAD: if (1'b1) dstate", "no time for the whole transfer"),
+    ('s_cpu_5a22', "D_CHANNEL: if (slot_end) begin", "D_CHANNEL: if (!hd_own) begin", "no time for a channel"),
+    ('s_cpu_5a22', "&& !hd_own && sc == 3'd7;", "&& !hd_own && sc[1:0] == 2'd3;", "4 master clocks for a slot"),
+    ('s_cpu_5a22', "(pm + 4'd1 == next_length)", "(pm + 4'd1 == 4'd6)", "the end aligned to 6 master clocks"),
+    ('s_cpu_5a22', "(fast || (mce && pm_next == 4'd0))", "1'b1", "no alignment at the end"),
+    ('s_cpu_5a22', "begin dstate <= D_ALIGN; pm <= 4'd0; end", "dstate <= D_ALIGN;",
+     "the end counts from the last transfer"),
+    ('s5a22_bus', "else if (mce) mphase <= mphase + 3'd1;", "else mphase <= mphase + 3'd1;",
+     "the phase counts clocks"),
+]
+
+
+def dma_problem(sources, work):
+    """True if the test of the DMA times fails on these sources."""
+    try:
+        return dma_time.run(sources, work, report=None) != 0
+    except (subprocess.TimeoutExpired, ValueError, IndexError, KeyError):
+        return True
+
+
+def run_dma():
+    root = run_tests.ROOT
+    work = os.path.join(root, 'build', 'mut', 'dma')
+    sources = [os.path.join(root, p) for p in run_tests.RTL]
+    faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(DMA_MUTANTS)]
+    if dma_problem(sources, os.path.join(work, 'clean')):
+        print("ERROR: the test of the DMA times fails without any fault")
+        return 1
+    missed = 0
+    for m, found in zip(DMA_MUTANTS, in_parallel(ThreadPoolExecutor, lambda f: dma_problem(*f), faults)):
+        missed += not found
+        print("%-8s %s" % ('FOUND' if found else 'MISSED', m[3]), flush=True)
+    print("dma: %d faults of %d missed" % (missed, len(DMA_MUTANTS)))
+    return 1 if missed else 0
+
+
 # faults that the HDMA test of the system must find (make hdma-mutation, needs iverilog)
 HDMA_MUTANTS = [
     ('s5a22_hdma', ": (r_das + 16'd1);", ": r_das;", "the indirect address does not move"),
@@ -849,15 +888,15 @@ HDMA_MUTANTS = [
     ('s5a22_hdma', "wire line_point = tick && !vblank && ", "wire line_point = tick && ",
      "transfers in the vertical blank"),
     ('s5a22_hdma', "(hclk == 11'd1112);", "(hclk == 11'd500);", "transfers inside the picture"),
-    ('s_cpu_5a22', "end else if (dma_active && !hd_own) begin", "end else if (dma_active) begin",
+    ('s_cpu_5a22', "D_BYTE: if (!hd_own) begin", "D_BYTE: begin",
      "the general transfer goes on during the HDMA"),
     ('s_cpu_5a22', "mdmaen <= mdmaen & ~hd_used & ", "mdmaen <= mdmaen & ",
      "a general transfer on an HDMA channel goes on later"),
-    ('s_cpu_5a22', ".dma_split(cpu_busy || (dma_active && dph != 2'd2)),", ".dma_split(cpu_busy),",
+    ('s_cpu_5a22', ".dma_split(cpu_busy || (dma_active && !byte_end)),", ".dma_split(cpu_busy),",
      "the HDMA takes the bus between a read and a write"),
-    ('s_cpu_5a22', ".dma_split(cpu_busy || (dma_active && dph != 2'd2)),",
-     ".dma_split(dma_active && dph != 2'd2),", "the HDMA takes the bus inside a cycle"),
-    ('s_cpu_5a22', "wire halt = dma_pending | dma_active | hd_req;", "wire halt = dma_pending | dma_active;",
+    ('s_cpu_5a22', ".dma_split(cpu_busy || (dma_active && !byte_end)),",
+     ".dma_split(dma_active && !byte_end),", "the HDMA takes the bus inside a cycle"),
+    ('s_cpu_5a22', "wire halt = dma_stop | hd_req;", "wire halt = dma_stop;",
      "the processor does not stop"),
     ('s_cpu_5a22', "4'h8: rb = d_tl[bus_addr[6:4]];", "4'h8: rb = 8'h00;", "$43x8 reads as 0"),
 ]
@@ -947,6 +986,8 @@ if __name__ == '__main__':
         sys.exit(run_nco())
     if sys.argv[1:] == ['--bus']:
         sys.exit(run_bus())
+    if sys.argv[1:] == ['--dma']:
+        sys.exit(run_dma())
     if sys.argv[1:] == ['--demo']:
         sys.exit(run_demo())
     if sys.argv[1:]:                           # do not run another list than the one asked for

@@ -94,16 +94,20 @@ module ppu_regs (
   wire r_vstep = r && (((a == 6'h39) && !vmain[7]) || ((a == 6'h3A) && vmain[7]));
   wire w_vstep = (w_vlow && !vmain[7]) || (w_vhigh && vmain[7]);
   wire [15:0] vmadd_new = (a == 6'h16) ? {vmadd[15:8], wdata} : {wdata, vmadd[7:0]};
-  wire [15:0] vsel = w_vaddr ? vmadd_new : vmadd;      // a write of the address loads the new one
+  // A write of the address loads the new word in the next clk, from the register: the data of the
+  // bus must not reach the address of the memory in the same clk (timing). The next access of the
+  // port comes 2 clk or more later.
+  reg load_q;
+  always @(posedge clk) load_q <= !rst && w_vaddr && blank;
   wire [15:0] vstep = (vmain[1:0] == 2'd0) ? 16'd1 : ((vmain[1:0] == 2'd1) ? 16'd32 : 16'd128);
 
   reg [14:0] vaddr;
   always @* begin
     case (vmain[3:2])
-      2'd0: vaddr = vsel[14:0];
-      2'd1: vaddr = {vsel[14:8], vsel[4:0], vsel[7:5]};
-      2'd2: vaddr = {vsel[14:9], vsel[5:0], vsel[8:6]};
-      default: vaddr = {vsel[14:10], vsel[6:0], vsel[9:7]};
+      2'd0: vaddr = vmadd[14:0];
+      2'd1: vaddr = {vmadd[14:8], vmadd[4:0], vmadd[7:5]};
+      2'd2: vaddr = {vmadd[14:9], vmadd[5:0], vmadd[8:6]};
+      default: vaddr = {vmadd[14:10], vmadd[6:0], vmadd[9:7]};
     endcase
   end
 
@@ -111,7 +115,7 @@ module ppu_regs (
   assign bg_vdata = {vb_h, vb_l};
   ppu_vram u_vram (
     .clk(clk), .addr(vaddr), .we_l(w_vlow && blank), .we_h(w_vhigh && blank), .wdata(wdata),
-    .load((w_vaddr || r_vstep) && blank), .q_l(vq_l), .q_h(vq_h),
+    .load(load_q || (r_vstep && blank)), .q_l(vq_l), .q_h(vq_h),
     .addr_b(bg_vaddr), .qb_l(vb_l), .qb_h(vb_h)
   );
 

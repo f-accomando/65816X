@@ -39,6 +39,8 @@ MUTANTS = [
 # They run with Icarus Verilog on the CPU test bench and our own vectors: option --cpu.
 # The vectors check the registers, the memory, the cycle count, and each bus cycle.
 CPU_MUTANTS = [
+    ('c816_core', "wire [15:0] mem_w = {dh, dl};", "wire [15:0] mem_w = {dl, dh};",
+     "a read-modify-write writes from the wrong latch"),
     ('c816_core', "5'd14: begin p_we = 1'b1; p_val = r_p | dl_by; end",
      "5'd14: begin p_we = 1'b1; p_val = r_p | (dl_by & 8'hF7); end", "SEP does not set the D flag"),
     ('c816_regs', "if (!s_open) s_n[15:8] = 8'h01;", "", "high byte of S not held at 01 in emulation mode"),
@@ -116,9 +118,11 @@ PPU_MUTANTS = [
     ('ppu_cgram', "else cgadd <= cgadd + 8'd1;", "else cgadd <= cgadd;", "CGRAM address does not advance"),
     ('ppu_cgram', "wire commit = wr_data && half && !rst;", "wire commit = wr_data && !rst;",
      "CGRAM written without the byte latch"),
-    ('ppu_regs', ".load((w_vaddr || r_vstep) && blank)", ".load(r_vstep && blank)", "no VRAM prefetch"),
-    ('ppu_regs', "2'd1: vaddr = {vsel[14:8], vsel[4:0], vsel[7:5]};",
-     "2'd1: vaddr = {vsel[14:8], vsel[5:0], vsel[7:6]};", "wrong VRAM remap in mode 1"),
+    ('ppu_regs', ".load(load_q || (r_vstep && blank))", ".load(r_vstep && blank)", "no VRAM prefetch"),
+    ('ppu_regs', ".load(load_q || (r_vstep && blank))", ".load((w_vaddr || r_vstep) && blank)",
+     "the prefetch after $2116 takes the old address"),
+    ('ppu_regs', "2'd1: vaddr = {vmadd[14:8], vmadd[4:0], vmadd[7:5]};",
+     "2'd1: vaddr = {vmadd[14:8], vmadd[5:0], vmadd[7:6]};", "wrong VRAM remap in mode 1"),
     ('ppu_regs', ".we_l(w_vlow && blank)", ".we_l(w_vlow)", "VRAM write accepted in the active display"),
     ('ppu_regs', "            ophct_byte <= 1'b0;\n            opvct_byte <= 1'b0;\n", "",
      "$213F keeps the counter flip-flops"),

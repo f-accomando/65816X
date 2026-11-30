@@ -233,6 +233,18 @@ module c816_core (
   wire bit_v = w8 ? mem_v[6] : mem_v[14];
   wire xba_z = (r_a[15:8] == 8'h00);
   wire f_n = is_wdm ? ext_f_n : is_bit ? bit_n : is_xba ? r_a[15] : alu_n;
+  // The byte that a read-modify-write instruction writes. A write cycle reads nothing, so there
+  // dl_by = dl and dh_by = dh. A second ALU takes the registers: then no path goes from din to
+  // wdata, which the timing tool cannot see as false (docs/VERIFICATION.md, slowest path).
+  wire [15:0] mem_w = {dh, dl};
+  wire [15:0] alu_wa = (src == 4'd0) ? mem_w : src_v;
+  wire [15:0] alu_w;
+  wire w_n, w_v, w_z, w_c;
+  c816_alu u_alu_write (
+    .op(alu_op), .a(alu_wa), .b(mem_w), .ci(r_p[0]), .w16(!w8), .dec(r_p[3]),
+    .r(alu_w), .n(w_n), .v(w_v), .z(w_z), .c(w_c)
+  );
+
   wire f_v = is_wdm ? ext_f_v : is_bit ? bit_v : alu_v;
   wire f_z = is_wdm ? ext_f_z : is_xba ? xba_z : alu_z;
   wire f_c = is_xce ? r_e : alu_c;
@@ -344,8 +356,8 @@ module c816_core (
       4'd1: wbyte = src_v[15:8];
       4'd2: wbyte = pc_m1[7:0];
       4'd3: wbyte = pc_m1[15:8];
-      4'd4: wbyte = alu_r[7:0];
-      4'd5: wbyte = alu_r[15:8];
+      4'd4: wbyte = alu_w[7:0];
+      4'd5: wbyte = alu_w[15:8];
       4'd6: wbyte = dl;
       4'd7: wbyte = r_pbr;
       4'd8: wbyte = al;

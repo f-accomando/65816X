@@ -28,6 +28,9 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Video output**: the owner loads the design and looks at a monitor (last part of P14). Check there
   the totals of 794 x 524, the PLL values, and the brightness. The crossings between the clocks have
   no timing constraint: check them in the report of nextpnr and on the board.
+- **Frequency**: the system reaches 26.38 MHz, 5% above the clock of the board. The slowest path
+  goes through the address unit of the processor ([VERIFICATION.md](../VERIFICATION.md), section 5).
+  Cut it before large additions.
 - **Board**: write the steps to load the design (`ecppack`, `openFPGALoader` or `fujprog`). The tools
   are not part of the project yet.
 - **PPU**: the owner answered Q1 of the PPU plan. Q2-Q10 are open.

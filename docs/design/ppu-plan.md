@@ -539,7 +539,9 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
   `hdmi_phy_ecp5.v`, and the new board top. `make video` checks them (`tb/tb_tmds.v`, `tb_dvi.v`,
   `tb_phy.v`, `tb_board.v`).
 - The 100,000 symbols equal `sim/tmds_ref.py`. The running disparity stays within 8.
-- `make pnr` needs 125 MHz for the bit clock.
+- `make pnr` needs 125 MHz for the bit clock. It reached 353 MHz, and the system 26.38 MHz.
+- With the video output, the system first reached 22.90 MHz. The decode table of the processor
+  moved from block memory into logic ([cpu-core.md](cpu-core.md), section 4.1).
 - The system keeps the 25 MHz of the oscillator. The PLL makes only the clocks of the video output.
 - Mutants: 15 (`make video-mutation`). The two of the plan are in the list.
 - Open: the owner sees an image on a monitor.

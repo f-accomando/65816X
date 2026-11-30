@@ -126,6 +126,8 @@ source gave this point.
 | S7 | 24.41 MHz, 41.0 ns | decode table, arithmetic of the written byte, a register of the video part |
 | S8 | not recorded | |
 | S9 | 25.91 MHz, 38.6 ns | decode table, address unit, flags |
+| P14 of the PPU plan, first run | 22.90 MHz, 43.7 ns | decode table, address unit, flags |
+| P14, decode table in logic | 26.38 MHz, 37.9 ns | mode of the extensions, address unit, flags |
 
 The first path was false: the processor never writes in the clock in which it takes a read byte. The
 tool cannot know that, so S1 cut the path in the circuit. The board gives 25 MHz. The next cut is the

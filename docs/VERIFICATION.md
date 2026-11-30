@@ -191,7 +191,7 @@ Older results are in the git history of this file.
 | `make video` | 11 modes pass; the 5 picture modes check 921,600 to 1,228,800 pixels each; 100,000 DVI symbols, 524,284 pixels at all brightnesses, 4,989 symbols on the pins, and 51,200 pixels on the pins of the board top (229 s) |
 | `make video-mutation` | 27 of 27 faults found (635 s) |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
-| `make pnr` | in the CI only (run 46370870685, step S9): 25.91 MHz, above the 25 MHz of the board (20.84 MHz before step S1). 15,915 of 83,640 `TRELLIS_COMB` (19%), 2,932 flip-flops, 130 `DP16KD`, 3 multipliers |
+| `make pnr` | in the CI only (run 46396909782, step P14): the system 26.38 MHz, the pixel clock 76.49 MHz, the bit clock 353.48 MHz. 17,322 of 83,640 `TRELLIS_COMB` (20%), 3,276 flip-flops, 134 `DP16KD`, 3 multipliers |
 | `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
 | `make hdma-mutation` | 29 faults; the CI finds all of them |
 | `$div` and `$mod` cells before mapping | none |
@@ -356,12 +356,16 @@ counts 7277 equivalent LUT4 against 5411 for Yosys 0.52. Before step C6, with co
 dividers, the counts were 13307 and 5876. The cause of the difference is not investigated.
 Quote each LUT count with the yosys version.
 
-### Slowest path (2026-11-30, after phase F3)
+### Slowest path (2026-11-30, after step P14)
 
-The slowest path takes 38.6 ns: 16.0 ns of logic and 22.6 ns of routing. It starts at the decode
-table of the processor in block memory, goes through the address unit, and ends at the flags (run
-46370870685). The frequency of each step of phase F3 is in
+The slowest path takes 37.9 ns: 12.5 ns of logic and 25.4 ns of routing. It starts at the mode
+register of the extensions, goes through the processor and its address unit, and ends at the flags
+(run 46396909782). With the video output and the decode table in block memory, the system reached
+only 22.90 MHz (run 46391845209). The frequency of each step is in
 [design/snes-timing.md](design/snes-timing.md), section 5.
+
+The margin over 25 MHz is small. A change of the design moves the result by some MHz, also when it
+does not touch the slowest path.
 
 ## 6. Not verified
 

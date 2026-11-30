@@ -22,14 +22,14 @@ CHANNELS = (1, 3, 8)
 SHIFTS = 4                      # NOPs before the write of $420B: they move its position
 
 
-def model(start, address, vda, vpa, memsel, fast, bytes_moved, channels):
+def model(start, address, vda, vpa, memsel, fast, bytes_moved, channels, ref_busy, ref_end):
     """Master clocks of one stop that starts "start" master clocks after a multiple of 8."""
     align = 8 - start if start else 8
-    busy = align + 8 + 8 * channels + 8 * bytes_moved
+    busy = align + 8 + 8 * channels + 8 * bytes_moved + ref_busy    # the DMA waits for a refresh
     if fast:                                   # the processor goes on after the last byte
-        return busy
+        return max(busy, ref_end)
     cycle = snes_speed.length(address, vda, vpa, memsel)
-    return busy + (cycle - busy % cycle)
+    return max(busy + (cycle - busy % cycle), ref_end)
 
 
 def program():
@@ -87,11 +87,14 @@ def check_run(vvp, work, pattern, transfers):
     if len(stops) != len(transfers):
         problems.append('%d stops of the processor, %d transfers' % (len(stops), len(transfers)))
     phases = set()
+    refreshed = 0
     for number, (fields, (bytes_want, channels_want)) in enumerate(zip(stops, transfers)):
         start, clocks = int(fields[0]), int(fields[1])
         address = int(fields[2], 16)
-        vda, vpa, memsel, fast, bytes_moved, channels, before = (int(value) for value in fields[3:10])
-        want = model(start, address, vda, vpa, memsel, fast, bytes_moved, channels)
+        vda, vpa, memsel, fast, bytes_moved, channels, before, ref_busy, ref_end = (
+            int(value) for value in fields[3:12])
+        want = model(start, address, vda, vpa, memsel, fast, bytes_moved, channels, ref_busy, ref_end)
+        refreshed += bool(ref_busy)
         phases.add((start, fast, snes_speed.length(address, vda, vpa, memsel)))
         if (bytes_moved, channels, before) != (bytes_want, channels_want, 2) or clocks != want:
             problems.append('stop %d: from %d, speed %d, %d master clocks (%d expected), %d bytes of %d, '
@@ -105,6 +108,8 @@ def check_run(vvp, work, pattern, transfers):
         for length in (6, 8):
             if not any(p[2] == length and not p[1] for p in phases):
                 problems.append('no stop before a cycle of %d master clocks' % length)
+        if not refreshed:
+            problems.append('no refresh inside a transfer')
         if not any(p[1] for p in phases):
             problems.append('no stop in accelerated mode')
         wrong = snes_speed.problem(os.path.join(work, 'speed.txt'))

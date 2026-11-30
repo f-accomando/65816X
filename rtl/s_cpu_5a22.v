@@ -9,6 +9,9 @@
 // transfer, 8 for each channel, 8 for each byte, and then up to a whole number of the processor
 // cycle that waits, counted from the stop. In accelerated mode the processor goes on after the
 // last byte.
+// The memory refresh: in SNES mode, the processor stops for 40 master clocks in each line, at the
+// first cycle boundary from master clock 538 of the line (first frame), then from the multiple of 8
+// since reset nearest 536. A DMA waits too.
 module s_cpu_5a22 (
   input clk,
   input rst,
@@ -47,7 +50,8 @@ module s_cpu_5a22 (
   wire dma_stop = (dstate == D_ALIGN) || (dstate == D_HEAD) || (dstate == D_CHANNEL) || dma_active ||
                   (dstate == D_END);
   wire hd_req, hd_own;            // HDMA: it stops the processor; the bus belongs to it
-  wire halt = dma_stop | hd_req;
+  reg refresh;                    // the memory refresh stops the processor
+  wire halt = dma_stop | hd_req | refresh;
 
   // the core stops at the next CPU cycle while halt = 1, also inside an instruction
   wire c_vda, c_vpa, c_sync, c_cyc_end;
@@ -116,7 +120,15 @@ module s_cpu_5a22 (
   end
   wire [23:0] b_addr = 24'h002100 + {16'h0000, cur_b + boff};
 
-  wire slot_end = mce && !hd_own && sc == 3'd7;        // the last master clock of a slot
+  // ---- memory refresh ----
+  reg [5:0] rcount;               // master clocks of the stop before this clk
+  reg first_frame;                // the frame that starts with the reset
+  reg [8:0] line_q;
+  wire ref_point = tick && (first_frame ? (hclk == 11'd538) :
+                            (mphase == 3'd0 && hclk >= 11'd532 && hclk <= 11'd539));
+  wire ref_hold = refresh && !cpu_busy;                // the processor stands still for it
+
+  wire slot_end = mce && !hd_own && !ref_hold && sc == 3'd7;   // the last master clock of a slot
   wire byte_end = dma_active && dph == 2'd2 && slot_end;    // the write of a byte
   wire [3:0] pm_next = (pm + 4'd1 == next_length) ? 4'd0 : pm + 4'd1;
   // the channels that are still to do, and the lowest one
@@ -249,6 +261,7 @@ module s_cpu_5a22 (
     if (rst) begin
       dstate <= D_IDLE; mdmaen <= 8'd0; hdmaen <= 8'd0; nmitimen <= 8'd0;
       dch <= 3'd0; dph <= 2'd0; dpat <= 2'd0; memsel <= 1'b0; sc <= 3'd0; pm <= 4'd0;
+      refresh <= 1'b0; rcount <= 6'd0; first_frame <= 1'b1; line_q <= 9'd0;
       wrmpya <= 8'd0; wrdiv_l <= 8'd0; wrdiv_h <= 8'd0; rddiv <= 16'd0; rdmpy <= 16'd0;
       alu_shift <= 24'd0; mpy_left <= 4'd0; div_left <= 5'd0; alu_wait <= 1'b0;
       nmi_flag <= 1'b0; vblank_q <= 1'b0; htime <= 9'h1FF; vtime <= 9'h1FF; wrio <= 8'hFF;
@@ -260,18 +273,29 @@ module s_cpu_5a22 (
 
       // motore DMA
       if (dma_active && !hd_own && dph == 2'd1) dbuf <= bus_rdata;
-      if (mce && !hd_own) sc <= sc + 3'd1;
+      if (mce && !hd_own && !ref_hold) sc <= sc + 3'd1;
+      if (tick) begin
+        line_q <= vcnt;
+        if (vcnt == 9'd0 && line_q != 9'd0) first_frame <= 1'b0;
+      end
+      if (ref_point && !fast) begin
+        refresh <= 1'b1;
+        rcount <= 6'd0;
+      end else if (ref_hold && mce) begin
+        if (rcount == 6'd39) refresh <= 1'b0;
+        rcount <= rcount + 6'd1;
+      end
       if (mce && dma_stop) pm <= pm_next;
       case (dstate)
         D_WRITE: if (c_cyc_end) dstate <= D_LAST;       // the write of $420B ends
         D_LAST: if (c_cyc_end) begin dstate <= D_ALIGN; pm <= 4'd0; end
-        D_ALIGN: if (mce && !hd_own && mphase == 3'd7) begin dstate <= D_HEAD; sc <= 3'd0; end
+        D_ALIGN: if (mce && !hd_own && !ref_hold && mphase == 3'd7) begin dstate <= D_HEAD; sc <= 3'd0; end
         D_HEAD: if (slot_end) dstate <= D_CHANNEL;
         D_CHANNEL: if (slot_end) begin
           if (mdmaen == 8'd0) dstate <= D_END;
           else begin dstate <= D_BYTE; dch <= first; dph <= 2'd0; dpat <= 2'd0; end
         end
-        D_BYTE: if (!hd_own) begin
+        D_BYTE: if (!hd_own && !ref_hold) begin
           if (dph != 2'd2) dph <= dph + 2'd1;
           else if (slot_end) begin
             dph <= 2'd0; dpat <= dpat + 2'd1;

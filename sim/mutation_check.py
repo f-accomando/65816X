@@ -827,22 +827,46 @@ DMA_MUTANTS = [
     ('s_cpu_5a22', "mphase == 3'd7) begin", "hclk[2:0] == 3'd7) begin", "the alignment to the line"),
     ('s_cpu_5a22', "D_HEAD: if (slot_end) dstate", "D_HEAD: if (1'b1) dstate", "no time for the whole transfer"),
     ('s_cpu_5a22', "D_CHANNEL: if (slot_end) begin", "D_CHANNEL: if (!hd_own) begin", "no time for a channel"),
-    ('s_cpu_5a22', "&& !hd_own && sc == 3'd7;", "&& !hd_own && sc[1:0] == 2'd3;", "4 master clocks for a slot"),
+    ('s_cpu_5a22', "&& !ref_hold && sc == 3'd7;", "&& !ref_hold && sc[1:0] == 2'd3;", "4 master clocks for a slot"),
     ('s_cpu_5a22', "(pm + 4'd1 == next_length)", "(pm + 4'd1 == 4'd6)", "the end aligned to 6 master clocks"),
     ('s_cpu_5a22', "(fast || (mce && pm_next == 4'd0))", "1'b1", "no alignment at the end"),
     ('s_cpu_5a22', "begin dstate <= D_ALIGN; pm <= 4'd0; end", "dstate <= D_ALIGN;",
      "the end counts from the last transfer"),
     ('s5a22_bus', "else if (mce) mphase <= mphase + 3'd1;", "else mphase <= mphase + 3'd1;",
      "the phase counts clocks"),
+    ('s_cpu_5a22', "(rcount == 6'd39)", "(rcount == 6'd31)", "a refresh of 32 master clocks"),
+    ('s_cpu_5a22', "if (ref_point && !fast) begin", "if (ref_point) begin", "a refresh in accelerated mode"),
+    ('s_cpu_5a22', "(first_frame ? (hclk == 11'd538) :", "(1'b1 ? (hclk == 11'd538) :", "master clock 538 in each frame"),
+    ('s_cpu_5a22', "hclk >= 11'd532 && hclk <= 11'd539", "hclk >= 11'd548 && hclk <= 11'd555",
+     "a refresh at the wrong place"),
+    ('s_cpu_5a22', "wire ref_hold = refresh && !cpu_busy;", "wire ref_hold = refresh;",
+     "the refresh counts inside a cycle"),
+    ('s_cpu_5a22', "else if (ref_hold && mce) begin", "else if (ref_hold) begin", "the refresh counts clocks"),
+    ('s_cpu_5a22', "D_BYTE: if (!hd_own && !ref_hold) begin", "D_BYTE: if (!hd_own) begin",
+     "the DMA goes on during a refresh"),
+    ('s_cpu_5a22', "wire halt = dma_stop | hd_req | refresh;", "wire halt = dma_stop | hd_req;",
+     "no stop for the refresh"),
 ]
 
 
 def dma_problem(sources, work):
-    """True if the test of the DMA times fails on these sources."""
+    """True if the test of the DMA times, or the speed test, fails on these sources."""
     try:
-        return dma_time.run(sources, work, report=None) != 0
+        return dma_time.run(sources, work, report=None) != 0 or speed_test_problem(sources, work)
     except (subprocess.TimeoutExpired, ValueError, IndexError, KeyError):
         return True
+
+
+def speed_test_problem(sources, work):
+    """True if tb_speed fails on these sources (build/speed.hex must be there)."""
+    root = run_tests.ROOT
+    os.makedirs(work, exist_ok=True)
+    vvp = os.path.join(work, 'tb_speed.vvp')
+    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-I', 'tb', '-s', 'tb_speed', '-o', vvp]
+                   + sources + [os.path.join(root, 'tb', 'tb_speed.v')], check=True, cwd=root)
+    done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', vvp], stdout=subprocess.DEVNULL, cwd=root,
+                          timeout=900)
+    return done.returncode != 0
 
 
 def run_dma():
@@ -850,6 +874,8 @@ def run_dma():
     work = os.path.join(root, 'build', 'mut', 'dma')
     sources = [os.path.join(root, p) for p in run_tests.RTL]
     faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(DMA_MUTANTS)]
+    subprocess.run([sys.executable, 'sim/asm.py', 'tests/speed_program.asm', 'build/speed.hex'], check=True,
+                   cwd=root, stdout=subprocess.DEVNULL)
     if dma_problem(sources, os.path.join(work, 'clean')):
         print("ERROR: the test of the DMA times fails without any fault")
         return 1
@@ -898,7 +924,7 @@ HDMA_MUTANTS = [
     ('s5a22_hdma', "wire line_point = tick && !vblank && ", "wire line_point = tick && ",
      "transfers in the vertical blank"),
     ('s5a22_hdma', "(hclk == 11'd1112);", "(hclk == 11'd500);", "transfers inside the picture"),
-    ('s_cpu_5a22', "D_BYTE: if (!hd_own) begin", "D_BYTE: begin",
+    ('s_cpu_5a22', "D_BYTE: if (!hd_own && !ref_hold) begin", "D_BYTE: begin",
      "the general transfer goes on during the HDMA"),
     ('s_cpu_5a22', "mdmaen <= mdmaen & ~hd_used & ", "mdmaen <= mdmaen & ",
      "a general transfer on an HDMA channel goes on later"),
@@ -906,7 +932,7 @@ HDMA_MUTANTS = [
     # phase F3, this cannot happen (docs/VERIFICATION.md, section 6)
     ('s_cpu_5a22', ".dma_split(cpu_busy || (dma_active && !byte_end)),",
      ".dma_split(dma_active && !byte_end),", "the HDMA takes the bus inside a cycle"),
-    ('s_cpu_5a22', "wire halt = dma_stop | hd_req;", "wire halt = dma_stop;",
+    ('s_cpu_5a22', "wire halt = dma_stop | hd_req | refresh;", "wire halt = dma_stop | refresh;",
      "the processor does not stop"),
     ('s_cpu_5a22', "4'h8: rb = d_tl[bus_addr[6:4]];", "4'h8: rb = 8'h00;", "$43x8 reads as 0"),
 ]

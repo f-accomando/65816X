@@ -8,6 +8,20 @@
   reg [1023:0] speed_name;
   initial if ($value$plusargs("speed=%s", speed_name)) speed_log = $fopen(speed_name, "w");
   wire speed_transfer = dut.u_cpu.dma_active || dut.u_cpu.hd_own;
+  // each memory refresh stands the processor still for 40 master clocks
+  integer refresh_clocks = 0;
+  always @(posedge clk) begin
+    if (dut.u_cpu.rst !== 1'b0) refresh_clocks = 0;
+    else if (dut.u_cpu.refresh) begin
+      if (!dut.u_cpu.u_core.u_seq.ph && dut.mce) refresh_clocks = refresh_clocks + 1;
+    end else if (refresh_clocks != 0) begin
+      if (refresh_clocks != 40) begin
+        $display("FAIL: a memory refresh of %0d master clocks", refresh_clocks);
+        $fatal(1);
+      end
+      refresh_clocks = 0;
+    end
+  end
   always @(posedge clk) begin
     if (dut.u_cpu.rst !== 1'b0) begin
       speed_count = 0;

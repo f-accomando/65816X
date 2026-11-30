@@ -1,7 +1,9 @@
 // tb_speed.v - the two speeds of the system (tests/speed_program.asm, in build/speed.hex). The
 // program counts the passes of one loop for one picture in SNES mode and in accelerated mode. The
 // accelerated count must be at least 2 times the other one, and each picture keeps its length. The
-// cycle lengths are checked too (+speed=<file>, tb/speed_monitor.vh).
+// cycle lengths are checked too (+speed=<file>, tb/speed_monitor.vh). The memory refresh: one stop
+// in each line that runs in SNES mode, none in a line in accelerated mode, and each stop starts at
+// the first cycle boundary from its place in the line.
 `timescale 1ns/1ps
 module tb_speed;
   reg clk = 1'b0;
@@ -28,6 +30,41 @@ module tb_speed;
       end
     end
   endtask
+
+  // the memory refresh. The place in a line: master clock 538 in the first frame, then the multiple
+  // of 8 since reset nearest 536
+  integer since = 0, place = -1, stops = 0, all_stops = 0, slow_lines = 0, fast_lines = 0, h;
+  reg held_before = 1'b0, line_slow = 1'b0, line_fast = 1'b0, first_frame = 1'b1;
+  always @(posedge clk) begin
+    if (!rst) begin
+      h = dut.u_ppu.u_timing.hclk;
+      if (dut.u_ppu.u_timing.tick) begin
+        if (h == 0) begin
+          if (dut.u_ppu.u_timing.vcnt == 0) first_frame = 1'b0;
+          if (line_slow && !line_fast) begin
+            slow_lines = slow_lines + 1;
+            check(stops == 1, "refresh stops in a line in SNES mode", stops);
+          end
+          if (line_fast && !line_slow) begin
+            fast_lines = fast_lines + 1;
+            check(stops == 0, "a refresh in accelerated mode", stops);
+          end
+          stops = 0; line_slow = 1'b0; line_fast = 1'b0; place = -1;
+        end
+        if (first_frame ? (h == 538) : (since % 8 == 0 && h >= 532 && h <= 539)) place = h;
+      end
+      if (dut.u_ext.accelerated) line_fast = 1'b1;
+      else line_slow = 1'b1;
+      if (dut.u_cpu.ref_hold && !held_before) begin
+        stops = stops + 1;
+        all_stops = all_stops + 1;
+        // the cycle that runs at the place ends first: 12 master clocks or less
+        check(place >= 0 && h >= place && h <= place + 13, "the place of a refresh", h * 10000 + place);
+      end
+      held_before <= dut.u_cpu.ref_hold;
+      if (dut.mce) since = since + 1;
+    end
+  end
 
   // the length of each picture: 262 lines of 1364 clocks; one line of each second one is 4 shorter
   always @(posedge clk) begin
@@ -57,9 +94,12 @@ module tb_speed;
     check(slow > 1000, "passes in SNES mode", slow);
     check(fast >= 2 * slow, "passes in accelerated mode", fast);
     check(pictures >= 3, "pictures", pictures);
+    check(slow_lines > 200 && fast_lines > 200, "lines in each speed", slow_lines * 10000 + fast_lines);
     if (fails != 0) $fatal(1);
     $display("speed test: PASS, %0d passes in SNES mode, %0d in accelerated mode, %0d pictures", slow,
              fast, pictures);
+    $display("memory refresh: %0d stops, %0d lines in SNES mode, %0d in accelerated mode", all_stops,
+             slow_lines, fast_lines);
     $finish;
   end
 endmodule

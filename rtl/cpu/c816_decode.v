@@ -14,6 +14,8 @@ module c816_decode (
   assign seq_wdmx = 6'd2;
   always @* begin
     seq = 6'd0; op = 5'd0; ea = 4'd0; w = 3'd0; src = 4'd0; dst = 4'd0; arg = 4'd0; imp = 1'b0;
+    // the synthesis keeps this table in logic, not in a block memory (docs/design/cpu-core.md)
+    (* rom_style = "logic" *)
     case (ir)
       9'h000: begin seq = 6'd42; op = 5'd31; ea = 4'd0; w = 3'd2; src = 4'd0; dst = 4'd0; arg = 4'd0; imp = 1'b1; end  // BRK
       9'h001: begin seq = 6'd19; op = 5'd8; ea = 4'd1; w = 3'd0; src = 4'd1; dst = 4'd1; arg = 4'd0; imp = 1'b1; end  // ORA

@@ -111,9 +111,9 @@ additions are estimates.
 The PPU plan counts more blocks for the PPU+ (221, section 2.7 of the plan). Question Q10 of that
 plan stays open: put the WRAM in SDRAM, or drop the reverb buffer.
 
-The ROM is always in SDRAM. Today (measured) the design uses 128 blocks: WRAM 64, VRAM 32. Then 29
-are for the placeholder ROM, and 1 for the decode table of the processor. The colour and sprite
-memories take 2 blocks.
+The ROM is always in SDRAM. Today (measured, 2026-11-30) the system uses 129 blocks, and the board
+top 134: 5 are the line ring of the video output. The WRAM takes 64 and the video memory 32. The
+placeholder ROM and the small memories of the video part take the rest.
 
 ## Bottlenecks
 

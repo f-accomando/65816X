@@ -204,6 +204,10 @@ Generate both tables from one text file with a Python script. Commit the generat
 Reasons: 256 opcodes and about 40 sequences need many fields. A script can check them (unique opcodes, valid names, a reachable end in each sequence). Committed output needs no Python step in yosys, iverilog, vsim, or the CI.
 `make tables` writes the files. `make tables-check` regenerates them into `build/` and compares them with `cmp`. Add `tables-check` to `make check` and to the CI.
 
+Change of 2026-11-30 (step P14 of the PPU plan): the decode table stays in logic, with the attribute
+`rom_style` on its `case`. From a block memory, the path through the table, the address unit, and the
+flags was the slowest one of the chip. With the video output, place and route fell to 22.9 MHz.
+
 ### 4.2 Source format (`rtl/cpu/c816_tables.txt`)
 
 - `#` starts a comment. Fields are separated by spaces. `-` is code 0 (for `w`, `-` is B8).

@@ -120,12 +120,16 @@ def literal(width, value):
 def decode_text(seqs, rows):
     names = [s[0] for s in seqs]
     ports = [('seq', SEQ_BITS)] + [(f, FIELDS[f][0]) for f in OP_FIELDS[1:-1]] + [('arg', 4)]
+    # the table stays in logic: from a block memory, the path through the processor is the longest of
+    # the chip, and place and route of the board falls below 25 MHz
     out = ["module c816_decode (", "  input [8:0] ir,"]
     out += ["  output reg [%d:0] %s," % (w - 1, n) for n, w in ports]
     out += ["  output reg imp,", "  output [%d:0] seq_wdmx" % (SEQ_BITS - 1), ");",
             "  assign seq_wdmx = %s;" % literal(SEQ_BITS, names.index('WDMX')),
             "  always @* begin",
             "    " + " ".join("%s = %s;" % (n, literal(w, 0)) for n, w in ports) + " imp = 1'b0;",
+            "    // the synthesis keeps this table in logic, not in a block memory (docs/design/cpu-core.md)",
+            '    (* rom_style = "logic" *)',
             "    case (ir)"]
     for opcode, mnemonic, v in sorted(rows):
         body = " ".join("%s = %s;" % (n, literal(w, v[n])) for n, w in ports)

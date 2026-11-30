@@ -17,7 +17,7 @@ def mask(w):
 
 _TOK = re.compile(r'''
  (?P<ws>\s+) |
- (?P<com>//[^\n]*|/\*.*?\*/) |
+ (?P<com>//[^\n]*|/\*.*?\*/|\(\*\s*[A-Za-z_][^)]*?\*\)) |
  (?P<str>"[^"]*") |
  (?P<num>\d[\d_]*'[sS]?[bBoOdDhH][0-9a-fA-F_xXzZ]+|\d[\d_]*) |
  (?P<id>[A-Za-z_$][A-Za-z0-9_$]*) |

@@ -331,7 +331,7 @@ no controllers, and no use of its SDRAM. Nothing was tried on a board.
 | 2 | the PLL is locked |
 | 1-0 | a mix of the processor registers |
 
-Synthesis of the board top (yosys 0.52): 11,345 equivalent LUT4, 3,247 flip-flops, 135 `DP16KD`,
+Synthesis of the board top (yosys 0.52): 11,539 equivalent LUT4, 3,276 flip-flops, 134 `DP16KD`,
 3 multipliers, 4 `ODDRX1F`, and 1 `EHXPLLL`.
 
 `rtl/board.f` lists the board sources, and `syn/ulx3s.lpf` gives the pins. `tb/ecp5_models.v` holds

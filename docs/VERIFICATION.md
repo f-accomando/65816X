@@ -195,10 +195,10 @@ Older results are in the git history of this file.
 | `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
 | `make hdma-mutation` | 29 faults; the CI finds all of them |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 (`make synth`) | 10240 (12% of the 85F) |
-| `DP16KD` | 130 (62% of the 85F); yosys puts the decode table in one block |
+| equivalent LUT4 (`make synth`) | 10920 (13% of the 85F) |
+| `DP16KD` | 129 (62% of the 85F); the decode table is in logic since step P14 |
 | `MULT18X18D` | 3 |
-| `TRELLIS_FF` | 2786 |
+| `TRELLIS_FF` | 2893 |
 | `TRELLIS_DPR16X4` | 74 |
 
 ### Duration of the fault tests

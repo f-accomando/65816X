@@ -7,7 +7,7 @@
    "docs/ARCHITECTURE.md": "12fe7e864401",
    "docs/ROADMAP.md": "0b29f3eacc02",
    "docs/VARIANTS.md": "d4efcc24be64",
-   "docs/VERIFICATION.md": "66e03aa4f2f0",
+   "docs/VERIFICATION.md": "0a441b5d3b46",
    "docs/progress/cpu.md": "9678719de7a3",
    "docs/progress/system.md": "7d9d1e9c2fd9",
    "manuals/themes/paper.toml": "a338e8ca8a85",
@@ -20,7 +20,7 @@
   "content": "69df9d844d3a",
   "sources": {
    "docs/ARCHITECTURE.md": "12fe7e864401",
-   "docs/VERIFICATION.md": "66e03aa4f2f0",
+   "docs/VERIFICATION.md": "0a441b5d3b46",
    "docs/design/ppu-plan.md": "dbd141475c3e",
    "manuals/themes/paper.toml": "a338e8ca8a85",
    "manuals/tools/mkmanual.py": "750011865c3c",

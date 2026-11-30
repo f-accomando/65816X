@@ -50,6 +50,14 @@ jobs:
           name: demo-picture
           path: build/demo/demo.png
 
+      - name: make cart (the cartridge behind the memory port)
+        run: make cart
+      - name: make cart-mutation (faults in the cartridge port)
+        run: make cart-mutation
+      - name: make sdram (the model of the SDRAM)
+        run: make sdram
+      - name: make sdram-mutation (faults in the model of the SDRAM)
+        run: make sdram-mutation
       - name: make manual-check
         run: make manual-check
       - name: Build the manual (preview)
@@ -99,6 +107,10 @@ jobs:
         run: make cpu-int
       - name: make cpu-mutation (faults in the new core)
         run: make cpu-mutation
+      - name: make dma (times of the DMA)
+        run: make dma
+      - name: make dma-mutation (faults in the DMA times)
+        run: make dma-mutation
 
   video:
     name: video, place and route
@@ -145,22 +157,10 @@ jobs:
           iverilog -V 2>&1 | head -n 1
       - name: make unit
         run: make unit
-      - name: make cart (the cartridge behind the memory port)
-        run: make cart
-      - name: make cart-mutation (faults in the cartridge port)
-        run: make cart-mutation
-      - name: make sdram (the model of the SDRAM)
-        run: make sdram
-      - name: make sdram-mutation (faults in the model of the SDRAM)
-        run: make sdram-mutation
       - name: make cpu-timing (lengths of the processor cycles)
         run: make cpu-timing
       - name: make bus-mutation (faults in the cycle lengths)
         run: make bus-mutation
-      - name: make dma (times of the DMA)
-        run: make dma
-      - name: make dma-mutation (faults in the DMA times)
-        run: make dma-mutation
       - name: make hdma (HDMA on the full system)
         run: make hdma
       - name: make hdma-mutation (faults in the HDMA, part 2 of 2)

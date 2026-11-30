@@ -114,10 +114,10 @@ Its jobs run at the same time.
 
 | Job | Targets | Artifacts |
 |---|---|---|
-| `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `ppu-sys`, `hdma-mutation` (part 1 of 2), `manual-check`, `synth` | `demo-picture`, `system-picture`, `manual`, `sintesi` |
-| `cpu` | `cpu`, `cpu-int`, `cpu-mutation` | `pagella-cpu` |
+| `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `ppu-sys`, `hdma-mutation` (part 1 of 2), `cart`, `cart-mutation`, `sdram`, `sdram-mutation`, `manual-check`, `synth` | `demo-picture`, `system-picture`, `manual`, `sintesi` |
+| `cpu` | `cpu`, `cpu-int`, `cpu-mutation`, `dma`, `dma-mutation` | `pagella-cpu` |
 | `video` | `video`, `video-mutation`, `pnr` | `place-and-route` |
-| `unit` | `unit`, `cart`, `cart-mutation`, `sdram`, `sdram-mutation`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
+| `unit` | `unit`, `cpu-timing`, `bus-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
 | `ppu` (4 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-3` |
 | `ppu-mutation` (12 jobs) | `ppu-mutation`, one part in each job | none |
 

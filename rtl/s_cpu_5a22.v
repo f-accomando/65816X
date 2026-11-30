@@ -3,7 +3,8 @@
 // risultato letto prima e' quello parziale. Timer H/V: s5a22_timer.v. HDMA: s5a22_hdma.v, che
 // ha la precedenza sul DMA generale. Semplificazioni: registri joypad assenti.
 // A processor cycle takes the master clocks of the SNES, or 3 clks in accelerated mode (s5a22_bus.v).
-// The read data of the processor stays in a register from the first clk of phase 1.
+// The read data of the processor stays in a register from the first clk of phase 1, and its write
+// reaches the bus from a register in that clk.
 // The DMA starts after the processor cycle that follows the write of $420B. Its times, in master
 // clocks (docs/design/snes-timing.md): up to the next multiple of 8 since reset, 8 for the whole
 // transfer, 8 for each channel, 8 for each byte, and then up to a whole number of the processor
@@ -167,10 +168,19 @@ module s_cpu_5a22 (
     .a2a_we(a2a_we), .a2a_new(a2a_new), .ntrl_we(ntrl_we), .ntrl_new(ntrl_new)
   );
 
+  // The written byte of the core comes through its arithmetic. A register cuts that path to the
+  // devices (timing): the write acts in the second clk of the cycle. The address holds in the whole
+  // cycle, and no transfer takes the bus inside a cycle.
+  reg wr_q;
+  reg [7:0] wdata_q;
   assign bus_addr  = hd_own ? hd_addr  : dma_active ? d_addr  : c_addr;
   assign bus_rd    = hd_own ? hd_rd    : dma_active ? d_rd    : c_rd;
-  assign bus_wr    = hd_own ? hd_wr    : dma_active ? d_wr    : c_wr;
-  assign bus_wdata = hd_own ? hd_wdata : dma_active ? d_wdata : c_wdata;
+  assign bus_wr    = hd_own ? hd_wr    : dma_active ? d_wr    : wr_q;
+  assign bus_wdata = hd_own ? hd_wdata : dma_active ? d_wdata : wdata_q;
+  always @(posedge clk) begin
+    wr_q <= c_wr && !rst;
+    wdata_q <= c_wdata;
+  end
 
   // ---- registri $42xx ----
   reg [7:0] wrmpya, wrdiv_l, wrdiv_h;

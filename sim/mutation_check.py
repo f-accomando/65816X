@@ -21,6 +21,8 @@ MUTANTS = [
     ('s_cpu_5a22', "dph == 2'd1) dbuf <= bus_rdata;", "dph == 2'd2) dbuf <= bus_rdata;",
      "the DMA takes its byte late"),
     ('s_cpu_5a22', "memsel <= bus_wdata[0];", "memsel <= bus_wdata[1];", "MEMSEL on bit 1"),
+    ('s_cpu_5a22', "wr_q <= c_wr && !rst;", "wr_q <= !rst && (c_wr || (wr_q && cpu_busy));",
+     "a write of the processor lasts the whole cycle"),
     ('ext_regs', "assign accelerated = (mode == 8'd1) || (mode == 8'd2);",
      "assign accelerated = (speed == 8'd1) || (speed == 8'd2);", "the speed comes from $5F02"),
     ('ext_regs', "assign accelerated = (mode == 8'd1) || (mode == 8'd2);",

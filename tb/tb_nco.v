@@ -1,7 +1,8 @@
 // tb_nco.v - the enable of the master clock (rtl/mclk_nco.v).
 // First part: the module alone, with several steps. In each clk, the number of pulses since reset
 // must be the number of overflows of a sum of 64 bits. Second part: the board top gives the system
-// 21.47727 pulses for each 25 clocks of its oscillator, and the video counter follows them.
+// 21.47727 pulses for each 25 clocks of its oscillator, the video counter follows them, and each
+// processor cycle takes 6, 8, or 12 of them.
 `timescale 1ns/1ps
 module tb_nco;
   reg clk = 1'b0;
@@ -62,7 +63,7 @@ module tb_nco;
   wire [7:0] led;
   wire gpio0;
   ulx3s_top board (.clk_25mhz(clk), .btn1(button), .led(led), .wifi_gpio0(gpio0));
-  integer board_pulses = 0, moves = 0, m;
+  integer board_pulses = 0, moves = 0, m, in_cycle = 0, cpu_cycles = 0;
   reg [10:0] was;                         // the counter one clk before
   real expected;
 
@@ -82,7 +83,19 @@ module tb_nco;
       if (board.u_system.mce === 1'b1) board_pulses = board_pulses + 1;
       if (board.u_system.hclk !== was) moves = moves + 1;
       was = board.u_system.hclk;
+      // a processor cycle: from phase 0 without halt to cyc_end
+      if (board.u_system.u_cpu.u_core.u_seq.ph === 1'b1 || board.u_system.u_cpu.halt === 1'b0) begin
+        if (board.u_system.mce === 1'b1) in_cycle = in_cycle + 1;
+        if (board.u_system.u_cpu.c_cyc_end === 1'b1) begin
+          // the first cycle of this window can have started before it
+          if (cpu_cycles > 0)
+            check(in_cycle == 6 || in_cycle == 8 || in_cycle == 12, "pulses of a processor cycle", in_cycle);
+          cpu_cycles = cpu_cycles + 1;
+          in_cycle = 0;
+        end
+      end
     end
+    check(cpu_cycles > 1000, "processor cycles on the board", cpu_cycles);
     expected = 20000.0 * 21477272.0 / 25000000.0;
     check(board_pulses > expected - 2.0 && board_pulses < expected + 2.0, "pulses on the board",
           board_pulses);

@@ -489,6 +489,9 @@ Append a bus list to each line of the vector file: `nc`, then `nc` triples `kind
 
 Keep `sim/vsim.py` for C2. Retire it if `make test` or `make mutation` stops working with the new core, or if `make mutation` takes more than 10 minutes in the CI. Then `make test` runs the `iverilog` target. `make mutation` writes each mutant into `build/mut/` and runs `tb_snes_plus` with iverilog.
 
+Step S4 of phase F3 made the processor slower, and `make mutation` took 26 minutes on 8 processors.
+Since then `make mutation` runs with iverilog. `make test` still runs on vsim.
+
 ## 8. Work orders
 
 Each work order that changes `rtl/` or a manual source ends with a manual update (`manuals/README.md`).

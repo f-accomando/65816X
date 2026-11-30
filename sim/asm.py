@@ -138,7 +138,7 @@ def assemble(src):
         elif kind == 'jmp':
             v = _num(it[3], labels)[0]
             if it[2] == 0x5C:
-                put(addr, [it[2], v & 0xFF, (v >> 8) & 0xFF, 0])
+                put(addr, [it[2], v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF])      # the bank
             else:
                 put(addr, [it[2], v & 0xFF, (v >> 8) & 0xFF])
         elif kind == 'br':

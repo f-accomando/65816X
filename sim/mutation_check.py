@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """mutation_check.py - verifica che il collaudo scopra davvero errori: introduce guasti
-nell'RTL (in memoria) e controlla che run_tests.py fallisca per ognuno.
+nell'RTL (in copie in build/mut) e controlla che un collaudo fallisca per ognuno.
+Without an option: the test program of the system on tb_snes_plus, with Icarus Verilog.
 Esce con errore se anche un solo guasto non viene rilevato o se un modello non si trova.
 The faults run in parallel (run_tests.jobs(): SIM_JOBS, or one for each processor). Each fault of
---cpu, --ppu, and --demo has its own folder build/mut/<cpu|ppu|demo>/<number>. The lines come out in the order
+each list has its own folder build/mut/<list>/<number>. The lines come out in the order
 of the lists. --ppu runs one test of one fault at a time in each process (see ppu_schedule).
 --ppu --shard <k>/<n> runs the part k of n, for the parallel jobs of the CI."""
-import os, sys, io, collections, contextlib, itertools, shutil, subprocess
+import os, sys, collections, itertools, shutil, subprocess
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import demo_check, hdma_run, ppu_regs_run, ppu_run, run_tests, vsim
+import demo_check, hdma_run, ppu_regs_run, ppu_run, run_tests, snes_speed
 
 # (modulo, testo originale, testo guasto, descrizione)
 MUTANTS = [
@@ -610,32 +611,6 @@ def run_cpu():
     return 1 if missed else 0
 
 
-def mutated_sources(mutated):
-    """The text of all RTL sources, with the fault of one entry of MUTANTS."""
-    srcs = []
-    found = False
-    for p in run_tests.RTL:
-        s = open(os.path.join(run_tests.ROOT, p)).read()
-        if run_tests.module_name(p) == mutated[0]:
-            if mutated[1] not in s:
-                raise SystemExit("modello non trovato per il mutante: " + mutated[3])
-            s = s.replace(mutated[1], mutated[2], 1)
-            found = True
-        srcs.append(s)
-    if not found:
-        raise SystemExit("modulo %s non presente in rtl/files.f" % mutated[0])
-    return srcs
-
-
-def run(mutated):
-    srcs = mutated_sources(mutated)
-    run_tests.load_sim = lambda: vsim.Sim(srcs, 'snes_plus_top')
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        rc = run_tests.main()
-    return rc, buf.getvalue()
-
-
 def run_demo():
     root = run_tests.ROOT
     work = os.path.join(root, 'build', 'mut', 'demo')
@@ -748,7 +723,8 @@ NCO_MUTANTS = [
     ('mclk_nco', "{1'b0, phase} + {1'b0, step};", "{1'b0, phase} + {2'b00, step[30:0]};", "a step of 31 bits"),
     ('mclk_nco', "mce <= sum[32];", "mce <= 1'b1;", "a pulse in each clk"),
     ('mclk_nco', "      mce <= 1'b0;\n", "      mce <= 1'b1;\n", "a pulse during reset"),
-    ('snes_plus_top', ".mce(mce),", ".mce(1'b1),", "the video counter ignores the enable"),
+    ('snes_plus_top', ".mce(mce), .pal(", ".mce(1'b1), .pal(", "the video counter ignores the enable"),
+    ('snes_plus_top', ".mce(mce), .ext_en(", ".mce(1'b1), .ext_en(", "the processor ignores the enable"),
     ('ulx3s_top', ".mce(mce), ", ".mce(1'b1), ", "the board counts its own clock"),
     ('ulx3s_top', "32'd3689767234", "32'd3435973837", "the board has a wrong step"),
 ]
@@ -908,18 +884,40 @@ def run_hdma(shard=(1, 1)):
     return 1 if missed else 0
 
 
+def system_problem(sources, work):
+    """True if the test program fails on these sources: a value of tests/test_program.expect, an
+    unknown instruction, no end, or a processor cycle of a wrong length."""
+    root = run_tests.ROOT
+    os.makedirs(work, exist_ok=True)
+    vvp, log = os.path.join(work, 'sim.vvp'), os.path.join(work, 'speed.txt')
+    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-I', 'build', '-I', 'tb', '-s',
+                    'tb_snes_plus', '-o', vvp] + sources + [os.path.join(root, 'tb', 'tb_snes_plus.v')],
+                   check=True, cwd=root)
+    if os.path.exists(log):
+        os.remove(log)
+    try:
+        # the bench keeps 128 characters of a file name: give it a name relative to the root
+        done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', vvp, '+speed=' + os.path.relpath(log, root)],
+                              stdout=subprocess.DEVNULL, cwd=root, timeout=600)
+    except subprocess.TimeoutExpired:
+        return True
+    return done.returncode != 0 or snes_speed.problem(log) is not None
+
+
 def run_system():
-    for m in MUTANTS:
-        mutated_sources(m)                     # stop at once if a pattern is not there
-    bad = 0
-    # processes: the Python simulator does all its work in Python
-    for m, (rc, out) in zip(MUTANTS, in_parallel(ProcessPoolExecutor, run, MUTANTS)):
-        status = 'RILEVATO' if rc != 0 else 'NON RILEVATO'
-        if rc == 0:
-            bad += 1
-        print("%-13s %s" % (status, m[3]), flush=True)
-    print("%d mutanti su %d non rilevati" % (bad, len(MUTANTS)))
-    return 0 if bad == 0 else 1
+    root = run_tests.ROOT
+    work = os.path.join(root, 'build', 'mut', 'system')
+    sources = [os.path.join(root, p) for p in run_tests.RTL]
+    faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(MUTANTS)]
+    if system_problem(sources, os.path.join(work, 'clean')):
+        print("ERROR: the test program fails without any fault")
+        return 1
+    missed = 0
+    for m, found in zip(MUTANTS, in_parallel(ThreadPoolExecutor, lambda f: system_problem(*f), faults)):
+        missed += not found
+        print("%-8s %s" % ('FOUND' if found else 'MISSED', m[3]), flush=True)
+    print("system: %d faults of %d missed" % (missed, len(MUTANTS)))
+    return 1 if missed else 0
 
 
 if __name__ == '__main__':

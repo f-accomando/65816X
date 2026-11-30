@@ -13,7 +13,7 @@ test:
 	$(PY) sim/run_tests.py
 
 # Verifica che il collaudo scopra guasti introdotti di proposito nell'RTL
-mutation:
+mutation: rom.hex build/checks.vh
 	$(PY) sim/mutation_check.py
 
 # Interrupts: reset, NMI, IRQ, BRK, RTI, WAI, STP in the core, and the NMI of the system

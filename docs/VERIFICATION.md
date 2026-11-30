@@ -5,7 +5,7 @@
 | Command | What it does | Needs |
 |---|---|---|
 | `make test` | full system with the Python simulator `sim/vsim.py` | Python 3 |
-| `make mutation` | inserts faults in the RTL; fails if the tests miss even one | Python 3 |
+| `make mutation` | inserts faults in the RTL; fails if the test program on `tb_snes_plus` misses even one | iverilog |
 | `make iverilog` | full system with Icarus Verilog, same values as `make test` | iverilog |
 | `make unit` | test for each module against a reference model (today: the video timing, the WRAM with 100,000 random cycles, the `WDM` unit with 20,000 operations, and the master clock enable, alone and in the board top) | iverilog |
 | `make cpu-timing` | lengths of the processor cycles: `rtl/s5a22_bus.v` alone in each bank, region, and kind of cycle, with 3 patterns of `mce`; then the core with the unit on the vectors (`TIMING_CASES` for each opcode and mode), with both values of MEMSEL. `sim/snes_speed.py` checks each cycle | iverilog, Python 3 |

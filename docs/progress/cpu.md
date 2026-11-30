@@ -34,7 +34,8 @@ The list of what must continue to pass is in `tests/cpu_pass.txt`.
 
 To close a step, get a green CI.
 
-- **Maximum frequency**: not measured. It needs nextpnr, which is not installed (F1b).
+- **Clock frequency**: the slowest path of the system goes through the arithmetic of the core
+  ([system.md](system.md)).
 - **C7b** more extensions: R0-R7, DOT3, CROSS3, then MUL32 and DIV32. The owner approves the
   encoding first ([cpu-extensions.md](../design/cpu-extensions.md), section 3).
 - **Prefetch**: after the real memory (F4).

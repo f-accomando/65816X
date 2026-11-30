@@ -20,6 +20,7 @@
 | `make ppu-update` | same as above, and writes the CRC lists of the scenes from the model | iverilog |
 | `make ppu-mutation` | inserts faults in the PPU; fails if its benches miss even one | iverilog |
 | `make synth-ppu` | synthesis of the PPU alone, for information; not part of `make check` | yosys |
+| `make pnr` | synthesis of `rtl/board/ulx3s_top.v` and place and route for the ULX3S: resources, highest frequency, and slowest path; fails below 19 MHz | yosys, nextpnr-ecp5 |
 | `make ppu-sys` | `tests/ppu_demo.asm` on the full system (DMA, mode 1, sprites, windows, HDMA): the picture equals `sim/ppu_ref.py` fed with the recorded writes; picture in `build/ppu-sys/` | iverilog |
 | `make hdma` | the examples of `sim/hdma_ref.py`, and programs on the full system: each HDMA write and register equals the model, one picture equals `sim/ppu_ref.py` | iverilog |
 | `make hdma-mutation` | inserts faults in the HDMA; the programs run without the picture part (`tb/ppu_stub.v`) and must fail. `HDMA_SHARD=<k>/<n>` runs one part | iverilog |
@@ -29,7 +30,7 @@
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
 | `make tables` | writes the generated tables of the new CPU core | Python 3 |
 | `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt` | Python 3 |
-| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `manual-check` | iverilog, yosys |
+| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
 
 Keep `sim/vsim.py` while the RTL needs no parameters, `generate`, or `function`.
 Do not shape the RTL for the mini simulator: the design would get worse.
@@ -101,7 +102,7 @@ Its jobs run at the same time.
 | Job | Targets | Artifacts |
 |---|---|---|
 | `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `ppu-sys`, `hdma-mutation` (part 1 of 2), `manual-check`, `synth` | `demo-picture`, `system-picture`, `manual`, `sintesi` |
-| `cpu` | `cpu`, `cpu-int`, `cpu-mutation` | `pagella-cpu` |
+| `cpu` | `cpu`, `cpu-int`, `cpu-mutation`, `pnr` | `pagella-cpu`, `place-and-route` |
 | `unit` | `unit`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
 | `ppu` (4 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-3` |
 | `ppu-mutation` (13 jobs) | `ppu-mutation`, one part in each job | none |
@@ -173,6 +174,7 @@ Older results are in the git history of this file.
 | `make demo-mutation` | 2 of 2 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
+| `make pnr` | in the CI only (run 46326758407): 20.84 MHz, below the 25 MHz of the board. 15,136 of 83,640 `TRELLIS_COMB` (18%), 2,805 flip-flops, 130 `DP16KD`, 3 multipliers |
 | `make hdma` | 23 examples of the reference model pass; 11 programs on the system give equal HDMA writes and registers, and one gives the same picture |
 | `make hdma-mutation` | 22 of 22 faults found; 6 minutes with 4 tests at a time |
 | `$div` and `$mod` cells before mapping | none |
@@ -328,10 +330,17 @@ counts 7277 equivalent LUT4 against 5411 for Yosys 0.52. Before step C6, with co
 dividers, the counts were 13307 and 5876. The cause of the difference is not investigated.
 Quote each LUT count with the yosys version.
 
+### Slowest path (2026-11-30, after step P15)
+
+The slowest path takes 48.0 ns: 16.4 ns of logic and 31.6 ns of routing. It starts at a read of the
+work RAM. It goes through the read data multiplexer and the arithmetic of the processor to the write
+data. It ends at the address of the video memory.
+
 ## 6. Not verified
 
 - Interrupt timing against a real chip, the reset sequence, and `ABORT`.
-- Placement and maximum frequency (nextpnr is not installed).
+- `make pnr` on the computer of the owner (nextpnr is not installed there).
+- The pin file of the board on a board.
 - The partial values of the 5A22 multiplier and divider against a real chip.
 - Operation on a real board.
 - No picture was compared with a real console. Three pictures of one game were compared with one

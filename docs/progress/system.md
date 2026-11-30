@@ -21,9 +21,11 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Interrupts**: add the exception of the timer at dot 153. Check on a chip the position of the
   IRQ. Check there also a read of `$4210` in the clock of the NMI flag
   ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
-- **F1b**: minimal board top, pins, nextpnr in the CI. It depends on the choice of the board.
-- **Board**: do phase F1b of [ROADMAP.md](../ROADMAP.md): the top of the board, the pins, and
-  nextpnr. The owner answered Q1. Q2-Q10 are open.
+- **Clock frequency**: the system reaches 20.84 MHz on the chip. The original console needs
+  21.48 MHz, and the board gives 25 MHz. Cut the slowest path
+  ([VERIFICATION.md](../VERIFICATION.md), section 5), then raise the floor of `syn/pnr_report.py`.
+  Do it with phase F3.
+- **PPU**: the owner answered Q1 of the PPU plan. Q2-Q10 are open.
 - **HDMA**: add the extra cycles of the real chip with the SNES timing (phase F3). Check on a chip
   the rules with one source ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **Mode 7**: find on a chip the field with `$211A` bit 7 clear, and the product during the picture

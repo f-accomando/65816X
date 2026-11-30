@@ -223,6 +223,12 @@ and the colour math.
   will scale the colour.
 - `sim/ppu_cmp.py` scales a colour by N / 15 for the pictures. No document gives the formula.
 
+## Board
+
+`rtl/board/ulx3s_top.v` holds the system on the ULX3S, for place and route. It runs on the 25 MHz
+oscillator. It shows a mix of the pixels on the LEDs, so that synthesis keeps the picture path. It
+has no video output. `rtl/board.f` lists the board sources, and `syn/ulx3s.lpf` gives the pins.
+
 ## Run a ROM in the simulation
 
 `make run ROM=<file>` runs a small program on the full system (`sim/snes_run.py`, Icarus Verilog).

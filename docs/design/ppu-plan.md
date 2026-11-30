@@ -49,7 +49,7 @@ Video output on HDMI (DVI signal, no audio). Scaling and line buffer.
 | `clk_sys` | 50 MHz first [E for Fmax] | PLL, 2 x oscillator | CPU, 5A22, PPU, PPU+, all bus logic |
 | `mce` (master-clock enable) | 21.47727 MHz NTSC, 21.28137 MHz PAL on average [C] | NCO (phase accumulator) in `clk_sys` | PPU timing, 5A22 timers, HDMA; later F3 CPU wait states |
 | dot | 4 `mce` (6 for two long dots in each line) [C] | `ppu_timing` | pixel rate (256 or 512 pixels per line) |
-| CPU cycle | 2 `clk_sys` (today); 6/8/12 `mce` in SNES mode after F3 | `c816_core`, `bus_wait` | CPU |
+| CPU cycle | 6/8/12 `mce` (step S4 of F3) | `c816_core`, `bus_wait` | CPU |
 | `clk_pix` | 25 MHz | oscillator | video timing |
 | `clk_tmds` | 125 MHz, DDR (250 Mbit/s) | PLL | TMDS serializer |
 
@@ -58,7 +58,7 @@ Rules:
 - The PPU counts `mce` in all modes. Accelerated and enhanced modes change only the CPU speed. The frame rate stays 60.1 Hz (NTSC) or 50 Hz (PAL) [C].
 - Each PPU operation for one dot completes in 4 `clk_sys` after the dot enable. Thus the design works for any `clk_sys >= master clock`.
 - In simulation, the top ties `mce = 1`. Thus a master clock is one `clk_sys` and a frame takes about 357,000 clocks [C].
-- Before F3, a CPU cycle is 2 `clk_sys`. On the board the CPU is then about 7 times faster than the original [E]. PPU tests do not depend on this.
+- Since step S4 of F3, a CPU cycle has the length of the SNES ([snes-timing.md](snes-timing.md)). PPU tests do not depend on this.
 - Only `rtl/board/` and `rtl/video/` have more than one clock. List them in a new file `rtl/board.f`, not in `rtl/files.f`. Thus `vsim.py` never parses them.
 
 ## 1.3 Architecture

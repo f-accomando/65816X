@@ -1,6 +1,6 @@
 # SNES timing: plan of phase F3
 
-Status: steps S1 to S3 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
+Status: steps S1 to S4 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
 plan from the code and from public documents. Phase F3 gives the processor the speed of the original,
 adds an accelerated mode, and raises the frequency of the chip. Open work: [system.md](../progress/system.md).
 
@@ -80,6 +80,11 @@ Each step is one branch with a green CI. Each one adds at least two faults that 
 | S9 | raise the floor of `syn/pnr_report.py`; documents | the CI passes with the new floor |
 
 S3 can run beside S2. S6 to S8 need S4.
+
+S4 gives a DMA byte 3 clocks: the byte stays in a register between its read and its write. The
+benches check each processor cycle (`tb/speed_monitor.vh`). S4 also corrected the long jump of
+`sim/asm.py`, which lost the bank. It moved `make mutation` to Icarus Verilog: on the Python
+simulator it took 26 minutes.
 
 S3 moved `$420D` to S4, where the system uses it. The counter of the master clocks since reset comes
 with S6. A write without VDA and VPA takes 6 master clocks, as a cycle without a memory access; no

@@ -50,7 +50,7 @@ project did not fit in either FPGA.
 
 ### Traps of the current code
 
-- One CPU cycle = 2 clocks. `rd` and `wr` pulse only in phase 0. Read side effects occur only in
+- In the core, one CPU cycle is 2 clocks or more: `bus_wait` stretches it. `rd` and `wr` pulse only in phase 0. Read side effects occur only in
   the clock with `rd`.
 - The DMA stops the CPU at the next CPU cycle, also inside an instruction (`halt` acts in phase 0).
 - All 256 opcodes have a table row. `dbg_illegal` stays as a guard of the tables.

@@ -24,7 +24,7 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Clock frequency**: the system reaches 24.64 MHz on the chip, and the board gives 25 MHz. Do
   step S4 of [snes-timing.md](../design/snes-timing.md), then raise the floor of
   `syn/pnr_report.py` (step S9).
-- **SNES timing (phase F3)**: steps S1 to S3 are done. Do steps S4-S9 of
+- **SNES timing (phase F3)**: steps S1 to S4 are done. Do steps S5-S9 of
   [snes-timing.md](../design/snes-timing.md).
 - **PPU**: the owner answered Q1 of the PPU plan. Q2-Q10 are open.
 - **HDMA**: add the extra cycles of the real chip with the SNES timing (phase F3). Check on a chip

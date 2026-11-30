@@ -164,13 +164,13 @@ Older results are in the git history of this file.
 
 | Check | Result |
 |---|---|
-| `make test` | 106/106 |
-| `make mutation` | 19 of 19 faults found |
-| `make iverilog` | 106/106 |
+| `make test` | 106/106, and each processor cycle has its length; the program ends after 8,756 clocks (137 s) |
+| `make mutation` | 23 of 23 faults found, with Icarus Verilog (12 s) |
+| `make iverilog` | 106/106; 0 of 1,137 processor cycles with a wrong length |
 | `make unit` | 0 differences: 28,123 accesses to the WRAM port and 20,000 operations of the `WDM` unit; the video timing passes; the PPU registers: 0 differences in 30,000 accesses; the master clock enable passes: 17,182 pulses in 20,000 clocks of the board |
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
-| `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,016 clocks |
-| `make cpu-mutation` | 68 of 68 faults found: 33 of the core, 28 of the interrupts of the system, 7 of the master clock enable |
+| `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,330 clocks |
+| `make cpu-mutation` | 69 of 69 faults found: 33 of the core, 28 of the interrupts of the system, 8 of the master clock enable |
 | `make ppu` | 373 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 17 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 21 directed and 50 random; screen settings: 18 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
 | `make cpu-timing` | 0 wrong lengths: 98,304 cycles of the bus unit alone, and 103,230 cycles of the core on 10,240 vectors. With `TIMING_CASES=200`: 1,032,170 cycles on 102,400 vectors (140 s) |
 | `make bus-mutation` | 10 of 10 faults found |
@@ -181,9 +181,9 @@ Older results are in the git history of this file.
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
 | `make pnr` | in the CI only (run 46342336907): 24.64 MHz, below the 25 MHz of the board (20.84 MHz before step S1). 15,241 of 83,640 `TRELLIS_COMB` (18%), 2,823 flip-flops, 130 `DP16KD`, 3 multipliers |
 | `make hdma` | 23 examples of the reference model pass; 11 programs on the system give equal HDMA writes and registers, and one gives the same picture |
-| `make hdma-mutation` | 22 of 22 faults found; 6 minutes with 4 tests at a time |
+| `make hdma-mutation` | 23 of 23 faults found (299 s) |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 (`make synth`) | 9901 (12% of the 85F) |
+| equivalent LUT4 (`make synth`) | 10064 (12% of the 85F) |
 | `DP16KD` | 130 (62% of the 85F); yosys puts the decode table in one block |
 | `MULT18X18D` | 3 |
 | `TRELLIS_FF` | 2786 |

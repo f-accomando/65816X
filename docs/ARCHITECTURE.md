@@ -100,7 +100,8 @@ All 256 opcodes run, with the cycle counts of the real chip.
 - At master clock 24 of line 0, each enabled channel copies the table address and reads its first
   entry. At master clock 1112 of the lines 0 to the last one of the picture, all active channels
   send their bytes first. Then all count their lines and read new entries.
-- Each access takes 2 clocks. A channel that starts a transfer ends a DMA on the same channel.
+- Each access takes 2 clocks. The unit takes the bus after the processor cycle that runs. A channel
+  that starts a transfer ends a DMA on the same channel.
 
 ### Enhanced extensions through `WDM #sub`
 
@@ -144,8 +145,13 @@ value, as on the real chip. A division by 0 gives the quotient `$FFFF` and the d
 the address and the kind of the cycle. It counts the pulses of `mce` from the first clock of the
 cycle, and holds `bus_wait` of the core until the cycle has its length. Input `memsel` is bit 0 of
 `$420D`: 1 gives 6 clocks to the upper ROM banks. A write without VDA and VPA, the modify cycle in
-emulation mode, takes 6 clocks. The system does not use the unit yet: step S4 of
-[design/snes-timing.md](design/snes-timing.md) connects it.
+emulation mode, takes 6 clocks.
+
+The system uses the unit. `$420D` (write only) holds MEMSEL in bit 0, and 0 after reset. The core
+takes its read data from a register of the 5A22, loaded in the first clock of phase 1. The DMA keeps
+each byte in a register between its read and its write: 3 clocks for a byte. Thus no path goes from a
+memory to a device in one clock. A DMA and an HDMA start after the processor cycle that runs. Their
+own times come with the next steps of [design/snes-timing.md](design/snes-timing.md).
 
 ## Video timing
 
@@ -153,7 +159,7 @@ emulation mode, takes 6 clocks. The system does not use the unit yet: step S4 of
 `mce`, not a clock net. `mce` is an input of `snes_plus_top`. The benches tie it to 1: in a
 simulation, one FPGA clock is one master clock. On a board, `rtl/mclk_nco.v` makes the pulses with a
 phase accumulator: frequency of the clock times `step` / 2^32. The time between two pulses changes by
-one clock at most. The processor and the DMA count FPGA clocks until the later steps of phase F3
+one clock at most. The processor counts `mce` too. The DMA and the HDMA count FPGA clocks until the later steps of phase F3
 ([design/snes-timing.md](design/snes-timing.md)).
 
 | Item | Value |

@@ -31,8 +31,8 @@ module ulx3s_top (
   wire [8:0] pix_x, pix_y;
   wire [14:0] pix_even, pix_odd;
   wire [3:0] bright;
-  // the master clock of the console, 21.47727 MHz: 25 MHz * 3689767234 / 2^32. The processor
-  // and the DMA count it too; the HDMA counts the clocks of the oscillator until step S7.
+  // the master clock of the console, 21.47727 MHz: 25 MHz * 3689767234 / 2^32. The processor,
+  // the DMA, and the HDMA count it too.
   wire mce;
   mclk_nco u_nco (.clk(clk_25mhz), .rst(rst), .step(32'd3689767234), .mce(mce));
 

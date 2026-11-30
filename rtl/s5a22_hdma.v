@@ -16,10 +16,14 @@
 // The processor stops while "req" is 1. The unit takes the bus when no processor cycle runs and a
 // general transfer is not between a read and its write; "kill" ends the general transfers on the
 // channels that it uses.
-// Each access takes 2 clk. Sources and open points: docs/design/ppu-plan.md, section 1.5.
+// Times in master clocks: 18 at the start of a work; then slots of 8. A slot holds one byte of a
+// transfer (the read in its first clk, the write in its last master clock), or the count of a
+// channel and its table read, or one byte of the address of the data in an indirect mode.
+// Sources and open points: docs/design/ppu-plan.md, section 1.5.
 module s5a22_hdma (
   input clk,
   input rst,
+  input mce,                    // master clock enable
   input tick,                   // first clk of a new master clock
   input [10:0] hclk,            // master clock in the line
   input [8:0] vcnt,
@@ -52,10 +56,14 @@ module s5a22_hdma (
   output ntrl_we,
   output [7:0] ntrl_new
 );
-  localparam IDLE = 4'd0, WAIT = 4'd1, PICK = 4'd2, BEGIN = 4'd3, XREAD = 4'd4, XWRITE = 4'd5,
-             COUNT = 4'd6, CREAD = 4'd7, CTAKE = 4'd8, LREAD = 4'd9, LTAKE = 4'd10,
-             HREAD = 4'd11, HTAKE = 4'd12;
-  reg [3:0] state;
+  localparam IDLE = 5'd0, WAIT = 5'd1, PICK = 5'd2, BEGIN = 5'd3, XREAD = 5'd4, XWRITE = 5'd5,
+             COUNT = 5'd6, CREAD = 5'd7, CTAKE = 5'd8, LREAD = 5'd9, LTAKE = 5'd10,
+             HREAD = 5'd11, HTAKE = 5'd12, START = 5'd13, XTAKE = 5'd14, CEND = 5'd15, LEND = 5'd16,
+             HEND = 5'd17;
+  reg [4:0] state;
+  reg [4:0] mc;                 // master clocks of the start, or of the slot, before this clk
+  reg [7:0] dbuf;               // the byte between its read and its write
+  reg pointer;                  // the entry that was read needs the address of its data
   reg init;                     // the work of the start of a frame
   reg [7:0] done;               // the channel read an entry 0 in this frame
   reg [7:0] flag;               // the channel sends in its next line
@@ -100,18 +108,20 @@ module s5a22_hdma (
   wire x_read = (state == XREAD);
   wire x_write = (state == XWRITE);
   wire t_read = (state == CREAD) || (state == LREAD) || (state == HREAD);
+  wire slot_end = mce && (mc == 5'd7);             // the last master clock of a slot
+  wire x_end = x_write && slot_end;               // the write of a byte
   assign rd = x_read || t_read;
-  assign wr = x_write;
-  assign wdata = rdata;
+  assign wr = x_end;
+  assign wdata = dbuf;
   // bit 7 of $43x0: from the B bus to the A bus
   assign addr = t_read ? table_addr :
-                x_read ? (r_ctrl[7] ? b_addr : data_addr) :
+                (x_read || (state == XTAKE)) ? (r_ctrl[7] ? b_addr : data_addr) :
                 (r_ctrl[7] ? data_addr : b_addr);
 
   wire taken = (state == CTAKE) || (state == LTAKE) || (state == HTAKE);
-  assign a2a_we = ((state == BEGIN) && init) || taken || (x_write && !indirect);
+  assign a2a_we = ((state == BEGIN) && init) || taken || (x_end && !indirect);
   assign a2a_new = ((state == BEGIN) && init) ? r_a1t : (r_a2a + 16'd1);
-  assign das_we = (state == LTAKE) || (state == HTAKE) || (x_write && indirect);
+  assign das_we = (state == LTAKE) || (state == HTAKE) || (x_end && indirect);
   assign das_new = (state == LTAKE) ? {rdata, 8'h00} :
                    (state == HTAKE) ? {rdata, r_das[15:8]} : (r_das + 16'd1);
   wire [7:0] less = r_ntrl - 8'd1;
@@ -121,18 +131,23 @@ module s5a22_hdma (
   // the lowest channel that is still to do
   wire [2:0] lowest = todo[0] ? 3'd0 : todo[1] ? 3'd1 : todo[2] ? 3'd2 : todo[3] ? 3'd3 :
                       todo[4] ? 3'd4 : todo[5] ? 3'd5 : todo[6] ? 3'd6 : 3'd7;
-  wire finish = ((state == BEGIN) && !init && !second && !flag[ch]) ||
-                ((state == XWRITE) && (n == n_last)) ||
-                ((state == COUNT) && (less[6:0] != 7'd0)) ||
-                ((state == CTAKE) && !indirect) ||
-                ((state == LTAKE) && done[ch] && last_one) ||
-                (state == HTAKE);
+  // the end of the work on a channel; "last" if no channel is left in this work
+  wire finish = (x_end && (n == n_last)) ||
+                ((state == CEND) && slot_end && !pointer) ||
+                ((state == LEND) && slot_end && done[ch] && last_one) ||
+                ((state == HEND) && slot_end);
+  wire pass_end = ((todo & ~one) == 8'h00);
+  wire last = pass_end && (init || second);
+  // the channels that send in this line: a pass takes no clk for the others
+  wire [7:0] senders = active & flag;
 
   always @(posedge clk) begin
     if (rst) begin
       state <= IDLE; init <= 1'b0; done <= 8'h00; flag <= 8'h00; todo <= 8'h00; n <= 2'd0;
-      ch <= 3'd0; run <= 8'h00; second <= 1'b0;
+      ch <= 3'd0; run <= 8'h00; second <= 1'b0; mc <= 5'd0; pointer <= 1'b0;
     end else begin
+      // the master clocks of the start of a work, then of each slot of 8
+      if (mce && own) mc <= ((state != START) && (mc == 5'd7)) ? 5'd0 : mc + 5'd1;
       case (state)
         IDLE: begin
           if (frame_point) begin
@@ -146,43 +161,56 @@ module s5a22_hdma (
           end
         end
         WAIT: if (!dma_split) begin
-          todo <= active; run <= active; second <= 1'b0;
-          state <= PICK;
+          // the start of a frame has one pass; a line has the transfers, then the counters
+          todo <= (init || (senders == 8'h00)) ? active : senders;
+          second <= !init && (senders == 8'h00);
+          run <= active; mc <= 5'd0;
+          // the program can turn the channels off while the unit waits: then there is no work
+          state <= (active != 8'h00) ? START : IDLE;
         end
+        START: if (mce && (mc == 5'd17)) begin state <= PICK; mc <= 5'd0; end
         PICK: begin
           if (todo != 8'h00) begin ch <= lowest; state <= BEGIN; end
-          else if (!init && !second) begin second <= 1'b1; todo <= run; end
           else state <= IDLE;
         end
         BEGIN: begin
-          n <= 2'd0;
+          n <= 2'd0; pointer <= 1'b0;
           if (init) state <= CREAD;
           else if (second) state <= COUNT;
-          else state <= XREAD;           // "finish" below takes a channel without a transfer
+          else state <= XREAD;
         end
-        XREAD: state <= XWRITE;
-        XWRITE: begin
+        XREAD: state <= XTAKE;
+        XTAKE: begin
+          dbuf <= rdata;
+          state <= XWRITE;
+        end
+        XWRITE: if (slot_end) begin
           n <= n + 2'd1;
           state <= XREAD;
         end
         COUNT: begin
           flag <= less[7] ? (flag | one) : (flag & ~one);
-          if (less[6:0] == 7'd0) state <= CREAD;
+          state <= (less[6:0] == 7'd0) ? CREAD : CEND;
         end
         CREAD: state <= CTAKE;
         CTAKE: begin
           if (rdata == 8'h00) begin done <= done | one; flag <= flag & ~one; end
           else flag <= flag | one;
-          state <= LREAD;
+          pointer <= indirect;
+          state <= CEND;
         end
+        CEND: if (slot_end) state <= LREAD;       // "finish" takes a channel without an address
         LREAD: state <= LTAKE;
-        LTAKE: state <= HREAD;
+        LTAKE: state <= LEND;
+        LEND: if (slot_end) state <= HREAD;
         HREAD: state <= HTAKE;
+        HTAKE: state <= HEND;
         default: ;
       endcase
       if (finish) begin
-        todo <= todo & ~one;
-        state <= PICK;
+        if (pass_end && !last) begin second <= 1'b1; todo <= run; end
+        else todo <= todo & ~one;
+        state <= last ? IDLE : PICK;
       end
     end
   end

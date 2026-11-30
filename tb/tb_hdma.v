@@ -2,13 +2,16 @@
 // from the working folder. The bench runs to the vertical blank of one frame and writes a log:
 //   F <frame> <enable>                      $420C at the start of the frame
 //   L <frame> <line> <enable>               $420C at the transfer point of a line of the picture
-//   H <frame> <line> <address> <data> <dot> a write of the HDMA, on the B bus or the A bus
+//   H <frame> <line> <address> <data> <dot> <clock> a write of the HDMA, on the B bus or the A
+//                                           bus; <clock> = master clocks since the HDMA took the bus
+//   D <frame> <line> <clocks>               the end of a work of the HDMA: its master clocks
 //   I <address> <data>                      a read of the HDMA
 //   G <frame> <address> <data>              a write of a general transfer
 //   W <frame> <line> <dot> <address> <data> each write of $2100-$21FF, for the picture model
 //   R <channel> <$43x8-9> <$43x5-6> <$43xA> the registers at the end
 //   E <$420B>                               the general transfers that did not end
 // +frames=<n>  the last frame (the first one after reset is 0); +out=<log>; +pic=<picture of it>
+// +pattern=1   pulses of mce in each second clk or less often, at random
 // With PPU_STUB, tb/ppu_stub.v takes the place of the video part: no picture, and a faster run.
 `timescale 1ns/1ps
 module tb_hdma;
@@ -16,8 +19,12 @@ module tb_hdma;
   reg rst = 1'b1;
   wire [15:0] pc, a, x, y;
   wire vb, illegal;
+  reg mce = 1'b1;
+  integer pattern, seed = 3;
+  always @(negedge clk) mce <= (pattern == 0) || (($unsigned($random(seed)) % 4) != 0 && !mce)
+                               || (!mce && ($unsigned($random(seed)) % 2) == 0);
 
-  snes_plus_top dut (.clk(clk), .rst(rst), .mce(1'b1), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y),
+  snes_plus_top dut (.clk(clk), .rst(rst), .mce(mce), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y),
                      .dbg_vblank(vb), .dbg_illegal(illegal));
   always #5 clk = ~clk;
 
@@ -26,7 +33,8 @@ module tb_hdma;
   reg [14:0] odd [0:256*LINES-1];
   reg [3:0] br [0:256*LINES-1];
   integer frames, frame, pixels, i, row, col, f, log, cycles;
-  reg f_point = 1'b0, l_point = 1'b0, vb_before = 1'b0, done = 1'b0, read_q = 1'b0;
+  reg f_point = 1'b0, l_point = 1'b0, vb_before = 1'b0, done = 1'b0, read_q = 1'b0, own_q = 1'b0;
+  integer work = 0;
   reg [23:0] read_at;
   reg [8*512-1:0] out_file, pic_file;
 
@@ -41,13 +49,20 @@ module tb_hdma;
       l_point <= dut.u_cpu.u_hdma.tick && !dut.u_cpu.u_hdma.vblank && dut.u_cpu.u_hdma.hclk == 11'd1112;
       if (f_point) $fwrite(log, "F %0d %0d\n", frame, dut.u_cpu.hdmaen);
       if (l_point) $fwrite(log, "L %0d %0d %0d\n", frame, dut.u_ppu.u_timing.vcnt, dut.u_cpu.hdmaen);
+      // the master clocks of a work of the HDMA, from the first clk in which it holds the bus
+      if (dut.u_cpu.hd_own) work = work + dut.mce;
+      else if (own_q) begin
+        $fwrite(log, "D %0d %0d %0d\n", frame, dut.u_ppu.u_timing.vcnt, work);
+        work = 0;
+      end
+      own_q <= dut.u_cpu.hd_own;
       read_q <= dut.u_cpu.hd_own && dut.bus_rd;
       read_at <= dut.bus_addr;
       if (read_q) $fwrite(log, "I %0d %0d\n", read_at, dut.bus_rdata);
       if (dut.bus_wr) begin
         if (dut.u_cpu.hd_own)
-          $fwrite(log, "H %0d %0d %0d %0d %0d\n", frame, dut.u_ppu.u_timing.vcnt, dut.bus_addr, dut.bus_wdata,
-                  dut.u_ppu.u_timing.hdot);
+          $fwrite(log, "H %0d %0d %0d %0d %0d %0d\n", frame, dut.u_ppu.u_timing.vcnt, dut.bus_addr, dut.bus_wdata,
+                  dut.u_ppu.u_timing.hdot, work);
         else if (dut.u_cpu.dma_active)
           $fwrite(log, "G %0d %0d %0d\n", frame, dut.bus_addr, dut.bus_wdata);
         if (dut.bus_addr[22] == 1'b0 && dut.bus_addr[15:8] == 8'h21)
@@ -77,6 +92,7 @@ module tb_hdma;
     if (!$value$plusargs("frames=%d", frames)) frames = 2;
     if (!$value$plusargs("out=%s", out_file)) out_file = "hdma.log";
     if (!$value$plusargs("pic=%s", pic_file)) pic_file = "frame.out";
+    if (!$value$plusargs("pattern=%d", pattern)) pattern = 0;
     log = $fopen(out_file, "w");
     frame = 0; pixels = 0; cycles = 0;
     for (i = 0; i < 256 * LINES; i = i + 1) begin

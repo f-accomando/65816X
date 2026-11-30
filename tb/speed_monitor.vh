@@ -19,7 +19,7 @@
         cycle_memsel = speed_memsel;
         cycle_fast = speed_fast;
       end
-      if (dut.u_cpu.u_core.u_seq.ph && speed_transfer && (dut.bus_rd || dut.bus_wr)) begin
+      if (dut.u_cpu.u_core.u_seq.ph && speed_transfer) begin
         $display("FAIL: a transfer while a processor cycle runs");
         $fatal(1);
       end

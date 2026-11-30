@@ -11,7 +11,11 @@ Interface:
 All bus accesses go through read(addr24) -> byte and write(addr24, byte).
 B-bus registers are 0x002100 + low byte.
 
-CPU stall cycles are not modelled.
+Time, in master clocks (docs/design/snes-timing.md, section 1): after frame_start() and line(),
+"clocks" is the time of that work, and each write() happens "clock" master clocks after the start
+of the work. A work takes 18, then slots of 8: one for each byte of a transfer, one for each channel
+(its counter, or its first table read), and one for each byte of an address of data that it reads.
+A byte of a transfer is written at the end of its slot. Without work, "clocks" is 0.
 """
 
 # ---------------------------------------------------------------------------
@@ -86,6 +90,11 @@ class Hdma:
         # Optional bsnes-style dummy read of the table byte each line
         # (off by default; see NOTES.md choice C9).
         self.dummy_table_read = dummy_table_read
+        self.clocks = 0                  # the time of the last work
+        self.clock = 0                   # the time of the write in progress
+
+    START_CLOCKS = 18
+    SLOT = 8
 
     # -- helpers ----------------------------------------------------------
     @staticmethod
@@ -102,6 +111,9 @@ class Hdma:
                 return False
         return True
 
+    def _slot(self):
+        self.clocks += self.SLOT
+
     def _table_read(self, read, n):
         c = self.ch[n]
         a = c['a2a'] & 0xFFFF
@@ -117,6 +129,7 @@ class Hdma:
         self.completed[n] = (cnt == 0)
         self.do_transfer[n] = not self.completed[n]
         if c['dmap'] & 0x40:                  # indirect: 16-bit pointer
+            self._slot()
             lo = self._table_read(read, n)
             if self.completed[n] and self._is_last_active(enabled, n):
                 # Last active channel terminating in indirect mode:
@@ -124,6 +137,7 @@ class Hdma:
                 # byte and the low byte is $00 (NOTES.md choice C5).
                 c['das'] = (lo << 8) & 0xFF00
                 return
+            self._slot()
             hi = self._table_read(read, n)
             c['das'] = ((hi << 8) | lo) & 0xFFFF
 
@@ -131,6 +145,7 @@ class Hdma:
     def frame_start(self, enabled, read):
         """HDMA init near V=0 H~6. enabled = $420C at that moment."""
         enabled &= 0xFF
+        self.clocks = self.START_CLOCKS if enabled else 0
         for n in range(8):
             self.completed[n] = False
             self.do_transfer[n] = False
@@ -146,11 +161,13 @@ class Hdma:
             c = self.ch[n]
             c['a2a'] = c['a1t'] & 0xFFFF
             c['ntrl'] = 0
+            self._slot()
             self._reload(enabled, read, n)
 
     def line(self, enabled, read, write):
         """Per-line HDMA (dot ~278). enabled = $420C at that moment."""
         enabled &= 0xFF
+        self.clocks = self.START_CLOCKS if any(self._active(enabled, n) for n in range(8)) else 0
         # Pass 1: transfers, channel 0 .. 7.
         for n in range(8):
             if not self._active(enabled, n) or not self.do_transfer[n]:
@@ -169,6 +186,8 @@ class Hdma:
                     abus = ((c['a1b'] & 0xFF) << 16) | a16
                     c['a2a'] = (a16 + 1) & 0xFFFF
                 bbus = b_address(c['bbad'] & 0xFF, mode, i)
+                self._slot()
+                self.clock = self.clocks
                 if b_to_a:
                     write(abus, read(bbus) & 0xFF)
                 else:
@@ -178,6 +197,7 @@ class Hdma:
             if not self._active(enabled, n):
                 continue
             c = self.ch[n]
+            self._slot()
             cnt = (c['ntrl'] - 1) & 0xFF
             c['ntrl'] = cnt
             self.do_transfer[n] = bool(cnt & 0x80)

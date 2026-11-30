@@ -144,7 +144,7 @@ module s_cpu_5a22 (
   wire [15:0] das_new, a2a_new;
   wire [23:0] hd_addr;
   s5a22_hdma u_hdma (
-    .clk(clk), .rst(rst), .tick(tick), .hclk(hclk), .vcnt(vcnt), .vblank(vblank), .enable(hdmaen),
+    .clk(clk), .rst(rst), .mce(mce), .tick(tick), .hclk(hclk), .vcnt(vcnt), .vblank(vblank), .enable(hdmaen),
     .dma_split(cpu_busy || (dma_active && !byte_end)),
     .r_ctrl(cur_ctrl), .r_b(cur_b), .r_a1t(a_addr[15:0]), .r_a1b(a_addr[23:16]), .r_das(cnt_cur),
     .r_dasb(d_ib[ech]), .r_a2a({d_th[ech], d_tl[ech]}), .r_ntrl(d_ln[ech]), .rdata(bus_rdata),

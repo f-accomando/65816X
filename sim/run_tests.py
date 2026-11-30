@@ -77,7 +77,7 @@ class Monitor:
         peek = self.sim.peek
         running = peek('u_cpu.u_core.u_seq.ph')
         transfer = peek('u_cpu.dma_active') or peek('u_cpu.hd_own')
-        if running and transfer and (peek('bus_rd') or peek('bus_wr')):
+        if running and transfer:
             self.problem = "a transfer while a processor cycle runs"
         if self.count == 0:
             self.start = (self.memsel, self.fast)

@@ -6,6 +6,7 @@ Each case is a program that the processor runs on the system (tb/tb_hdma.v, in I
               sim/ppu_ref.py makes from the recorded writes.
   pause       a long general transfer on another channel: it must arrive whole, around the HDMA
   conflict    a long general transfer on an HDMA channel: it must end early
+  sparse      the case "pause" with pulses of mce far from each other, at random
   random<n>   random registers, tables, and changes of $420C, with fixed seeds
 In each case, each write of the HDMA and the registers $43x5-$43x6 and $43x8-$43xA must equal the
 model. Option: names of cases (without them, all cases)."""
@@ -201,7 +202,7 @@ def compile_bench(sources, work, stub=False):
 
 
 def read_log(path):
-    log = {key: [] for key in 'FLHIGWRE'}
+    log = {key: [] for key in 'FLHIGWRED'}
     order = []
     with open(path) as f:
         for line in f:
@@ -234,10 +235,10 @@ def check_model(image, channels, log, order):
         return 0
 
     model = hdma_ref.Hdma([dict(c) for c in channels])
-    writes, where = [], [0, 0]
+    writes, where, works = [], [0, 0], []
 
     def write(a, d):
-        writes.append((where[0], where[1], a, d))
+        writes.append((where[0], where[1], a, d, model.clock))
 
     problems = []
     for key, values in order:
@@ -246,12 +247,22 @@ def check_model(image, channels, log, order):
         elif key == 'L':
             where[0], where[1] = values[0], values[1]
             model.line(values[2], read, write)
+        else:
+            continue
+        if model.clocks:
+            works.append(model.clocks)
     if unread:
         problems.append('the model reads %06X, which the circuit did not read' % unread[0])
-    got = [(f, v, a, d) for f, v, a, d, _ in log['H']]
-    early = [(f, v, h) for f, v, _, _, h in log['H'] if h < 278]
+    # a long work can end in the next line, before the picture starts
+    got = [(f, v if h >= 278 else (v - 1), a, d, t) for f, v, a, d, h, t in log['H']]
+    early = [(f, v, h) for f, v, _, _, h, _ in log['H'] if 22 <= h < 278]
     if early:
-        problems.append('an HDMA write before the end of the picture of its line: %s' % early[:3])
+        problems.append('an HDMA write inside the picture: %s' % early[:3])
+    times = [clocks for _, _, clocks in log['D']]
+    if times != works[:len(times)] or len(works) - len(times) > 1:
+        first = next((i for i, (a, b) in enumerate(zip(times, works)) if a != b), min(len(times), len(works)))
+        problems.append('HDMA times differ at work %d of %d (model %d): circuit %s, model %s'
+                        % (first, len(times), len(works), times[first:first + 4], works[first:first + 4]))
     if got != writes:
         first = next((i for i, (a, b) in enumerate(zip(got, writes)) if a != b), min(len(got), len(writes)))
         problems.append('HDMA writes differ at %d of %d (model %d): circuit %s, model %s'
@@ -291,7 +302,7 @@ def run_case(name, vvp, work, picture=True):
     source = None
     if name == 'picture':
         image, channels = picture_case()
-    elif name in ('pause', 'conflict'):
+    elif name in ('pause', 'conflict', 'sparse'):
         image, channels, source = transfer_case(name == 'conflict')
     else:
         image, channels = random_case(int(name[6:]))
@@ -300,7 +311,7 @@ def run_case(name, vvp, work, picture=True):
         if os.path.exists(os.path.join(folder, old)):
             os.remove(os.path.join(folder, old))
     done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', os.path.abspath(vvp), '+frames=%d' % (FRAMES if picture else STUB_FRAMES),
-                           '+out=hdma.log', '+pic=frame.out'], cwd=folder, capture_output=True, text=True,
+                           '+out=hdma.log', '+pic=frame.out', '+pattern=%d' % (name == 'sparse')], cwd=folder, capture_output=True, text=True,
                           timeout=1800)
     if done.returncode != 0 or not os.path.exists(os.path.join(folder, 'frame.out')):
         return ['the simulation failed: ' + done.stdout.strip()[-300:]]
@@ -326,7 +337,7 @@ def run_case(name, vvp, work, picture=True):
         problems.append('general transfers still pending: %s' % log['E'])
     if not after:
         problems.append('the program did not go on after the transfer')
-    if name == 'pause':
+    if name in ('pause', 'sparse'):
         if moved != list(source):
             problems.append('the transfer moved %d bytes of %d, or in another order' % (len(moved), len(source)))
         if not hdma_between:
@@ -337,7 +348,7 @@ def run_case(name, vvp, work, picture=True):
     return problems
 
 
-CASES = ['picture', 'pause', 'conflict'] + ['random%d' % k for k in range(RANDOM_CASES)]
+CASES = ['picture', 'pause', 'conflict', 'sparse'] + ['random%d' % k for k in range(RANDOM_CASES)]
 
 
 def run(sources, work, cases=CASES, report=None, stop=False, stub=False):

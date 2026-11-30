@@ -381,5 +381,66 @@ class OrderAndLines(unittest.TestCase):
         self.assertEqual(TIMING['line_master_clock'], 1104)
 
 
+class Times(unittest.TestCase):
+    """Master clocks, computed by hand: 18 for a work, 8 for a slot."""
+
+    def test_start_of_a_frame(self):
+        ch = blank()
+        ch[0].update(dmap=0x00, a1t=0x1000)
+        ch[1].update(dmap=0x40, a1t=0x1100)
+        ch[2].update(dmap=0x00, a1t=0x1200)
+        bus = Bus()
+        bus.load(0x001000, [1])
+        bus.load(0x001100, [1, 0x00, 0x20])
+        bus.load(0x001200, [1])
+        h = Hdma(ch)
+        h.frame_start(0, bus.read)
+        self.assertEqual(h.clocks, 0)
+        h.frame_start(1, bus.read)
+        self.assertEqual(h.clocks, 18 + 8)               # one direct channel
+        h.frame_start(3, bus.read)
+        self.assertEqual(h.clocks, 18 + 8 + 24)          # and one indirect channel
+
+    def test_a_line(self):
+        ch = blank()
+        ch[0].update(dmap=0x01, bbad=0x0D, a1t=0x1000)   # two bytes, direct
+        ch[1].update(dmap=0x00, bbad=0x32, a1t=0x1100)   # one byte, direct
+        bus = Bus()
+        bus.load(0x001000, [3, 0x11, 0x22, 0])
+        bus.load(0x001100, [2, 0x33, 0x44])
+        h = Hdma(ch)
+        h.frame_start(3, bus.read)
+        clocks = []
+        h.line(3, bus.read, lambda a, d: clocks.append(h.clock))
+        self.assertEqual(clocks, [26, 34, 42])           # each byte at the end of its slot
+        self.assertEqual(h.clocks, 18 + 3 * 8 + 2 * 8)
+        h.line(3, bus.read, lambda a, d: None)           # no transfer: the entries count down
+        self.assertEqual(h.clocks, 18 + 2 * 8)
+        h.line(0, bus.read, lambda a, d: None)
+        self.assertEqual(h.clocks, 0)
+
+    def test_a_new_address(self):
+        ch = blank()
+        ch[0].update(dmap=0x40, bbad=0x32, a1t=0x1000)
+        ch[1].update(dmap=0x00, bbad=0x32, a1t=0x1100)
+        bus = Bus()
+        bus.load(0x001000, [1, 0x00, 0x20, 1, 0x01, 0x20, 0])
+        bus.load(0x001100, [0x80 | 9] + [0] * 16)
+        h = Hdma(ch)
+        h.frame_start(3, bus.read)
+        h.line(3, bus.read, lambda a, d: None)
+        self.assertEqual(h.clocks, 18 + 2 * 8 + 2 * 8 + 16)   # a new entry and its address
+        h.line(3, bus.read, lambda a, d: None)
+        self.assertEqual(h.clocks, 18 + 2 * 8 + 2 * 8 + 16)   # an end entry, channel 1 still active
+        ch = blank()
+        ch[0].update(dmap=0x40, bbad=0x32, a1t=0x1000)
+        bus = Bus()
+        bus.load(0x001000, [1, 0x00, 0x20, 0, 0x34])
+        h = Hdma(ch)
+        h.frame_start(1, bus.read)
+        h.line(1, bus.read, lambda a, d: None)
+        self.assertEqual(h.clocks, 18 + 8 + 8 + 8)       # the last channel reads one byte at its end
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)

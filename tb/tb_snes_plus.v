@@ -15,6 +15,7 @@ module tb_snes_plus;
   always #5 clk = ~clk;
 
 `include "checks.vh"
+`include "speed_monitor.vh"
 
   initial begin
     repeat (4) @(posedge clk);

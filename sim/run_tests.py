@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import asm
+import snes_speed
 import vsim
 
 PROGRAM = os.path.join(ROOT, 'tests', 'test_program.asm')
@@ -13,7 +14,7 @@ EXPECT = os.path.join(ROOT, 'tests', 'test_program.expect')
 # nome della memoria nel file .expect -> percorso gerarchico sotto snes_plus_top
 MEMS = {'wram': 'u_wram.mem', 'vram_l': 'u_ppu.u_regs.u_vram.vram_l',
         'vram_h': 'u_ppu.u_regs.u_vram.vram_h'}
-MAX_CYCLES = 200000
+MAX_CYCLES = 40000
 
 def rtl_files():
     """Percorsi (relativi alla radice) elencati in rtl/files.f."""
@@ -64,6 +65,31 @@ def load_sim():
     srcs = [open(os.path.join(ROOT, p)).read() for p in RTL]
     return vsim.Sim(srcs, 'snes_plus_top')
 
+class Monitor:
+    """The length of each processor cycle against sim/snes_speed.py, and no transfer while a cycle
+    runs. The value of MEMSEL comes from the writes that the processor makes to $420D."""
+    def __init__(self, sim):
+        self.sim, self.count, self.memsel, self.problem = sim, 0, 0, None
+
+    def look(self):
+        peek = self.sim.peek
+        running = peek('u_cpu.u_core.u_seq.ph')
+        transfer = peek('u_cpu.dma_active') or peek('u_cpu.hd_own')
+        if running and transfer and (peek('bus_rd') or peek('bus_wr')):
+            self.problem = "a transfer while a processor cycle runs"
+        if peek('bus_wr') and not transfer:
+            address = peek('bus_addr')
+            if address & 0x40FFFF == 0x00420D:
+                self.memsel = peek('bus_wdata') & 1
+        if running or not peek('u_cpu.halt'):
+            self.count += 1
+            if peek('u_cpu.c_cyc_end'):
+                address = peek('u_cpu.c_addr')
+                want = snes_speed.length(address, peek('u_cpu.c_vda'), peek('u_cpu.c_vpa'), self.memsel)
+                if self.count != want:
+                    self.problem = "the cycle at $%06X took %d clocks, %d expected" % (address, self.count, want)
+                self.count = 0
+
 def main():
     img, labels = asm.assemble(open(PROGRAM).read())
     expect = load_expect()
@@ -80,7 +106,12 @@ def main():
     t0 = time.time()
     cycles = 0
     hits = 0
+    monitor = Monitor(sim)
     while cycles < MAX_CYCLES:
+        monitor.look()
+        if monitor.problem:
+            print("FAIL: " + monitor.problem)
+            return 1
         sim.tick()
         cycles += 1
         if sim.peek('dbg_pc') in (done, done + 2):

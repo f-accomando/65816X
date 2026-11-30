@@ -5,7 +5,7 @@ build/demo/demo.png."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import demo_rom, ppu_cmp, rom_load, run_tests, snes_run
+import demo_rom, ppu_cmp, rom_load, run_tests, snes_run, snes_speed
 
 WORK = os.path.join(run_tests.ROOT, 'build', 'demo')
 
@@ -50,9 +50,12 @@ def picture_problem(sources=None, work=WORK, quiet=False):
     path = os.path.join(work, 'demo.sfc')
     with open(path, 'wb') as f:
         f.write(demo_rom.build())
-    picture, notes = snes_run.run(path, work, frames=1, sources=sources, quiet=quiet)
+    picture, notes = snes_run.run(path, work, frames=1, sources=sources, quiet=quiet, speed=True)
     if picture is None:
         return "the run did not give a picture"
+    wrong = snes_speed.problem(os.path.join(work, 'speed.txt'))
+    if wrong:
+        return wrong
     ppu_cmp.picture(picture, os.path.join(work, 'demo.png'))
     want = demo_rom.expected()
     if len(picture) != len(want):

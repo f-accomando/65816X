@@ -48,6 +48,24 @@ ALL_REGIONS = [entry[0] for entry in SYSTEM] + [
     'ROM of banks $00-$3F', 'ROM of banks $80-$BF', 'banks $40-$7F', 'upper banks $C0-$FF']
 
 
+def problem(path):
+    """None if each cycle of the log has its length, or a text about the first wrong one."""
+    total = 0
+    with open(path) as log:
+        for number, line in enumerate(log, 1):
+            fields = line.split()
+            try:
+                address = int(fields[0], 16)
+                vda, vpa, memsel, clocks = (int(value) for value in fields[1:5])
+            except (ValueError, IndexError):
+                return "line %d of the cycle log is not readable: %s" % (number, line.strip())
+            total += 1
+            if clocks != length(address, vda, vpa, memsel):
+                return "line %d of the cycle log: $%06X took %d clocks, %d expected" % (
+                    number, address, clocks, length(address, vda, vpa, memsel))
+    return None if total else "the cycle log is empty"
+
+
 def main(argv):
     if len(argv) not in (2, 3) or (len(argv) == 3 and argv[2] != '--regions'):
         raise SystemExit(__doc__)

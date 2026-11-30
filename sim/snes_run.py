@@ -17,12 +17,12 @@ BENCH = 'tb_snes_run'
 def compile_bench(sources, work):
     os.makedirs(work, exist_ok=True)
     vvp = os.path.join(work, BENCH + '.vvp')
-    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', BENCH, '-o', vvp]
-                   + sources + [os.path.join(ROOT, 'tb', BENCH + '.v')], check=True)
+    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-I', os.path.join(ROOT, 'tb'),
+                    '-s', BENCH, '-o', vvp] + sources + [os.path.join(ROOT, 'tb', BENCH + '.v')], check=True)
     return vvp
 
 
-def run(rom_path, work, frames=3, sources=None, quiet=False):
+def run(rom_path, work, frames=3, sources=None, quiet=False, speed=False):
     """Run one ROM. Return (lines of the picture, notes), or (None, notes) if the bench fails."""
     sources = sources or [os.path.join(ROOT, p) for p in run_tests.RTL]
     vvp = compile_bench(sources, work)
@@ -31,8 +31,9 @@ def run(rom_path, work, frames=3, sources=None, quiet=False):
     if os.path.exists(out):
         os.remove(out)
     # relative names: the cartridge reads rom.hex from the working folder
+    extra = ['+speed=speed.txt'] if speed else []      # the lengths of the processor cycles
     done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', os.path.abspath(vvp), '+frames=%d' % frames,
-                           '+out=frame.out'], cwd=work, capture_output=True, text=True, timeout=3600)
+                           '+out=frame.out'] + extra, cwd=work, capture_output=True, text=True, timeout=3600)
     if not quiet:
         sys.stdout.write(done.stdout)
     if done.returncode != 0 or not os.path.exists(out):

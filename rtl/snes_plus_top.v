@@ -32,7 +32,7 @@ module snes_plus_top (
   wire [8:0] vcnt;
 
   s_cpu_5a22 u_cpu (
-    .clk(clk), .rst(rst), .ext_en(ext_enhanced),
+    .clk(clk), .rst(rst), .mce(mce), .ext_en(ext_enhanced),
     .bus_addr(bus_addr), .bus_rd(bus_rd), .bus_wr(bus_wr), .bus_wdata(bus_wdata),
     .bus_rdata(bus_rdata), .vblank(vblank),
     .hblank(hblank), .tick(tick), .hclk(hclk), .vcnt(vcnt), .hv_gate(hv_gate),

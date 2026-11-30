@@ -47,8 +47,9 @@ build/checks.vh: tests/test_program.expect tests/test_program.asm sim/gen_tb.py 
 
 # Simulazione con Icarus Verilog: stessi controlli di "make test"
 iverilog: rom.hex build/checks.vh
-	$(IVERILOG) -g2012 -I build -s tb_snes_plus -o build/sim.vvp $(RTL) tb/tb_snes_plus.v
-	$(VVP) -n build/sim.vvp
+	$(IVERILOG) -g2012 -I build -I tb -s tb_snes_plus -o build/sim.vvp $(RTL) tb/tb_snes_plus.v
+	$(VVP) -n build/sim.vvp +speed=build/speed_system.txt
+	$(PY) sim/snes_speed.py build/speed_system.txt
 
 # Test per modulo con Icarus Verilog (confronto con i modelli di riferimento in tb/)
 unit: ppu-unit rom.hex

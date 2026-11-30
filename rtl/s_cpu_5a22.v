@@ -1,10 +1,13 @@
 // s_cpu_5a22.v - equivalente del Ricoh 5A22: core + registri $42xx + DMA ($43xx)
 // Moltiplicazione e divisione: un bit per ciclo di CPU, 8 e 16 cicli come l'originale; il
 // risultato letto prima e' quello parziale. Timer H/V: s5a22_timer.v. HDMA: s5a22_hdma.v, che
-// ha la precedenza sul DMA generale. Semplificazioni: registri joypad assenti, 2 clk per byte.
+// ha la precedenza sul DMA generale. Semplificazioni: registri joypad assenti, 3 clk per byte di DMA.
+// A processor cycle takes the master clocks of the SNES (s5a22_bus.v). A transfer starts after the
+// cycle that runs. The read data of the processor stays in a register from the first clk of phase 1.
 module s_cpu_5a22 (
   input clk,
   input rst,
+  input mce,                    // master clock enable
   input ext_en,
   output [23:0] bus_addr,
   output bus_rd,
@@ -36,9 +39,22 @@ module s_cpu_5a22 (
 
   // the core stops at the next CPU cycle while halt = 1, also inside an instruction
   wire c_vda, c_vpa, c_sync, c_cyc_end;
+  wire bus_wait, cpu_busy;
+  reg memsel;                     // $420D bit 0
+  s5a22_bus u_bus (
+    .clk(clk), .rst(rst), .mce(mce), .halt(halt), .addr(c_addr), .vda(c_vda), .vpa(c_vpa),
+    .memsel(memsel), .bus_wait(bus_wait), .busy(cpu_busy)
+  );
+  // the read data arrives in the clk after the strobe; a device can change it later
+  reg rd_q;
+  reg [7:0] din_q;
+  always @(posedge clk) begin
+    rd_q <= c_rd;
+    if (rd_q) din_q <= bus_rdata;
+  end
   c816_core u_core (
-    .clk(clk), .rst(rst), .halt(halt), .bus_wait(1'b0), .ext_en(ext_en), .nmi(nmi_flag && nmitimen[7]), .irq(timeup),
-    .din(bus_rdata), .addr(c_addr), .rd(c_rd), .wr(c_wr), .wdata(c_wdata),
+    .clk(clk), .rst(rst), .halt(halt), .bus_wait(bus_wait), .ext_en(ext_en), .nmi(nmi_flag && nmitimen[7]), .irq(timeup),
+    .din(din_q), .addr(c_addr), .rd(c_rd), .wr(c_wr), .wdata(c_wdata),
     .vda(c_vda), .vpa(c_vpa), .sync(c_sync), .cyc_end(c_cyc_end), .dbg_illegal(dbg_illegal),
     .dbg_pc(dbg_pc), .dbg_a(dbg_a), .dbg_x(dbg_x), .dbg_y(dbg_y)
   );
@@ -58,7 +74,8 @@ module s_cpu_5a22 (
   reg [7:0] d_un   [0:7];        // $43xB and $43xF: a byte without a function
   reg [7:0] mdmaen, hdmaen, nmitimen, wrio;
   reg [2:0] dch;
-  reg dph;
+  reg [1:0] dph;                  // a DMA byte: 0 read, 1 take, 2 write
+  reg [7:0] dbuf;                 // the byte between its read and its write
   reg [1:0] dpat;
 
   wire [2:0] hd_ch;
@@ -88,10 +105,10 @@ module s_cpu_5a22 (
   always @* begin
     d_addr = 24'h000000; d_rd = 1'b0; d_wr = 1'b0; d_wdata = 8'h00;
     if (dma_active) begin
-      if (dph == 1'b0) begin
-        d_addr = cur_ctrl[7] ? b_addr : a_addr; d_rd = 1'b1;
+      if (dph != 2'd2) begin
+        d_addr = cur_ctrl[7] ? b_addr : a_addr; d_rd = (dph == 2'd0);
       end else begin
-        d_addr = cur_ctrl[7] ? a_addr : b_addr; d_wr = 1'b1; d_wdata = bus_rdata;
+        d_addr = cur_ctrl[7] ? a_addr : b_addr; d_wr = 1'b1; d_wdata = dbuf;
       end
     end
   end
@@ -103,7 +120,7 @@ module s_cpu_5a22 (
   wire [23:0] hd_addr;
   s5a22_hdma u_hdma (
     .clk(clk), .rst(rst), .tick(tick), .hclk(hclk), .vcnt(vcnt), .vblank(vblank), .enable(hdmaen),
-    .dma_split(dma_active && !dph),
+    .dma_split(cpu_busy || (dma_active && dph != 2'd2)),
     .r_ctrl(cur_ctrl), .r_b(cur_b), .r_a1t(a_addr[15:0]), .r_a1b(a_addr[23:16]), .r_das(cnt_cur),
     .r_dasb(d_ib[ech]), .r_a2a({d_th[ech], d_tl[ech]}), .r_ntrl(d_ln[ech]), .rdata(bus_rdata),
     .req(hd_req), .own(hd_own), .ch(hd_ch), .grant(hd_grant), .used(hd_used),
@@ -171,7 +188,7 @@ module s_cpu_5a22 (
   // ---- writes of the channel registers: one writer in each clk, one port for each memory ----
   wire reg_wr = cpu_wr && (bus_addr[15:7] == 9'h086);
   wire [3:0] reg_n = bus_addr[3:0];
-  wire dma_step = dma_active && !hd_own && dph;       // the general transfer writes a byte
+  wire dma_step = dma_active && !hd_own && dph == 2'd2;   // the general transfer writes a byte
   wire [2:0] reg_ch = hd_own ? hd_ch : dma_active ? dch : bus_addr[6:4];
   wire move_a = dma_step && !cur_ctrl[3];
   always @(posedge clk) begin
@@ -204,7 +221,7 @@ module s_cpu_5a22 (
     regs_rdata <= rb;
     if (rst) begin
       dma_pending <= 1'b0; dma_active <= 1'b0; mdmaen <= 8'd0; hdmaen <= 8'd0; nmitimen <= 8'd0;
-      dch <= 3'd0; dph <= 1'b0; dpat <= 2'd0;
+      dch <= 3'd0; dph <= 2'd0; dpat <= 2'd0; memsel <= 1'b0;
       wrmpya <= 8'd0; wrdiv_l <= 8'd0; wrdiv_h <= 8'd0; rddiv <= 16'd0; rdmpy <= 16'd0;
       alu_shift <= 24'd0; mpy_left <= 4'd0; div_left <= 5'd0; alu_wait <= 1'b0;
       nmi_flag <= 1'b0; vblank_q <= 1'b0; htime <= 9'h1FF; vtime <= 9'h1FF; wrio <= 8'hFF;
@@ -215,10 +232,11 @@ module s_cpu_5a22 (
       if (vblank && !vblank_q) nmi_flag <= 1'b1;    // last: a read in this clk loses no NMI
 
       // motore DMA
-      if (dma_pending && !dma_active && !hd_req) begin
+      if (dma_active && !hd_own && dph == 2'd1) dbuf <= bus_rdata;
+      if (dma_pending && !dma_active && !hd_req && !cpu_busy) begin
         if (mdmaen == 8'd0) dma_pending <= 1'b0;
         else begin
-          dma_active <= 1'b1; dph <= 1'b0; dpat <= 2'd0;
+          dma_active <= 1'b1; dph <= 2'd0; dpat <= 2'd0;
           if (mdmaen[0]) dch <= 3'd0;
           else if (mdmaen[1]) dch <= 3'd1;
           else if (mdmaen[2]) dch <= 3'd2;
@@ -229,9 +247,9 @@ module s_cpu_5a22 (
           else dch <= 3'd7;
         end
       end else if (dma_active && !hd_own) begin
-        if (dph == 1'b0) dph <= 1'b1;
+        if (dph != 2'd2) dph <= dph + 2'd1;
         else begin
-          dph <= 1'b0; dpat <= dpat + 2'd1;
+          dph <= 2'd0; dpat <= dpat + 2'd1;
           if (cnt_cur == 16'd1) begin
             mdmaen <= mdmaen & ~(8'h01 << dch);
             dma_active <= 1'b0;
@@ -283,6 +301,7 @@ module s_cpu_5a22 (
             end
             5'h0B: begin mdmaen <= bus_wdata; dma_pending <= (bus_wdata != 8'h00); end
             5'h0C: hdmaen <= bus_wdata;
+            5'h0D: memsel <= bus_wdata[0];
             default: ;
           endcase
         end

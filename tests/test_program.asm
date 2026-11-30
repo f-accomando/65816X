@@ -351,12 +351,27 @@ eqend:  STA $7E0024         ; 77
         REP #$30
         STA $7E0069         ; 55 12: anche la parte alta di A (B) e' intatta
 
+; MEMSEL: with bit 0 of $420D, the ROM of the upper banks takes 6 master clocks. The monitors of
+; the benches check the length of each cycle
+        SEP #$20
+        LDA #$01
+        STA $420D
+        JML $80E820
+back:   LDA #$00
+        STA $420D
+        REP #$30
+
 done:   BRA done
 
         .org $E800
 sub:    REP #$30
         LDA #$BEEF
         RTS
+
+        .org $E820          ; runs in bank $80
+        NOP
+        NOP
+        JML back
 
         .org $E900          ; dati del DMA
         .byte $11,$22,$33,$44

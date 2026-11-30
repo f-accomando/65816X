@@ -13,8 +13,9 @@
 // The start of a frame sets the transfer flags of all channels if $420C is not 0, and clears them
 // if it is 0. Thus a channel that is enabled later in the frame sends at once only in the first
 // case.
-// The processor stops while "req" is 1. The unit takes the bus when a general transfer is not
-// between a read and its write; "kill" ends the general transfers on the channels that it uses.
+// The processor stops while "req" is 1. The unit takes the bus when no processor cycle runs and a
+// general transfer is not between a read and its write; "kill" ends the general transfers on the
+// channels that it uses.
 // Each access takes 2 clk. Sources and open points: docs/design/ppu-plan.md, section 1.5.
 module s5a22_hdma (
   input clk,
@@ -24,7 +25,7 @@ module s5a22_hdma (
   input [8:0] vcnt,
   input vblank,
   input [7:0] enable,           // $420C
-  input dma_split,              // the general transfer has read a byte and not written it yet
+  input dma_split,              // not now: a processor cycle runs, or a general transfer holds a byte
   // the registers of channel "ch"
   input [7:0] r_ctrl,           // $43x0
   input [7:0] r_b,              // $43x1

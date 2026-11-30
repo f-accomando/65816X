@@ -9,7 +9,7 @@ This script makes the graphics, with a fixed seed."""
 import math, os, random, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import asm, hdma_run, rom_load, run_tests
+import asm, hdma_run, rom_load, run_tests, snes_speed
 
 ROOT = run_tests.ROOT
 
@@ -139,7 +139,8 @@ def check(sources, work):
         if os.path.exists(os.path.join(work, old)):
             os.remove(os.path.join(work, old))
     done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', os.path.abspath(vvp),
-                           '+frames=%d' % hdma_run.FRAMES, '+out=hdma.log', '+pic=frame.out'],
+                           '+frames=%d' % hdma_run.FRAMES, '+out=hdma.log', '+pic=frame.out',
+                           '+speed=speed.txt'],
                           cwd=work, capture_output=True, text=True, timeout=1800)
     if done.returncode != 0 or not os.path.exists(os.path.join(work, 'frame.out')):
         return ['the simulation failed: ' + done.stdout.strip()[-300:]]
@@ -149,6 +150,9 @@ def check(sources, work):
     log['R'] = [r for r in log['R'] if r[0] in (1, 2, 3)]
     problems += hdma_run.check_model(rom, channels(), log, order)
     problems += hdma_run.check_picture(log, os.path.join(work, 'frame.out'), work)
+    wrong = snes_speed.problem(os.path.join(work, 'speed.txt'))
+    if wrong:
+        problems.append(wrong)
     moved = len(log['G'])
     if moved != 0x8000 + 0x200 + 0x220:
         problems.append('the DMA moved %d bytes' % moved)

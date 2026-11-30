@@ -194,6 +194,7 @@ def compile_bench(sources, work, stub=False):
         # the timing unit of the video part stays; the other files of it are not used
         sources = [s for s in sources if not s.endswith('ppu_top.v')] + [os.path.join(ROOT, 'tb', 'ppu_stub.v')]
         options = ['-DPPU_STUB']
+    options += ['-I', os.path.join(ROOT, 'tb')]
     subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', BENCH, '-o', vvp] + options
                    + sources + [os.path.join(ROOT, 'tb', BENCH + '.v')], check=True, cwd=ROOT)
     return vvp

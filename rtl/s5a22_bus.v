@@ -17,7 +17,8 @@ module s5a22_bus (
   input vda,
   input vpa,
   input memsel,                 // 1 = fast ROM in the upper banks
-  output bus_wait
+  output bus_wait,
+  output busy                   // 1 in phase 1: a cycle started and did not end
 );
   wire [7:0] bank = addr[23:16];
   wire [15:0] low = addr[15:0];
@@ -45,6 +46,7 @@ module s5a22_bus (
   reg [3:0] len;                // the length, kept from phase 0
   wire [4:0] now = {1'b0, count} + {4'b0000, mce};
   assign bus_wait = now < {1'b0, len};
+  assign busy = second;
 
   always @(posedge clk) begin
     if (rst) begin

@@ -1,6 +1,7 @@
 // tb_snes_nmi.v - the NMI of the system (tests/nmi_program.asm, in build/nmi.hex): the vertical
 // blank of the PPU reaches the core through the 5A22 when $4200 bit 7 is 1.
-// The vertical blank starts at line 225: 225 x 1364 = 306900 clocks after reset (mce = 1).
+// The vertical blank starts at line 225: 225 x 1364 = 306900 clocks after reset (mce = 1). The
+// first handler and the two instructions after it take about 430 clocks with the SNES lengths.
 // In the last part, the bench starts a vertical blank in the clk of a read of $4210.
 `timescale 1ns/1ps
 module tb_snes_nmi;
@@ -48,7 +49,7 @@ module tb_snes_nmi;
       cycles = cycles + 1;
       if (first == 0 && dut.u_wram.mem[17'h110] === 8'h01) first = cycles;
     end
-    check(first >= 306900 && first <= 307200, "clock of the first NMI", first);
+    check(first >= 307200 && first <= 307450, "clock of the first NMI", first);
     check(dut.u_wram.mem[17'h120] === 8'h82 && dut.u_wram.mem[17'h121] === 8'h02,
           "$4210 in the handler", dut.u_wram.mem[17'h120]);
     check(dut.u_wram.mem[17'h122] === 8'h01, "handlers with the NMI off", dut.u_wram.mem[17'h122]);

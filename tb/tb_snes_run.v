@@ -42,6 +42,8 @@ module tb_snes_run;
     end
   end
 
+`include "speed_monitor.vh"
+
   initial begin
     if (!$value$plusargs("frames=%d", frames)) frames = 3;
     if (!$value$plusargs("out=%s", out_file)) out_file = "frame.out";

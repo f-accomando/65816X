@@ -71,6 +71,8 @@ module tb_hdma;
     end
   end
 
+`include "speed_monitor.vh"
+
   initial begin
     if (!$value$plusargs("frames=%d", frames)) frames = 2;
     if (!$value$plusargs("out=%s", out_file)) out_file = "hdma.log";

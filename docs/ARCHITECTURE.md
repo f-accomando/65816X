@@ -138,6 +138,15 @@ Planned and not yet done: DOT3, CROSS3, ROT, BLIT, FILL, 32-bit registers R0-R7.
 The unit does one step at the end of each CPU cycle. A read that comes too soon gives the partial
 value, as on the real chip. A division by 0 gives the quotient `$FFFF` and the dividend as remainder.
 
+## Cycle lengths
+
+`rtl/s5a22_bus.v` gives each processor cycle the length of the SNES: 6, 8, or 12 master clocks, from
+the address and the kind of the cycle. It counts the pulses of `mce` from the first clock of the
+cycle, and holds `bus_wait` of the core until the cycle has its length. Input `memsel` is bit 0 of
+`$420D`: 1 gives 6 clocks to the upper ROM banks. A write without VDA and VPA, the modify cycle in
+emulation mode, takes 6 clocks. The system does not use the unit yet: step S4 of
+[design/snes-timing.md](design/snes-timing.md) connects it.
+
 ## Video timing
 
 `rtl/ppu/ppu_timing.v` counts the master clocks of the video chips. The master clock is the enable

@@ -1,6 +1,6 @@
 # SNES timing: plan of phase F3
 
-Status: steps S1 and S2 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
+Status: steps S1 to S3 done. Date: 2026-11-30. A second, stronger model wrote the first version of this
 plan from the code and from public documents. Phase F3 gives the processor the speed of the original,
 adds an accelerated mode, and raises the frequency of the chip. Open work: [system.md](../progress/system.md).
 
@@ -71,8 +71,8 @@ Each step is one branch with a green CI. Each one adds at least two faults that 
 |---|---|---|
 | S1 | cut the false part of the slowest path: the written byte of the core from its registers, and the video memory address from `$2116-$2117` one clock later | all tests give the same results; `make pnr` gives a higher frequency |
 | S2 | `mclk_nco.v`, the input `mce` of the system, the board top | the benches with `mce` 1 are equal; a bench counts the pulses for 25 MHz |
-| S3 | `s5a22_bus.v` with the table of lengths and `$420D`, in its own bench; `sim/snes_speed.py` | each cycle of the processor vectors has the length of the table |
-| S4 | the lengths on the system, the read data in a register, the DMA byte in a register | each cycle of the system programs has its length |
+| S3 | `s5a22_bus.v` with the table of lengths, in its own bench; `sim/snes_speed.py` | each cycle of the processor vectors has the length of the table |
+| S4 | the lengths on the system, `$420D`, the read data in a register, the DMA byte in a register | each cycle of the system programs has its length |
 | S5 | accelerated mode | a loop is shorter with `$5F01` = 1; accesses to the video and I/O chips are not |
 | S6 | DMA times | the processor stops for the time of the facts, from each start position |
 | S7 | HDMA times | each write equals the model in value and master clock |
@@ -81,12 +81,17 @@ Each step is one branch with a green CI. Each one adds at least two faults that 
 
 S3 can run beside S2. S6 to S8 need S4.
 
+S3 moved `$420D` to S4, where the system uses it. The counter of the master clocks since reset comes
+with S6. A write without VDA and VPA takes 6 master clocks, as a cycle without a memory access; no
+source gave this point.
+
 ## 5. Frequency
 
 | Step | Frequency (`make pnr`) | Slowest path |
 |---|---|---|
 | before S1 | 20.84 MHz, 48.0 ns | work RAM, processor, address of the video memory |
 | S1 | 24.64 MHz, 40.6 ns | ROM, processor, flags |
+| S2 | 24.56 MHz | the same kind of path |
 
 The first path was false: the processor never writes in the clock in which it takes a read byte. The
 tool cannot know that, so S1 cut the path in the circuit. The board gives 25 MHz. The next cut is the

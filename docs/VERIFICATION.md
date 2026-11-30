@@ -8,6 +8,7 @@
 | `make mutation` | inserts faults in the RTL; fails if the tests miss even one | Python 3 |
 | `make iverilog` | full system with Icarus Verilog, same values as `make test` | iverilog |
 | `make unit` | test for each module against a reference model (today: the video timing, the WRAM with 100,000 random cycles, the `WDM` unit with 20,000 operations, and the master clock enable, alone and in the board top) | iverilog |
+| `make cpu-timing` | lengths of the processor cycles: `rtl/s5a22_bus.v` alone in each bank, region, and kind of cycle, with 3 patterns of `mce`; then the core with the unit on the vectors (`TIMING_CASES` for each opcode and mode), with both values of MEMSEL. `sim/snes_speed.py` checks each cycle | iverilog, Python 3 |
 | `make cpu` | CPU only: one instruction for each vector, score in `build/cpu_score.txt`, pass list `tests/cpu_pass.txt`. It checks the cycle count and each bus cycle when the vectors give them. | iverilog |
 | `make cpu-update` | same as above, and writes `tests/cpu_pass.txt` again | iverilog |
 | `make synth` | ECP5 synthesis and budget check of the LFE5U-85F | yosys |
@@ -171,6 +172,8 @@ Older results are in the git history of this file.
 | `make cpu-int` | the core test, the timer test (100 runs), the NMI test, and the timer IRQ test pass; `WDM MUL` 2 cycles, `WDM DIV` 11 cycles; the first NMI handler ends after 307,016 clocks |
 | `make cpu-mutation` | 68 of 68 faults found: 33 of the core, 28 of the interrupts of the system, 7 of the master clock enable |
 | `make ppu` | 373 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 17 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 21 directed and 50 random; screen settings: 18 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
+| `make cpu-timing` | 0 wrong lengths: 98,304 cycles of the bus unit alone, and 103,230 cycles of the core on 10,240 vectors. With `TIMING_CASES=200`: 1,032,170 cycles on 102,400 vectors (140 s) |
+| `make bus-mutation` | 10 of 10 faults found |
 | `make ppu-mutation` | 115 faults; the CI finds all of them (run 46342336907) |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
@@ -226,6 +229,10 @@ All vectors, with the cycle and bus checks.
 |---|---|
 | `make ref-public` (reference model, after step C5) | 0 of 5,080,400 vectors differ, cycles included |
 | `make cpu-public SST_FLAGS="--bus"` (after step S1 of phase F3) | **256 of 256 opcodes**; 5,080,400 of 5,080,400 vectors; 0 cycle differences |
+
+The public vectors also ran with the bus unit (step S3 of phase F3). First
+`make cpu-public SST_FLAGS="--bus --limit 100"`, then `make cpu-timing TIMING_VEC=build/sst_vectors.txt`.
+All 51,200 vectors pass with both values of MEMSEL. No cycle of 3,313,240 has a wrong length (359 s).
 
 The comparisons found three errors during the development. All are fixed.
 
@@ -298,7 +305,8 @@ took 768 s. The job `system` took 566 s and `cpu` 526 s. The jobs of `ppu-mutati
 
 The trial run of step S1 of phase F3 (run 46342336907) took 15 min 52 s. The job `cpu` took 949 s,
 `system` 604 s, and `unit` 536 s. The jobs of `ppu-mutation` took 264 to 788 s, and the jobs of `ppu`
-297 to 535 s.
+297 to 535 s. The run of `main` after step S2 (run 46349451589) took 20 min 44 s; the job `cpu` took
+1239 s, of which `cpu-mutation` took 898 s.
 
 ### Order by module, measured on single faults
 
@@ -342,6 +350,9 @@ The slowest path takes 40.6 ns: 16.1 ns of logic and 24.5 ns of routing. It star
 ROM in block memory. It goes through the read data multiplexer and the arithmetic of the processor to
 the flags. Before step S1 the path took 48.0 ns and went from the work RAM to the address of the video
 memory. Step S4 puts the read data in a register ([design/snes-timing.md](design/snes-timing.md)).
+
+After step S2 (run 46349451589) the frequency is 24.56 MHz: 15,571 `TRELLIS_COMB` and 2,855
+flip-flops.
 
 ## 6. Not verified
 

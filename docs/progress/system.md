@@ -5,8 +5,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 
 ## Open work
 
-- **CI duration**: the target is a run of 8 minutes or less. A run of step S1 of phase F3 took
-  15 min 52 s. The longest job was `cpu`, with 949 s ([VERIFICATION.md](../VERIFICATION.md),
+- **CI duration**: the target is a run of 8 minutes or less. A run after step S2 of phase F3 took
+  20 min 44 s. The longest job was `cpu`, with 1239 s ([VERIFICATION.md](../VERIFICATION.md),
   section 5). The run has 20 jobs, the limit of GitHub. Move work from the long jobs to shorter jobs.
 - **CI**: GitHub warns that `actions/checkout@v4` and `actions/upload-artifact@v4` use Node.js 20,
   which is deprecated. Move to versions that use Node.js 24.
@@ -24,7 +24,7 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Clock frequency**: the system reaches 24.64 MHz on the chip, and the board gives 25 MHz. Do
   step S4 of [snes-timing.md](../design/snes-timing.md), then raise the floor of
   `syn/pnr_report.py` (step S9).
-- **SNES timing (phase F3)**: steps S1 and S2 are done. Do steps S3-S9 of
+- **SNES timing (phase F3)**: steps S1 to S3 are done. Do steps S4-S9 of
   [snes-timing.md](../design/snes-timing.md).
 - **PPU**: the owner answered Q1 of the PPU plan. Q2-Q10 are open.
 - **HDMA**: add the extra cycles of the real chip with the SNES timing (phase F3). Check on a chip

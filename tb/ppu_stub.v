@@ -26,7 +26,11 @@ module ppu_top (
   output [14:0] pix_even,
   output [14:0] pix_odd,
   output pix_hires,
-  output [3:0] bright
+  output [3:0] bright,
+  output vid_frame_start,
+  output vid_field,
+  output vid_interlace,
+  output vid_overscan
 );
   assign pix_valid = 1'b0;
   assign pix_x = 9'd0;
@@ -35,6 +39,10 @@ module ppu_top (
   assign pix_odd = 15'd0;
   assign pix_hires = 1'b0;
   assign bright = 4'd0;
+  assign vid_frame_start = 1'b0;
+  assign vid_field = 1'b0;
+  assign vid_interlace = 1'b0;
+  assign vid_overscan = 1'b0;
   wire [8:0] hdot;
   wire field, dot_en, frame_start;
 

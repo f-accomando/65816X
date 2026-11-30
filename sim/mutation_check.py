@@ -741,7 +741,8 @@ def nco_problem(sources, work):
     os.makedirs(work, exist_ok=True)
     vvp = os.path.join(work, 'tb_nco.vvp')
     subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', 'tb_nco', '-o', vvp]
-                   + sources + [os.path.join(root, 'tb', 'tb_nco.v')], check=True, cwd=root)
+                   + sources + [os.path.join(root, 'tb', name) for name in ('ecp5_models.v', 'tb_nco.v')],
+                   check=True, cwd=root)
     done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', vvp], stdout=subprocess.DEVNULL, cwd=root,
                           timeout=1800)
     return done.returncode != 0
@@ -750,7 +751,7 @@ def nco_problem(sources, work):
 def run_nco():
     root = run_tests.ROOT
     work = os.path.join(root, 'build', 'mut', 'nco')
-    sources = [os.path.join(root, p) for p in run_tests.RTL + ['rtl/board/ulx3s_top.v']]
+    sources = video_run.sources()
     faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(NCO_MUTANTS)]
     if nco_problem(sources, os.path.join(work, 'clean')):
         print("ERROR: the test of the master clock fails without any fault")
@@ -907,6 +908,32 @@ VIDEO_MUTANTS = [
     ('vid_top', "vid_de <= de;", "vid_de <= de && (h != 10'd639);", "a line of 639 pixels"),
     ('vid_top', "(done <= line)) late <= 1'b1;", "(1'b0)) late <= 1'b1;", "no flag for a late line"),
     ('vid_top', "else if (pix_valid && shown_s2[8] && ", "else if (1'b0 && ", "no flag for a lost line"),
+    ('tmds_enc', "((ones_d == 4'd4) && !d[0]);", "1'b0;", "a byte with four ones keeps the direct form"),
+    ('tmds_enc', "q <= {invert, m[8], invert ? ~m[7:0] : m[7:0]};", "q <= {invert, m[8], m[7:0]};",
+     "no inversion of the byte"),
+    ('tmds_enc', "(m_c0 ? 10'b0010101011 : 10'b1101010100);", "(m_c0 ? 10'b1101010100 : 10'b0010101011);",
+     "two control symbols change places"),
+    ('tmds_enc', "      disparity <= 5'd0;\n      q <= control;", "      q <= control;",
+     "the disparity stays across the blank"),
+    ('tmds_enc', "(disparity - excess + {3'd0, m[8], 1'b0})", "(disparity - excess)",
+     "a correction of the disparity is lost"),
+    ('vid_level', "wire q2 = (r1 >= 6'd31);", "wire q2 = 1'b0;", "some levels one too small"),
+    ('vid_level', " + 13'd15;", ";", "the level rounds down"),
+    ('vid_dvi', ".c0(hsync_q[1]), .c1(vsync_q[1]),", ".c0(vsync_q[1]), .c1(hsync_q[1]),",
+     "hsync and vsync change places"),
+    ('vid_dvi', "de_q <= {de_q[0], de};", "de_q <= {de, de};", "the picture bit comes one clock early"),
+    ('hdmi_phy_ecp5', ".D0(send0[0]), .D1(send0[1]),", ".D0(send0[1]), .D1(send0[0]),",
+     "the two bits of a clock change places"),
+    ('hdmi_phy_ecp5', "10'b0000011111", "10'b0000111111", "a wrong clock lane"),
+    ('hdmi_phy_ecp5', "load <= turn_s1 ^ turn_s2;", "load <= turn_s1 & !turn_s2;",
+     "a new symbol only in each second pixel clock"),
+    ('ulx3s_top', ".pix_even(pix_even), .pix_odd(pix_odd), .bright(bright), .frame_start",
+     ".pix_even(pix_odd), .pix_odd(pix_even), .bright(bright), .frame_start",
+     "the halves of a dot change places on the board"),
+    ('ulx3s_top', ".red(tmds_red), .green(tmds_green),\n                       .blue(tmds_blue)",
+     ".red(tmds_green), .green(tmds_red),\n                       .blue(tmds_blue)",
+     "red and green change places on the pins"),
+    ('pll_video', ".CLKOP_DIV(5),", ".CLKOP_DIV(4),", "a wrong divider of the PLL"),
 ]
 
 
@@ -924,13 +951,28 @@ VIDEO_FIRST_MODE = {
     "a line of 639 pixels": 'ntsc',
     "no flag for a late line": 'late',
     "no flag for a lost line": 'lost',
+    "a byte with four ones keeps the direct form": 'tmds',
+    "no inversion of the byte": 'tmds',
+    "two control symbols change places": 'tmds',
+    "the disparity stays across the blank": 'tmds',
+    "a correction of the disparity is lost": 'tmds',
+    "some levels one too small": 'dvi',
+    "the level rounds down": 'dvi',
+    "hsync and vsync change places": 'dvi',
+    "the picture bit comes one clock early": 'dvi',
+    "the two bits of a clock change places": 'phy',
+    "a wrong clock lane": 'phy',
+    "a new symbol only in each second pixel clock": 'phy',
+    "the halves of a dot change places on the board": 'board',
+    "red and green change places on the pins": 'board',
+    "a wrong divider of the PLL": 'phy',
 }
 
 
 def run_video():
     root = run_tests.ROOT
     work = os.path.join(root, 'build', 'mut', 'video')
-    sources = [os.path.join(root, p) for p in video_run.SOURCES]
+    sources = video_run.sources()
     faults = [fault_files(sources, m, os.path.join(work, '%02d' % n)) for n, m in enumerate(VIDEO_MUTANTS)]
     if video_run.run(sources, os.path.join(work, 'clean'), report=None):
         print("ERROR: the video test fails without any fault")

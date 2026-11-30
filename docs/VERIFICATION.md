@@ -24,13 +24,13 @@
 | `make ppu-update` | same as above, and writes the CRC lists of the scenes from the model | iverilog |
 | `make ppu-mutation` | inserts faults in the PPU; fails if its benches miss even one | iverilog |
 | `make synth-ppu` | synthesis of the PPU alone, for information; not part of `make check` | yosys |
-| `make pnr` | synthesis of `rtl/board/ulx3s_top.v` and place and route for the ULX3S: resources, highest frequency, and slowest path; fails below 25 MHz | yosys, nextpnr-ecp5 |
+| `make pnr` | synthesis of `rtl/board/ulx3s_top.v` and place and route for the ULX3S: resources, the highest frequency of each clock, and the slowest path; fails if the bit clock does not reach 125 MHz, or another clock 25 MHz | yosys, nextpnr-ecp5 |
 | `make ppu-sys` | `tests/ppu_demo.asm` on the full system (DMA, mode 1, sprites, windows, HDMA): the picture equals `sim/ppu_ref.py` fed with the recorded writes; picture in `build/ppu-sys/` | iverilog |
 | `make hdma` | the examples of `sim/hdma_ref.py`, and programs on the full system: each HDMA write (value, place, and master clock), the time of each work, and the registers equal the model; one picture equals `sim/ppu_ref.py` | iverilog |
 | `make hdma-mutation` | inserts faults in the HDMA; the programs run without the picture part (`tb/ppu_stub.v`) and must fail. `HDMA_SHARD=<k>/<n>` runs one part | iverilog |
 | `make demo` | the rules of the ROM loader, and a ROM of the project on the full system: each pixel equals the expected picture; picture in `build/demo/` | iverilog |
 | `make demo-mutation` | inserts faults in the cartridge and in the DMA; fails if the demo misses one | iverilog |
-| `make video` | the video output behind the video timing of the SNES, with two clocks (`tb/tb_video.v`, `sim/video_run.py`). NTSC, interlace, overscan, PAL, and PAL with the two settings: each pixel from the fourth picture, the sync signals, the length of each line and frame, and the lock. 2 more modes must set a flag | iverilog |
+| `make video` | the video output (`sim/video_run.py`). The picture behind the video timing of the SNES, with two clocks (`tb/tb_video.v`): NTSC, interlace, overscan, PAL, and PAL with the two settings, each pixel from the fourth picture, the sync signals, the lengths, and the lock; 2 more modes must set a flag. The DVI code against `sim/tmds_ref.py` (100,000 symbols), each colour at each brightness, the PLL and the pins, and 80 lines of the picture on the pins of the board top with the full system | iverilog |
 | `make video-mutation` | inserts faults in the video output; fails if `make video` misses even one | iverilog |
 | `make run ROM=<file>` | one picture of a small LoROM in `build/run/`, for information; not part of `make check` | iverilog |
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
@@ -188,8 +188,8 @@ Older results are in the git history of this file.
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
-| `make video` | 7 modes pass; the 5 picture modes check 921,600 to 1,228,800 pixels each (131 s) |
-| `make video-mutation` | 12 of 12 faults found (382 s) |
+| `make video` | 11 modes pass; the 5 picture modes check 921,600 to 1,228,800 pixels each; 100,000 DVI symbols, 524,284 pixels at all brightnesses, 4,989 symbols on the pins, and 51,200 pixels on the pins of the board top (229 s) |
+| `make video-mutation` | 27 of 27 faults found (635 s) |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
 | `make pnr` | in the CI only (run 46370870685, step S9): 25.91 MHz, above the 25 MHz of the board (20.84 MHz before step S1). 15,915 of 83,640 `TRELLIS_COMB` (19%), 2,932 flip-flops, 130 `DP16KD`, 3 multipliers |
 | `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
@@ -372,7 +372,9 @@ table of the processor in block memory, goes through the address unit, and ends 
 - The rule that the HDMA does not take the bus between the read and the write of a DMA byte. With
   the positions of the HDMA of today, no test can reach that case.
 - Operation on a real board.
-- The video output on a monitor.
+- The video output on a monitor, and the picture of the board on a screen.
+- The values of the PLL, the cell `ODDRX1F`, and the pins of the connector on a board. The
+  simulation uses models of the two cells (`tb/ecp5_models.v`).
 - The synchronizers and the Gray code between the two clocks of the video output. The simulation has
   no delays: it cannot find a missing register between the clocks.
 - No picture was compared with a real console. Three pictures of one game were compared with one

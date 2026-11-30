@@ -18,7 +18,11 @@ module snes_plus_top (
   output [14:0] pix_even,
   output [14:0] pix_odd,
   output pix_hires,
-  output [3:0] bright
+  output [3:0] bright,
+  output vid_frame_start,       // one clk pulse: first clk of line 0
+  output vid_field,
+  output vid_interlace,
+  output vid_overscan
 );
   wire [23:0] bus_addr;
   wire bus_rd, bus_wr;
@@ -46,7 +50,9 @@ module snes_plus_top (
     .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ppu), .hit(hit_ppu), .vblank(vblank),
     .pos_clk(hclk), .pos_line(vcnt), .pos_tick(tick), .pos_hblank(hblank),
     .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even), .pix_odd(pix_odd),
-    .pix_hires(pix_hires), .bright(bright));
+    .pix_hires(pix_hires), .bright(bright),
+    .vid_frame_start(vid_frame_start), .vid_field(vid_field), .vid_interlace(vid_interlace),
+    .vid_overscan(vid_overscan));
   apu_stub u_apu (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_apu), .hit(hit_apu));
   ext_regs u_ext (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ext), .hit(hit_ext), .mode(ext_mode), .speed(ext_speed), .enhanced(ext_enhanced), .accelerated(ext_fast));
 

@@ -50,7 +50,7 @@ Video output on HDMI (DVI signal, no audio). Scaling and line buffer.
 | `mce` (master-clock enable) | 21.47727 MHz NTSC, 21.28137 MHz PAL on average [C] | NCO (phase accumulator) in `clk_sys` | PPU timing, 5A22 timers, HDMA; later F3 CPU wait states |
 | dot | 4 `mce` (6 for two long dots in each line) [C] | `ppu_timing` | pixel rate (256 or 512 pixels per line) |
 | CPU cycle | 6/8/12 `mce` (step S4 of F3) | `c816_core`, `bus_wait` | CPU |
-| `clk_pix` | 25 MHz | oscillator | video timing |
+| `clk_pix` | 25 MHz | PLL, with the edges of `clk_tmds` (step P14) | video timing, DVI code |
 | `clk_tmds` | 125 MHz, DDR (250 Mbit/s) | PLL | TMDS serializer |
 
 Rules:
@@ -534,7 +534,16 @@ Each step closes with a green CI. Each step adds its mutants to the list `PPU_MU
 - Mutants: pointer without synchronizer; field offset of bob inverted; NCO increment for PAL used in NTSC.
 - Depends on: P2. Risk: medium. Agent: standard, N=3.
 
-### P14. DVI output and board top
+### P14. DVI output and board top (the part without a monitor is done)
+- Result: `rtl/video/vid_level.v`, `tmds_enc.v`, `vid_dvi.v`, `rtl/board/pll_video.v`,
+  `hdmi_phy_ecp5.v`, and the new board top. `make video` checks them (`tb/tb_tmds.v`, `tb_dvi.v`,
+  `tb_phy.v`, `tb_board.v`).
+- The 100,000 symbols equal `sim/tmds_ref.py`. The running disparity stays within 8.
+- `make pnr` needs 125 MHz for the bit clock.
+- The system keeps the 25 MHz of the oscillator. The PLL makes only the clocks of the video output.
+- Mutants: 15 (`make video-mutation`). The two of the plan are in the list.
+- Open: the owner sees an image on a monitor.
+- The first plan of this step:
 - Content: `tmds_enc.v` (8b/10b algorithm of the DVI 1.0 specification), `hdmi_phy_ecp5.v` (DDR outputs), board top with PLL. This step joins F1b.
 - Files: `rtl/video/tmds_enc.v`, `rtl/board/hdmi_phy_ecp5.v`, `rtl/board/ulx3s_top.v`, `sim/tmds_ref.py`, `tb/tb_tmds.v`.
 - Done when: 100,000 random symbols equal `sim/tmds_ref.py` (own code). The running disparity stays within ±8 [C]. yosys synthesizes the board top. nextpnr meets 125 MHz when F1b exists. The owner sees an image on a monitor.

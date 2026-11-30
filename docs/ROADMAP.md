@@ -23,13 +23,14 @@ part of F3 about internal cycles, and the first signed extensions of F8. The res
 the owner ([design/cpu-extensions.md](design/cpu-extensions.md)). Phases F1b and F3 are done
 (2026-11-30): the SNES timing and the accelerated mode ([design/snes-timing.md](design/snes-timing.md)).
 The system reaches 25.91 MHz on the chip.
-The video output of step P13 of the PPU plan works in the simulation.
+The video output of steps P13 and P14 of the PPU plan works in the simulation and passes place and
+route. No monitor has shown it.
 
 ## Next steps
 
 1. Owner decisions on the extensions (C7b) and on the PPU plan.
-2. The DVI output and the board top (step P14 of [design/ppu-plan.md](design/ppu-plan.md)). It needs
-   the answer of the owner to question 8 of HANDOFF, and a monitor.
+2. Load the design into the board and look at a monitor (the open part of step P14 of
+   [design/ppu-plan.md](design/ppu-plan.md)). The owner does it.
 3. Real memory (phase F4).
 
 ## To decide: host port

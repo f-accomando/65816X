@@ -5,9 +5,10 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 
 ## Open work
 
-- **CI duration**: the target is a run of 8 minutes or less. A run after step S2 of phase F3 took
-  20 min 44 s. The longest job was `cpu`, with 1239 s ([VERIFICATION.md](../VERIFICATION.md),
-  section 5). The run has 20 jobs, the limit of GitHub. Move work from the long jobs to shorter jobs.
+- **CI duration**: the target is a run of 8 minutes or less. The run of `main` after step P13 took
+  about 16 minutes (run 46388241277). The longest jobs were `cpu` (955 s), a job of `ppu-mutation`
+  (802 s), and `unit` (761 s). The run has 20 jobs, the limit of GitHub. Move work from the long jobs
+  to shorter jobs.
 - **CI**: GitHub warns that `actions/checkout@v4` and `actions/upload-artifact@v4` use Node.js 20,
   which is deprecated. Move to versions that use Node.js 24.
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52
@@ -24,9 +25,11 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **SNES timing**: check on a chip the points with one source or none
   ([snes-timing.md](../design/snes-timing.md), section 1). They are the refresh and its effect on a
   DMA, the times of the DMA, and the write in emulation mode. `$5F02` has no effect yet (F8).
-- **Video output**: connect `rtl/video/` to the board top and add the DVI encoder (P14). Scale the
-  colour by the brightness there. Check the totals of 794 x 524 and 801 x 624 on a monitor. Check the
-  crossings between the two clocks with the timing report of nextpnr.
+- **Video output**: the owner loads the design and looks at a monitor (last part of P14). Check there
+  the totals of 794 x 524, the PLL values, and the brightness. The crossings between the clocks have
+  no timing constraint: check them in the report of nextpnr and on the board.
+- **Board**: write the steps to load the design (`ecppack`, `openFPGALoader` or `fujprog`). The tools
+  are not part of the project yet.
 - **PPU**: the owner answered Q1 of the PPU plan. Q2-Q10 are open.
 - **HDMA**: check on a chip the times of step S7 of [snes-timing.md](../design/snes-timing.md) and
   the rules with one source ([ppu-plan.md](../design/ppu-plan.md), section 1.5).

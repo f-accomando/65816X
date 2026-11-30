@@ -29,6 +29,11 @@ module ppu_top (
   output [14:0] pix_odd,
   output pix_hires,
   output [3:0] bright,
+  // for a video output: the frames of the picture
+  output vid_frame_start,   // one clk pulse: first clk of line 0
+  output vid_field,
+  output vid_interlace,
+  output vid_overscan,
   output [3:0] dbg_layer,
   output [2:0] dbg_sub
 );
@@ -46,6 +51,10 @@ module ppu_top (
   assign pos_line = vcnt;
   assign pos_tick = tick;
   assign pos_hblank = hblank;
+  assign vid_frame_start = frame_start;
+  assign vid_field = field;
+  assign vid_interlace = interlace;
+  assign vid_overscan = overscan;
 
   ppu_timing u_timing (
     .clk(clk), .rst(rst), .mce(mce), .pal(pal), .interlace(interlace), .overscan(overscan),

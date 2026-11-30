@@ -62,7 +62,7 @@ unit: ppu-unit rom.hex
 	$(VVP) -n build/tb_wram.vvp
 	$(IVERILOG) -g2012 -s tb_c816_ext -o build/tb_c816_ext.vvp rtl/cpu/c816_ext.v tb/tb_c816_ext.v
 	$(VVP) -n build/tb_c816_ext.vvp
-	$(IVERILOG) -g2012 -s tb_nco -o build/tb_nco.vvp $(BOARD) $(RTL) tb/tb_nco.v
+	$(IVERILOG) -g2012 -s tb_nco -o build/tb_nco.vvp $(BOARD) $(RTL) tb/ecp5_models.v tb/tb_nco.v
 	$(VVP) -n build/tb_nco.vvp
 
 # Unit tests of the PPU (needs iverilog): the timing against the description in its bench, and
@@ -166,12 +166,13 @@ cpu-timing: build/cpu_timing_vectors.txt
 dma: rom.hex
 	$(PY) sim/dma_time.py
 
-# The video output behind the timing of the SNES, with two clocks (needs iverilog)
-video:
+# The video output: the picture behind the timing of the SNES, the DVI signals, and the pins of the
+# board top (needs iverilog)
+video: rom.hex
 	$(PY) sim/video_run.py
 
 # Faults in the video output: "make video" must find each one
-video-mutation:
+video-mutation: rom.hex
 	$(PY) sim/mutation_check.py --video
 
 # Faults in the DMA times: "make dma" must find each one

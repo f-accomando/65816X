@@ -211,15 +211,20 @@ and pseudo high resolution (bit 3). The sources of the values are in [design/ppu
 
 ## Video output
 
-`rtl/video/` makes a 640 x 480 picture from the pixel stream of the PPU. It is not yet part of the
-board top: step P14 of [design/ppu-plan.md](design/ppu-plan.md) adds the encoder and the pins. The
-pixel clock is 25 MHz.
+`rtl/video/` makes a 640 x 480 picture from the pixel stream of the PPU and codes it as DVI signals.
+The board top sends them to the HDMI connector. The pixel clock is 25 MHz, and the bit clock
+125 MHz. Nothing was tried on a monitor.
 
 | Module | Function |
 |---|---|
 | `vid_linebuf.v` | a ring of 8 lines of 512 pixels in block memory, with one clock for each side; a word holds the brightness and the colour |
 | `vid_timing.v` | the counters, the sync signals, and the lock to the frames of the SNES |
 | `vid_top.v` | writes the two halves of each dot, reads the ring, and moves the signals between the clocks |
+| `vid_level.v` | one colour of 5 bits at a brightness gives 8 bits: round(colour x brightness x 255 / 465), in 2 clocks |
+| `tmds_enc.v` | the TMDS code of the DVI 1.0 specification for one lane, in 2 clocks |
+| `vid_dvi.v` | the three symbols of a pixel; blue carries `hsync` and `vsync` outside the picture |
+| `rtl/board/pll_video.v` | the PLL: 625 MHz, divided to 125 MHz and 25 MHz with edges at the same time |
+| `rtl/board/hdmi_phy_ecp5.v` | 4 lanes of 10 bits for each pixel, 2 bits in each bit clock, with `ODDRX1F`; the fourth lane is the clock |
 
 | Item | NTSC | PAL |
 |---|---|---|
@@ -239,9 +244,9 @@ pixel clock is 25 MHz.
   passes two registers. The video standard `pal` is an input of the pixel side.
 - The flag `late` sets when the screen starts a line that the SNES did not complete. The flag `lost`
   sets when the SNES writes into a line that the screen shows. Only a reset clears them.
-- The output gives the colour of 15 bits and the brightness. Step P14 scales the colour.
-- Synthesis of `vid_top` alone (yosys 0.52): 190 LUT4, 62 carry cells, 136 flip-flops, and
-  5 `DP16KD`. It has no latch. `make synth` does not include it yet.
+- The brightness formula is a choice: no document gives it. `sim/ppu_cmp.py` uses the same one.
+- The DVI symbols come 4 pixel clocks after the pixel. The serializer finds the pixel clock through
+  a bit that changes each pixel clock, and two registers.
 
 ## PPU registers
 
@@ -311,10 +316,26 @@ and the colour math.
 
 ## Board
 
-`rtl/board/ulx3s_top.v` holds the system on the ULX3S, for place and route. It runs on the 25 MHz
-oscillator, and its `mclk_nco` gives the video part 21.47727 MHz. It shows a mix of the pixels on
-the LEDs, so that synthesis keeps the picture path. It
-has no video output. `rtl/board.f` lists the board sources, and `syn/ulx3s.lpf` gives the pins.
+`rtl/board/ulx3s_top.v` holds the system on the ULX3S. The system runs on the 25 MHz oscillator, and
+its `mclk_nco` gives the video part 21.47727 MHz. The picture goes to the HDMI connector through
+`rtl/video/` (see "Video output"). The cartridge is the ROM in block memory: the board has no loader,
+no controllers, and no use of its SDRAM. Nothing was tried on a board.
+
+| LED | Meaning |
+|---|---|
+| 7 | an unknown instruction |
+| 6 | the vertical blank |
+| 5 | a line of the picture was shown before the console drew it |
+| 4 | the console wrote into a line that the screen showed |
+| 3 | the video output follows the frames of the console |
+| 2 | the PLL is locked |
+| 1-0 | a mix of the processor registers |
+
+Synthesis of the board top (yosys 0.52): 11,345 equivalent LUT4, 3,247 flip-flops, 135 `DP16KD`,
+3 multipliers, 4 `ODDRX1F`, and 1 `EHXPLLL`.
+
+`rtl/board.f` lists the board sources, and `syn/ulx3s.lpf` gives the pins. `tb/ecp5_models.v` holds
+models of `EHXPLLL` and `ODDRX1F` for the simulation.
 
 ## Run a ROM in the simulation
 

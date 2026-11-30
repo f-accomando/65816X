@@ -62,7 +62,8 @@ module tb_nco;
   reg button = 1'b0;
   wire [7:0] led;
   wire gpio0;
-  ulx3s_top board (.clk_25mhz(clk), .btn1(button), .led(led), .wifi_gpio0(gpio0));
+  wire [3:0] pins;                       // the picture: tb_board.v checks it
+  ulx3s_top board (.clk_25mhz(clk), .btn1(button), .led(led), .gpdi_dp(pins), .wifi_gpio0(gpio0));
   integer board_pulses = 0, moves = 0, m, in_cycle = 0, cpu_cycles = 0;
   reg [10:0] was;                         // the counter one clk before
   real expected;

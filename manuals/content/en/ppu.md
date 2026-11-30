@@ -32,7 +32,8 @@ footer: 65816X PPU manual
 | Mosaic, backgrounds | works |
 | Overscan, interlace, 512 pixels in the other modes | works in the simulator |
 | Video output, 640 x 480 picture | works in the simulator |
-| Video output on a screen (HDMI connector) | **[to be developed]** |
+| Signals of the HDMI connector (DVI) | work in the simulator |
+| Picture seen on a screen | **[to be developed]** |
 | Enhanced 3D video (PPU+) | **[to be developed]** |
 
 ## Specifications
@@ -471,7 +472,7 @@ Some bits that no register drives keep the last value that the chip put on the b
 
 - The video part sends one pixel for each visible dot. In modes 5 and 6 the pixel has two colours: the left one and the right one.
 - A register write during a dot acts from the next dot. The background registers are read while the tiles are fetched: change them in the horizontal blank or the vertical blank.
-- The pixel carries the colour and the brightness. The screen connector will scale the colour **[to be developed]**.
+- The pixel carries the colour and the brightness. The video output scales the colour (see "Video output").
 - The test pictures scale a colour by brightness / 15. No document gives the formula.
 
 ![The brightness from 0 to 15, from the top to the bottom. The black band is a black screen.](shots/65816x-backdrop.png)
@@ -964,7 +965,7 @@ fill:   LDA #$01
 
 # Video output
 
-The video output changes the picture of the SNES into a picture of 640 x 480 pixels for a screen. It works in the simulator. The connector of the screen is **[to be developed]**.
+The video output changes the picture of the SNES into a picture of 640 x 480 pixels. The board sends it as DVI signals to the HDMI connector. It works in the simulator. Nobody has seen it on a screen yet.
 
 | Item | NTSC | PAL |
 |---|---|---|
@@ -972,6 +973,8 @@ The video output changes the picture of the SNES into a picture of 640 x 480 pix
 | Clocks in a line | 794 | 801 |
 | Lines in a frame | 524 | 624 |
 | Frames in a second | 60.09 | 50.02 |
+
+The board uses NTSC. Each colour of the screen has 8 bits: the colour of 5 bits times the brightness of `$2100`, rounded. No document gives the formula of the console.
 
 - Each pixel of the SNES is 2 pixels wide and 2 lines high. In modes 5 and 6 each half dot is 1 pixel wide.
 - The picture is 512 x 448, in the middle of the screen. With overscan it is 512 x 478.
@@ -987,7 +990,7 @@ All these parts are **[to be developed]**.
 
 | Step | Content |
 |---|---|
-| P14 | screen connector and brightness of the output |
+| P14 | a test on a screen |
 | P16 | fine corrections |
 
 # Enhanced video
@@ -1011,7 +1014,7 @@ The enhanced video acts only in extended mode. It is **[to be developed]** and a
 |---|---|
 | `make ppu` | 373 test pictures against a reference model; pictures in `build/ppu/` |
 | `make ppu-sys` | one picture of the full system against the model; in `build/ppu-sys/` |
-| `make video` | the 640 x 480 picture of the video output, with a test source |
+| `make video` | the video output: the 640 x 480 picture, the DVI signals, and the pins of the board |
 | `make ppu-unit` | the timing, and 30,000 random register accesses against the model |
 | `make ppu-mutation` | that these tests find faults that a script puts into the design |
 | `make synth-ppu` | the FPGA resources of the video part |

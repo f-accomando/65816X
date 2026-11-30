@@ -13,6 +13,17 @@ IOBUF PORT "btn1" PULLMODE=DOWN IO_TYPE=LVCMOS33;
 LOCATE COMP "wifi_gpio0" SITE "L2";
 IOBUF PORT "wifi_gpio0" PULLMODE=UP IO_TYPE=LVCMOS33 DRIVE=4;
 
+# The HDMI connector: blue, green, red, and clock. Each pair is one differential output; the tool
+# gives the other wire of the pair its pin (B16, C14, A13, B18).
+LOCATE COMP "gpdi_dp[0]" SITE "A16";
+LOCATE COMP "gpdi_dp[1]" SITE "A14";
+LOCATE COMP "gpdi_dp[2]" SITE "A12";
+LOCATE COMP "gpdi_dp[3]" SITE "A17";
+IOBUF PORT "gpdi_dp[0]" IO_TYPE=LVCMOS33D DRIVE=4;
+IOBUF PORT "gpdi_dp[1]" IO_TYPE=LVCMOS33D DRIVE=4;
+IOBUF PORT "gpdi_dp[2]" IO_TYPE=LVCMOS33D DRIVE=4;
+IOBUF PORT "gpdi_dp[3]" IO_TYPE=LVCMOS33D DRIVE=4;
+
 LOCATE COMP "led[0]" SITE "B2";
 LOCATE COMP "led[1]" SITE "C2";
 LOCATE COMP "led[2]" SITE "C1";

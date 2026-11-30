@@ -1,30 +1,30 @@
 {
  "65816x": {
-  "content": "30d4e9649dfb",
+  "content": "319202fcd97f",
   "sources": {
-   "Makefile": "f0e28f5196d0",
+   "Makefile": "02850d35e0b4",
    "README.md": "ea237eea2ba1",
-   "docs/ARCHITECTURE.md": "8ec64e68587b",
-   "docs/ROADMAP.md": "ceff5b16c0b2",
+   "docs/ARCHITECTURE.md": "b8a942ae0bd1",
+   "docs/ROADMAP.md": "92ddb06eb128",
    "docs/VARIANTS.md": "a50505dcb4fc",
-   "docs/VERIFICATION.md": "332658589372",
+   "docs/VERIFICATION.md": "050e4a420eb2",
    "docs/progress/cpu.md": "9678719de7a3",
-   "docs/progress/system.md": "9ad2192d0cc8",
+   "docs/progress/system.md": "31fd0f4c917d",
    "manuals/themes/paper.toml": "a338e8ca8a85",
    "manuals/tools/mkmanual.py": "750011865c3c",
-   "rtl": "1ea6a9034a6b",
+   "rtl": "88825bdc3219",
    "sim/asm.py": "5dc67c78ffe0"
   }
  },
  "ppu": {
-  "content": "a4bc64ffd798",
+  "content": "69df9d844d3a",
   "sources": {
-   "docs/ARCHITECTURE.md": "8ec64e68587b",
-   "docs/VERIFICATION.md": "332658589372",
-   "docs/design/ppu-plan.md": "01f910f3d2a9",
+   "docs/ARCHITECTURE.md": "b8a942ae0bd1",
+   "docs/VERIFICATION.md": "050e4a420eb2",
+   "docs/design/ppu-plan.md": "62a203198fab",
    "manuals/themes/paper.toml": "a338e8ca8a85",
    "manuals/tools/mkmanual.py": "750011865c3c",
-   "rtl/ppu": "18c2030db21c",
+   "rtl/ppu": "11084e929d21",
    "sim/ppu_ref.py": "5d375c641bb4",
    "sim/ppu_scenes.py": "835a45270312",
    "tests/ppu": "31c1673ead5a"

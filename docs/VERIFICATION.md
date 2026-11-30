@@ -17,6 +17,8 @@
 | `make cpu-int` | interrupts: directed tests of the core (`tb/tb_cpu_int.v`), of the timer alone (`tb/tb_timer.v`), of the system NMI (`tb/tb_snes_nmi.v`), and of the timer IRQ (`tb/tb_snes_irq.v`) | iverilog |
 | `make cpu-mutation` | inserts faults in the core, the interrupts, and the master clock enable; fails if the tests miss even one | iverilog |
 | `make bus-mutation` | inserts faults in the bus unit; fails if `make cpu-timing` misses even one | iverilog |
+| `make dma` | the stops of the processor for the DMA on the full system against `sim/dma_time.py`, with two patterns of `mce` | iverilog |
+| `make dma-mutation` | inserts faults in the DMA times; fails if `make dma` misses even one | iverilog |
 | `make ppu-unit` | video timing against a second description in `tb/tb_ppu_timing.v`: NTSC and PAL, interlace, overscan, 3 patterns of `mce`. Then 30,000 random register accesses against `sim/ppu_ref.py` (`sim/ppu_regs_run.py`, 3 fixed seeds). Part of `make unit` | iverilog |
 | `make ppu` | scenes of `tests/ppu/` and background scenes of `sim/ppu_bgscenes.py` (made in `build/ppu/gen/`): the PPU against the reference model `sim/ppu_ref.py`, pixel by pixel, in parallel; pictures in `build/ppu/` | iverilog |
 | `make ppu-update` | same as above, and writes the CRC lists of the scenes from the model | iverilog |
@@ -32,7 +34,7 @@
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
 | `make tables` | writes the generated tables of the new CPU core | Python 3 |
 | `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt` | Python 3 |
-| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
+| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
 
 Keep `sim/vsim.py` while the RTL needs no parameters, `generate`, or `function`.
 Do not shape the RTL for the mini simulator: the design would get worse.
@@ -105,7 +107,7 @@ Its jobs run at the same time.
 |---|---|---|
 | `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `ppu-sys`, `hdma-mutation` (part 1 of 2), `manual-check`, `synth` | `demo-picture`, `system-picture`, `manual`, `sintesi` |
 | `cpu` | `cpu`, `cpu-int`, `cpu-mutation`, `pnr` | `pagella-cpu`, `place-and-route` |
-| `unit` | `unit`, `cpu-timing`, `bus-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
+| `unit` | `unit`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
 | `ppu` (4 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-3` |
 | `ppu-mutation` (13 jobs) | `ppu-mutation`, one part in each job | none |
 
@@ -164,8 +166,8 @@ Older results are in the git history of this file.
 
 | Check | Result |
 |---|---|
-| `make test` | 106/106, and each processor cycle has its length; the program ends after 6,039 clocks (91 s) |
-| `make mutation` | 25 of 25 faults found, with Icarus Verilog (5 s) |
+| `make test` | 106/106, and each processor cycle has its length; the program ends after 6,081 clocks (96 s) |
+| `make mutation` | 24 of 24 faults found, with Icarus Verilog (7 s) |
 | `make iverilog` | 106/106; 0 of 1,161 processor cycles with a wrong length |
 | `make unit` | 0 differences: 28,123 accesses to the WRAM port and 20,000 operations of the `WDM` unit; the video timing passes; the PPU registers: 0 differences in 30,000 accesses; the master clock enable passes: 17,182 pulses in 20,000 clocks of the board |
 | `make cpu` | 256 of 256 opcodes; 102,400 of 102,400 vectors |
@@ -174,16 +176,18 @@ Older results are in the git history of this file.
 | `make ppu` | 373 scenes (5 of the backdrop; backgrounds: 22 directed and 70 random; sprites: 20 directed and 30 random; windows and colour math: 17 directed and 60 random; mosaic: 10 directed and 20 random; mode 7: 21 directed and 50 random; screen settings: 18 directed and 30 random), 0 differences of pixels and sprite flags; 2 scenes also with 2 other patterns of `mce` |
 | `make cpu-timing` | 0 wrong lengths: 245,760 cycles of the bus unit alone, and 154,845 cycles of the core on 10,240 vectors in 3 modes |
 | `make bus-mutation` | 16 of 16 faults found |
+| `make dma` | 60 stops equal the model, with both patterns of `mce` (24 s) |
+| `make dma-mutation` | 9 of 9 faults found (54 s) |
 | `make ppu-mutation` | 115 faults; the CI finds all of them (run 46342336907) |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 2 of 2 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
-| `make pnr` | in the CI only (run 46355748891, after step S4): 24.69 MHz, below the 25 MHz of the board (20.84 MHz before step S1). 15,754 of 83,640 `TRELLIS_COMB` (19%), 2,882 flip-flops, 130 `DP16KD`, 3 multipliers |
+| `make pnr` | in the CI only (run 46358927863, after step S5): 24.98 MHz, below the 25 MHz of the board (20.84 MHz before step S1). 15,841 of 83,640 `TRELLIS_COMB` (19%), 2,884 flip-flops, 130 `DP16KD`, 3 multipliers |
 | `make hdma` | 23 examples of the reference model pass; 11 programs on the system give equal HDMA writes and registers, and one gives the same picture |
 | `make hdma-mutation` | 23 of 23 faults found (299 s) |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 (`make synth`) | 10084 (12% of the 85F) |
+| equivalent LUT4 (`make synth`) | 10291 (12% of the 85F) |
 | `DP16KD` | 130 (62% of the 85F); yosys puts the decode table in one block |
 | `MULT18X18D` | 3 |
 | `TRELLIS_FF` | 2786 |
@@ -358,6 +362,9 @@ After step S4 (run 46355748891) the frequency is 24.69 MHz: 15,754 `TRELLIS_COMB
 flip-flops. The slowest path takes 40.5 ns. It starts at the decode table of the processor in block
 memory and goes through the arithmetic of the written byte. It ends at the data input of the work RAM.
 The run took 11 min 59 s; the job `cpu` took 682 s.
+
+After step S5 (run 46358927863) the frequency is 24.98 MHz: 15,841 `TRELLIS_COMB` and 2,884
+flip-flops. The run took 12 min 2 s.
 
 ## 6. Not verified
 

@@ -31,9 +31,13 @@
   // in SNES mode, each refresh comes from the clk before, in the refresh stop of the processor
   reg sdram_window = 1'b0;
   always @(posedge clk) sdram_window <= dut.u_cpu.ref_window;
+  // a refresh that the controller sends in the last clk of the accelerated mode comes to the pins
+  // after the change of the mode: it is a refresh of the accelerated mode
+  reg sdram_was_fast = 1'b0;
+  always @(posedge clk) sdram_was_fast <= dut.ext_fast;
   always @(negedge clk)
-    if (dut.rst === 1'b0 && dut.ext_fast === 1'b0 && {sd_csn, sd_rasn, sd_casn, sd_wen} === 4'b0001
-        && !sdram_window) begin
+    if (dut.rst === 1'b0 && dut.ext_fast === 1'b0 && sdram_was_fast !== 1'b1
+        && {sd_csn, sd_rasn, sd_casn, sd_wen} === 4'b0001 && !sdram_window) begin
       $display("FAIL: a refresh of the SDRAM outside the refresh stop at %0t", $time);
       $fatal(1);
     end

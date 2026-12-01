@@ -11,7 +11,7 @@ import os, sys, collections, itertools, shutil, subprocess
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import boot_run, demo_check, dma_time, gen_boot_rom, hdma_run, ppu_regs_run, ppu_run, run_tests, snes_speed, video_run
+import bench_rom, bench_run, boot_run, demo_check, dma_time, gen_boot_rom, hdma_run, ppu_regs_run, ppu_run, run_tests, snes_speed, video_run
 
 # (modulo, testo originale, testo guasto, descrizione)
 MUTANTS = [
@@ -1073,6 +1073,81 @@ def run_boot():
     return 1 if missed else 0
 
 
+# faults that the short benchmark must find (make bench-mutation). They change the program of the
+# benchmark, tests/bench.asm. The first word names the run of sim/bench_run.py that finds the fault.
+BENCH_MUTANTS = [
+    ('timed', "STA $5F01           ; 0 SNES", "STZ $5F01           ; 0 SNES", "the speed is never changed"),
+    ('timed', "WDM $02", "NOP\n        NOP", "the WDM division does not run"),
+    ('timed', "divide: STZ rest\n        LDY #$0020", "divide: STZ rest\n        LDY #$001F",
+     "the division loses a bit"),
+    ('timed', "CMP cfg_frames", "CMP #$0001", "a measurement ends after one picture"),
+    ('timed', "LDA #$FF\n        STA $420C", "LDA #$00\n        STA $420C", "the HDMA stays off"),
+    ('timed', "p_fast: LDA #$01", "p_fast: LDA #$00", "the fast ROM stays off"),
+    ('timed', "LDX #$003C          ; 60", "LDX #$0032          ; 60", "a NTSC machine counts 50 pictures"),
+    ('plain', "LDA found\n        BNE run", "LDA found\n        BRA run",
+     "a SNES runs the columns of the 65816X"),
+    ('score', "BEQ s_second", "BRA s_second", "the score takes a value of one picture as one of a second"),
+    ('score', "BNE s_read", "BRA s_read", "the extended score reads the wrong results"),
+    ('score', "s_compute: REP #$20\n        STZ sum\n", "s_compute: REP #$20\n",
+     "the sum of the times goes on to the next column"),
+    ('score', "ROR value\n        BRA scale", "BRA scale", "only one side of the division is halved"),
+]
+# the timed rows and the columns that a fault needs (a short run)
+BENCH_SETTINGS = {
+    "the speed is never changed": (0x001, 3),
+    "the WDM division does not run": (0x100, 4),
+    "the division loses a bit": (0x001, 1),
+    "a measurement ends after one picture": (0x001, 1),
+    "the HDMA stays off": (0x401, 1),
+    "the fast ROM stays off": (0x005, 1),
+    "a NTSC machine counts 50 pictures": (0x001, 1),
+    "a SNES runs the columns of the 65816X": (0x001, 7),
+}
+
+
+def run_benchmark():
+    text = bench_rom.source()
+    work = os.path.join(run_tests.ROOT, 'build', 'mut', 'bench')
+    for run, old, new, what in BENCH_MUTANTS:
+        if old not in text:
+            raise SystemExit("pattern not found for the fault: " + what)
+    sources = run_tests.sdram_sources()
+
+    def problems(run, folder, changed=None, what=None):
+        rows, columns = BENCH_SETTINGS.get(what, (bench_run.ALL, 7))
+        result = bench_run.run(run, folder, 2, text=changed, sources=sources, rows=rows, columns=columns)
+        if run == 'timed':
+            return bench_run.check_timed(result, 2, rows, columns)
+        if run == 'plain':
+            return bench_run.check_plain(result, 2, rows=rows, columns=columns)
+        return bench_run.check_computed(result)
+
+    def fails(item):
+        n, (run, old, new, what) = item
+        try:
+            return bool(problems(run, os.path.join(work, '%02d' % n), text.replace(old, new, 1), what))
+        except (subprocess.TimeoutExpired, ValueError, IndexError, KeyError):
+            return True
+
+    # each run without a fault, with the settings of one of its faults
+    def clean_run(item):
+        n, what = item
+        run = next((m[0] for m in BENCH_MUTANTS if m[3] == what), 'score')
+        return problems(run, os.path.join(work, 'clean%d' % n), what=what)
+
+    names = ("the HDMA stays off", "the speed is never changed", "a SNES runs the columns of the 65816X", None)
+    for clean in in_parallel(ThreadPoolExecutor, clean_run, list(enumerate(names))):
+        if clean:
+            print("ERROR: the benchmark fails without any fault: " + clean[0])
+            return 1
+    missed = 0
+    for m, found in zip(BENCH_MUTANTS, in_parallel(ThreadPoolExecutor, fails, list(enumerate(BENCH_MUTANTS)))):
+        missed += not found
+        print("%-8s %s" % ('FOUND' if found else 'MISSED', m[3]), flush=True)
+    print("bench: %d faults of %d missed" % (missed, len(BENCH_MUTANTS)))
+    return 1 if missed else 0
+
+
 def run_system_sdram():
     root = run_tests.ROOT
     work = os.path.join(root, 'build', 'mut', 'sys')
@@ -1385,6 +1460,8 @@ if __name__ == '__main__':
                                               'rtl/sdram_ctrl.v', 'tb/sdram_model.v'], HOST_MUTANTS))
     if sys.argv[1:] == ['--boot']:
         sys.exit(run_boot())
+    if sys.argv[1:] == ['--bench']:
+        sys.exit(run_benchmark())
     if sys.argv[1:] == ['--demo']:
         sys.exit(run_demo())
     if sys.argv[1:]:                           # do not run another list than the one asked for

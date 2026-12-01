@@ -188,17 +188,72 @@ Loop of `tb/tb_speed.v`, passes in one picture:
 
 ## 7. Benchmark of one minute
 
-Planned after phase F4: [progress/system.md](progress/system.md). Not built.
+The program is `tests/bench.asm`; `sim/bench_rom.py` makes the ROM (`make bench-rom`). It reads
+`$5F00` to find the 65816X, and needs no controller. Each measurement takes 170 pictures: a run takes
+about 1 minute on the 65816X and about 30 s on a SNES (C). Its table has the columns SNES, FAST
+(accelerated mode), and EXT (extended mode).
 
-| Test | SNES mode | Accelerated | Extended | Kind of value |
-|---|---|---|---|---|
-| Loop in RAM | | | | passes in each second |
-| Loop in ROM | | | | passes in each second |
-| 16-bit copy | | | | KB in each second |
-| Multiply and divide, 5A22 | | | not for `WDM` | operations in each second |
-| Multiply and divide, `WDM` | not supported | not supported | | operations in each second |
-| DMA | | | | bytes in each picture |
-| HDMA | | | | effects on a line |
-| Sprites in a line | | | | count and flags |
-| Mode 7 | | | | changes of the matrix in a picture |
-| Enhanced video | not supported | not supported | not supported | - |
+Method:
+
+- A measurement repeats one unit of work until its pictures end. The value is the work in each second.
+- DMA and Mode 7 give the work of one picture.
+- The sprite rows search the largest count in a line that sets no flag of `$213E`.
+- The enhanced video does not exist: its line says "not supported".
+
+### Results
+
+Simulation of 2026-12-01 (`make bench-measure`: 30 pictures for each measurement). All values are M.
+Nothing was measured on a board or on a SNES.
+
+| Row | Unit | SNES | Accelerated | Extended | Accelerated / SNES |
+|---|---|---|---|---|---|
+| Loop in RAM | passes each second | 155,648 | 470,528 | - | 3.02 |
+| Loop in ROM | passes each second | 155,648 | 467,968 | - | 3.01 |
+| Loop in the fast ROM | passes each second | 188,672 | - | - | - |
+| 16-bit copy | KB each second | 283 | 838 | - | 2.96 |
+| Block move (`MVN`) | KB each second | 382 | 1,125 | - | 2.95 |
+| Multiply, 5A22 (8 x 8) | each second | 66,048 | 125,696 | - | 1.90 |
+| Divide, 5A22 (16 / 8) | each second | 53,056 | 100,352 | - | 1.89 |
+| Multiply, `WDM` (16 x 16) | each second | - | - | 299,008 | 4.53 against the 5A22 on a SNES |
+| Divide, `WDM` (16 / 16) | each second | - | - | 233,408 | 4.40 against the 5A22 on a SNES |
+| DMA | bytes each picture | 39,424 | 42,325 | - | 1.07 |
+| Loop with 8 HDMA channels | passes each second | 140,800 | 427,008 | - | 3.03 |
+| Mode 7 matrix changes | each picture | 1,031 | 1,780 | - | 1.73 |
+| Sprites in a line / tiles in a line | count | 32 / 34 | - | - | - |
+
+- The loops and copies run 3 times as fast: 3 clocks at 25 MHz take the place of 8 master clocks.
+- DMA gains 7%: it keeps 8 master clocks for each byte, and loses only the refresh and its end wait.
+- Multiply and divide of the 5A22 gain less: the program waits a fixed count of cycles.
+
+### Score, version 1
+
+The score gives one number for each column. A SNES gives 1000.
+
+- score = 1000 x 9 / (sum, over 9 rows, of reference / value)
+- Each term is the time for the same work, with a SNES as 1. A score of 2000 means half the time.
+- The values are work in each second. A value of one picture counts 60 times.
+- The extended column takes multiply and divide from the `WDM` rows, and the accelerated values for
+  the other rows. The extended mode runs at the same speed.
+- Not counted: the loop in the fast ROM, the sprite limits, and the enhanced video.
+
+| Row of the score | Reference (a SNES, each second) |
+|---|---|
+| Loop in RAM | 155,648 |
+| Loop in ROM | 155,648 |
+| 16-bit copy | 283 KB |
+| Block move | 382 KB |
+| Multiply | 66,048 |
+| Divide | 53,056 |
+| DMA | 2,365,440 bytes |
+| Loop with 8 HDMA channels | 140,800 |
+| Mode 7 matrix changes | 61,860 |
+
+The references are the SNES column of the table above. They come from the simulation, not from a SNES.
+A change of a row, of its work, or of a reference gives a new version. Compare only scores of the same
+version. A run of 170 pictures can differ from the table by about 1% (E).
+
+### History of the score
+
+| Date | Step | Version | SNES | Accelerated | Extended | Where |
+|---|---|---|---|---|---|---|
+| 2026-12-01 | first benchmark | 1 | 1000 | 2127 | 2483 | simulation, 30 pictures |

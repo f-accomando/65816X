@@ -40,14 +40,22 @@
 | `make cart-mutation` | inserts faults in the port; fails if `make cart` misses even one | iverilog |
 | `make sdram` | the model of the SDRAM (`tb/sdram_model.v`) against directed sequences (`tb/tb_sdram_model.v`): good ones give no error and the data; each wrong one gives its rule. Then the controller with the model (`tb/tb_sdram.v`): random requests of 1 to 16 words with byte masks, 200,000 for 32 MB (`SDRAM_OPS=<n>`) and 40,000 for 64 MB; each word, its clock, the pins, and the refreshes, free and in the windows of SNES mode. Then the arbiter (`tb/tb_mp_arb.v`) and the memory test of the board (`tb/tb_bist.v`): chips of 32 and 64 MB, and a chip with a changed bit | iverilog |
 | `make sdram-mutation` | inserts faults in the model of the SDRAM, the controller, the arbiter, and the system with the SDRAM; fails if their tests miss even one | iverilog |
+| `make bench-rom` | writes the benchmark ROM (`sim/bench_rom.py`, `tests/bench.asm`) to `build/bench/bench.sfc`, for the board or an emulator | Python 3 |
+| `make bench` | the benchmark ROM on the full system with short measurements (`sim/bench_run.py`, `tb/tb_bench.v`), with the timed rows in 3 parts: the SNES column against the lengths of the cycles, some rows with the extensions hidden, the sprite limits, and the score against a second computation in Python | iverilog |
+| `make bench-measure` | the benchmark with measurements of 30 pictures, one run for each row: values and scores in `build/bench/results.txt`; it takes more than 1 hour on 8 processors; not part of `make check` | iverilog |
+| `make bench-mutation` | inserts faults in the program of the benchmark; fails if `make bench` misses even one | iverilog |
 | `make run ROM=<file>` | one picture of a small LoROM in `build/run/`, for information; not part of `make check` | iverilog |
 | `make manual-check` | the manual matches its sources (see `manuals/README.md`) | Python 3 |
 | `make tables` | writes the generated tables of the new CPU core, and the boot ROM | Python 3 |
 | `make tables-check` | the generated tables match `rtl/cpu/c816_tables.txt`, and `rtl/boot_rom.v` matches `tests/boot.asm` | Python 3 |
-| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `video`, `video-mutation`, `sdram`, `sdram-mutation`, `cart`, `cart-mutation`, `host`, `host-mutation`, `boot`, `boot-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
+| `make check` | `tables-check`, `test`, `mutation`, `iverilog`, `unit`, `cpu`, `cpu-timing`, `bus-mutation`, `dma`, `dma-mutation`, `cpu-int`, `cpu-mutation`, `ppu`, `ppu-mutation`, `hdma`, `hdma-mutation`, `video`, `video-mutation`, `sdram`, `sdram-mutation`, `cart`, `cart-mutation`, `host`, `host-mutation`, `boot`, `boot-mutation`, `bench`, `bench-mutation`, `ppu-sys`, `demo`, `demo-mutation`, `synth`, `pnr`, `manual-check` | iverilog, yosys, nextpnr-ecp5 |
 
 A bench of the system takes the SDRAM pins and the model from `tb/sdram_sim.vh`. A bench of the
 board top takes them from `tb/board_sdram.vh`.
+
+`tb/sdram_sim.vh` fails on a refresh outside the refresh stop in SNES mode. It accepts a refresh that
+the controller sends in the last clock of the accelerated mode. That refresh appears on the pins one
+clock after the change of the mode.
 
 Keep `sim/vsim.py` while the RTL needs no parameters, `generate`, or `function`.
 Do not shape the RTL for the mini simulator: the design would get worse.
@@ -126,6 +134,8 @@ Its jobs run at the same time.
 | `video` | `video`, `video-mutation`, `pnr` | `place-and-route` |
 | `unit` | `unit`, `cpu-timing`, `bus-mutation`, `hdma`, `hdma-mutation` (part 2 of 2) | none |
 | `boot` | `host`, `host-mutation`, `boot`, `boot-mutation` | none |
+| `bench` | `bench` | `benchmark` |
+| `bench-mutation` | `bench-mutation` | none |
 | `ppu` (4 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-3` |
 | `ppu-mutation` (11 jobs) | `ppu-mutation`, one part in each job | none |
 
@@ -200,6 +210,8 @@ Older results are in the git history of this file.
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 3 of 3 faults found |
 | `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
+| `make bench` (2026-12-01) | the short benchmark passes: 32 sprites and 34 tiles in a line, scores 1010, 2135, and 2491 (1,112 s on 4 processors) |
+| `make bench-mutation` (2026-12-01) | 12 of 12 faults found (1,630 s on 4 processors, with other simulations at the same time) |
 | `make cart` | 40,000 reads of the ROM (4,222 from the buffer) and 9,611 other reads pass (9 s) |
 | `make cart-mutation` | 12 of 12 faults found (77 s) |
 | `make boot` | 129 sectors in 1,894,094 clocks, the memory equals the image, the picture is right; red and yellow screens as expected (199 s) |

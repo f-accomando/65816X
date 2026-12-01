@@ -190,6 +190,43 @@ jobs:
       - name: make boot-mutation (faults in the start from a card)
         run: make boot-mutation
 
+  bench:
+    # The benchmark ROM on the full system, with short measurements.
+    name: benchmark
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installa iverilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends iverilog
+      - name: Versioni degli strumenti
+        run: |
+          python3 --version
+          iverilog -V 2>&1 | head -n 1
+      - name: make bench (the benchmark ROM, short measurements)
+        run: make bench
+      - name: Keep the ROM of the benchmark and its picture
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark
+          path: build/bench/bench.sfc
+
+  bench-mutation:
+    # Apart from the job above: each of the two takes a large part of 30 minutes.
+    name: benchmark faults
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installa iverilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends iverilog
+      - name: make bench-mutation (faults in the benchmark)
+        run: make bench-mutation
+
   ppu:
     # The scenes of the PPU, in parts as for the PPU faults (see the job below).
     name: ppu scenes

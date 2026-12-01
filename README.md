@@ -35,6 +35,8 @@ make mutation    # insert faults in the RTL and verify that the tests find each 
 make iverilog    # the same checks with Icarus Verilog
 make unit        # test for each module (WRAM against the reference model)
 make cpu         # test bench of the CPU only: score in build/cpu_score.txt
+make bench-rom   # the benchmark ROM with its score, for a board or an emulator
+make bench       # the benchmark in the simulation, with short measurements
 make cpu-public SST=<folder>   # the same with the public vectors (not in the repository)
 make demo        # a demo ROM on the full system: picture in build/demo/demo.png
 make run ROM=<file.sfc>   # your own LoROM up to 64 KB: picture in build/run/

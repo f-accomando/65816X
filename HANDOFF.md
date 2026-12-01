@@ -245,7 +245,8 @@ Question 3 blocks F8 and F10; question 4 blocks the import of third-party files.
 ## 10. Suggested next step
 
 The work rules are in `CLAUDE.md`, and the open work is in `docs/progress/`. The order of the steps is
-in `docs/ROADMAP.md`. The next one is the benchmark of one minute (`docs/progress/system.md`).
+in `docs/ROADMAP.md`. The next one is the cut of the slowest path (`docs/progress/system.md`). The
+benchmark ROM and its score are in `docs/PERFORMANCE.md`, section 7.
 Criteria for each step:
 - The affected targets pass, and the CI of the branch is green.
 - Each new function has a check and at least one fault in `sim/mutation_check.py`.

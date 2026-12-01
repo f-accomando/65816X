@@ -8,8 +8,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **CI duration**: the target is a run of 8 minutes or less. The run of `main` after step S7 of
   phase F4 took about 21 minutes (run 46500681829). The longest jobs were `unit` (1,228 s), a job of
   `ppu-mutation` (1,042 s), `video` (955 s), and `cpu` (942 s). Step S9 moved `host` and
-  `host-mutation` from `unit` to the job `boot`. The run has 20 jobs, the limit of GitHub. Move work
-  from the long jobs to shorter jobs.
+  `host-mutation` from `unit` to the job `boot`. The run has 22 jobs. GitHub runs at most 20 at the
+  same time, so 2 jobs wait. Move work from the long jobs to shorter jobs, and join short jobs.
 - **CI**: GitHub warns that `actions/checkout@v4` and `actions/upload-artifact@v4` use Node.js 20,
   which is deprecated. Move to versions that use Node.js 24.
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52
@@ -18,6 +18,7 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **PPU logic**: step P8 added about 900 equivalent LUT4 to the PPU alone, far more than its modules
   alone. Find the cause ([VERIFICATION.md](../VERIFICATION.md), section 5).
 - **Assembler**: `sim/asm.py` knows only part of the instructions and addressing modes of the core.
+  The form table in the manual lists what it knows.
 - **Test programs**: try free test ROMs with `make run` (ask the owner before a download). Record
   what stops each one. The loader accepts only LoROM files of up to 64 KB.
 - **Interrupts**: add the exception of the timer at dot 153. Check on a chip the position of the
@@ -29,21 +30,17 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Video output**: the owner loads the design and looks at a monitor (last part of P14). Check there
   the totals of 794 x 524, the PLL values, and the brightness. The crossings between the clocks have
   no timing constraint: check them in the report of nextpnr and on the board.
+- **Refresh and mode changes**: the SDRAM controller starts its refresh count again in each part of
+  SNES mode. A program can change `$5F01` more often than each 7.8 us. If it is also in accelerated
+  mode at each refresh point of a line, it gets no refresh. Keep the count in both modes.
 - **Frequency**: the system reaches 25.30 MHz, 1% above the clock of the board. The slowest path
   goes from the mode register through the processor core to its flags
   ([VERIFICATION.md](../VERIFICATION.md), section 5). Cut it before the next addition of logic.
-- **Benchmark of one minute** (after F4, the owner, 2026-11-30): one ROM of the project that starts by
-  itself, with no controller. It reads `$5F00` to find the 65816X. On a SNES or an emulator it skips
-  the enhanced tests.
-  - It measures loops in RAM and ROM, and 16-bit copies.
-    It measures multiply and divide (5A22 and `WDM`), bytes
-    of DMA in each picture, HDMA, the sprite limits, and Mode 7.
-  - It shows a table on the screen: SNES mode, accelerated mode, and "not supported" for a missing
-    part. Add the enhanced video when it exists.
-  - Run the full minute on the board or on an emulator. The simulation runs a short form.
-  - Write the results in [PERFORMANCE.md](../PERFORMANCE.md), section 7.
-  - Today's reference: the loop of `tb/tb_speed.v` gives 5,256 passes in SNES mode and 11,911 in
-    accelerated mode in one picture.
+- **Benchmark on real machines**: the owner runs the ROM (`make bench-rom`) on the board and, if
+  possible, on a SNES. Compare the SNES columns. Correct the references of the score if they differ,
+  and give the score a new version ([PERFORMANCE.md](../PERFORMANCE.md), section 7).
+- **Benchmark, enhanced video**: add rows when the enhanced video exists. A new row of the score gives
+  a new version.
 - **Monitor test of P14**: build commit `1196666` of `main`. It has the ROM in block memory.
 - **Memory test on the board** (step B1 of [memory.md](../design/memory.md)): the owner loads the
   latest board top and reads the LEDs 2 to 0.

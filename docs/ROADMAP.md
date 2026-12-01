@@ -36,9 +36,7 @@ route. No monitor has shown it.
 2. Load the design into the board and look at a monitor (the open part of step P14 of
    [design/ppu-plan.md](design/ppu-plan.md)). Do the memory tests of phase F4 (steps B1 to B4 of
    [design/memory.md](design/memory.md)). The owner does these tests.
-3. The benchmark of one minute: a ROM of the project. It measures the machine in SNES mode
-   and in the enhanced modes (the owner, 2026-11-30; [progress/system.md](progress/system.md)).
-4. Cut the slowest path before the next addition of logic
+3. Cut the slowest path before the next addition of logic
    ([VERIFICATION.md](VERIFICATION.md), section 5).
 
 Speed, resources, and their history are in [PERFORMANCE.md](PERFORMANCE.md).

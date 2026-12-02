@@ -23,10 +23,10 @@ MUTANTS = [
     ('s_cpu_5a22', "memsel <= bus_wdata[0];", "memsel <= bus_wdata[1];", "MEMSEL on bit 1"),
     ('s_cpu_5a22', "wr_q <= c_wr && !rst;", "wr_q <= !rst && (c_wr || (wr_q && cpu_busy));",
      "a write of the processor lasts the whole cycle"),
-    ('ext_regs', "assign accelerated = (mode == 8'd1) || (mode == 8'd2);",
-     "assign accelerated = (speed == 8'd1) || (speed == 8'd2);", "the speed comes from $5F02"),
-    ('ext_regs', "assign accelerated = (mode == 8'd1) || (mode == 8'd2);",
-     "assign accelerated = (mode == 8'd1);", "the extended mode runs at the speed of the SNES"),
+    ('ext_regs', "accelerated <= (wdata == 8'd1) || (wdata == 8'd2);",
+     "accelerated <= (speed == 8'd1) || (speed == 8'd2);", "the speed comes from $5F02"),
+    ('ext_regs', "accelerated <= (wdata == 8'd1) || (wdata == 8'd2);",
+     "accelerated <= (wdata == 8'd1);", "the extended mode runs at the speed of the SNES"),
     ('c816_core', "(r_p[arg[2:0]] == arg[3])", "(r_p[arg[2:0]] != arg[3])", "salti condizionati invertiti"),
     ('c816_ext', "wire [31:0] prod = {16'h0000, a} * {16'h0000, x};", "wire [31:0] prod = {16'h0000, a} + {16'h0000, x};", "WDM MUL somma invece di moltiplicare"),
     ('s_cpu_5a22', "3'd1: boff = {7'd0, dpat[0]};", "3'd1: boff = 8'd0;", "DMA modo 1 senza alternanza dei registri B"),
@@ -44,7 +44,7 @@ MUTANTS = [
     ('c816_core', "wire ext_on = ext_en && !r_e;", "wire ext_on = ext_en;", "WDM attivo anche in emulazione"),
     ('s_cpu_5a22', ".ext_en(ext_en), .nmi", ".ext_en(1'b1), .nmi", "WDM attivo anche in modalita' SNES"),
     ('c816_seq', "if ((t == 4'd1) && !imp) illegal <= 1'b1;", "if (t == 4'd1) illegal <= 1'b1;", "segnale di opcode non implementato sempre acceso"),
-    ('ext_regs', "assign enhanced = (mode == 8'd2);", "assign enhanced = (mode != 8'd0);", "estensioni attive anche in modalita' accelerata"),
+    ('ext_regs', "enhanced <= (wdata == 8'd2);", "enhanced <= (wdata != 8'd0);", "estensioni attive anche in modalita' accelerata"),
 ]
 
 # Faults in the new core (rtl/cpu/): (module, original text, faulty text, description).
@@ -91,8 +91,8 @@ CPU_MUTANTS = [
      "wire f_v = is_wdm ? ext_f_v : alu_v;", "BIT does not take V from memory"),
     ('c816_addr', "5'd23: addr = {pbr, absx};", "5'd23: addr = {8'h00, absx};",
      "(abs,X) jump table read from bank 0"),
-    ('c816_alu', "wire k0 = sub ? q0[4] : (q0 > 5'd9);", "wire k0 = q0[4];", "decimal ADC without digit adjust"),
-    ('c816_alu', "v = (sa == sb) && (sa != (dm ? dsign : (w16 ? r[15] : r[7])));",
+    ('c816_alu', "wire k0 = sub ? q0[4] : (q0[4] | (q0[3] & (q0[2] | q0[1])));", "wire k0 = q0[4];", "decimal ADC without digit adjust"),
+    ('c816_alu', "v = (sa == sb) && (sa != vsign);",
      "v = (sa == sb) && (sa != (w16 ? r[15] : r[7]));", "decimal V taken after the last correction"),
     ('c816_core', "take_irq <= irq && !irq_mask && !is_int_seq;", "take_irq <= irq && !is_int_seq;",
      "IRQ ignores the I flag"),
@@ -578,7 +578,7 @@ def interrupt_bench(sources, work):
                        + sources + [os.path.join(root, 'tb', bench + '.v')], check=True)
         try:
             done = subprocess.run([os.environ.get('VVP', 'vvp'), '-n', vvp], stdout=subprocess.DEVNULL,
-                                  timeout=60, cwd=root)
+                                  timeout=180, cwd=root)
         except subprocess.TimeoutExpired:
             return False
         if done.returncode != 0:

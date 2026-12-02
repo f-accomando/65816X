@@ -33,9 +33,10 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Refresh and mode changes**: the SDRAM controller starts its refresh count again in each part of
   SNES mode. A program can change `$5F01` more often than each 7.8 us. If it is also in accelerated
   mode at each refresh point of a line, it gets no refresh. Keep the count in both modes.
-- **Frequency**: the system reaches 25.30 MHz, 1% above the clock of the board. The slowest path
-  goes from the mode register through the processor core to its flags
-  ([VERIFICATION.md](../VERIFICATION.md), section 5). Cut it before the next addition of logic.
+- **Frequency**: the system reaches 27.23 MHz (9% above the clock of the board). Registering
+  `enhanced` and `accelerated` in `ext_regs.v`, latching `ext_on_q` in `c816_core.v`, and
+  simplifying BCD carry and `V` in `c816_alu.v` cut the `mode` path. The slowest path now starts
+  at `ir` and goes through `c816_alu.v` to `p` ([VERIFICATION.md](../VERIFICATION.md), section 5).
 - **Benchmark on real machines**: the owner runs the ROM (`make bench-rom`) on the board and, if
   possible, on a SNES. Compare the SNES columns. Correct the references of the score if they differ,
   and give the score a new version ([PERFORMANCE.md](../PERFORMANCE.md), section 7).

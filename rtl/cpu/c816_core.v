@@ -49,7 +49,8 @@ module c816_core (
   );
   wire r_e;
   wire ext_on = ext_en && !r_e;        // the extensions assume the registers of native mode
-  wire [5:0] seq_eff = ((ir == 9'h042) && ext_on) ? seq_wdmx : seq;
+  reg ext_on_q;
+  wire [5:0] seq_eff = ((ir == 9'h042) && ext_on_q) ? seq_wdmx : seq;
 
   // ---- cycle descriptor ----
   wire [3:0] t;
@@ -132,10 +133,10 @@ module c816_core (
   wire is_wdm = (op == 5'd18);
   wire ext_we_a, ext_we_y, ext_f_we, ext_f_n, ext_f_z, ext_fv_we, ext_f_v, ext_busy;
   wire [15:0] ext_a, ext_y;
-  wire ext_go = commit && ext_on && is_wdm;
+  wire ext_go = commit && ext_on_q && is_wdm;
   // WDM DIV and DIVS start the divider when the sub-opcode arrives, then repeat a cycle while it
   // works
-  wire is_div = is_wdm && ext_on && ((dl_by == 8'h02) || (dl_by == 8'h07));
+  wire is_div = is_wdm && ext_on_q && ((dl_by == 8'h02) || (dl_by == 8'h07));
   wire div_start = cyc_end && is_div && (t == 4'd1);
   c816_ext u_ext (
     .clk(clk), .rst(rst), .go(ext_go), .start(div_start), .sub(dl_by), .a(r_a), .x(r_x),
@@ -300,6 +301,7 @@ module c816_core (
   always @(posedge clk) begin
     if (rst) begin
       ir <= 9'h100;
+      ext_on_q <= 1'b0;
       al <= 8'h00;
       ah <= 8'h00;
       ba <= 8'h00;
@@ -313,7 +315,10 @@ module c816_core (
         3'd3: ba <= din;
         3'd4: dl <= din;
         3'd5: dh <= din;
-        3'd6: ir <= take_nmi && fetch_int ? 9'h101 : fetch_int ? 9'h102 : {1'b0, din};
+        3'd6: begin
+          ir <= take_nmi && fetch_int ? 9'h101 : fetch_int ? 9'h102 : {1'b0, din};
+          ext_on_q <= ext_on;
+        end
         3'd7: of <= din;
         default: ;
       endcase

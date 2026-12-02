@@ -223,14 +223,14 @@ Older results are in the git history of this file.
 | `make video` | 11 modes pass; the 5 picture modes check 921,600 to 1,228,800 pixels each; 100,000 DVI symbols, 524,284 pixels at all brightnesses, 4,989 symbols on the pins, and 51,200 pixels on the pins of the board top (229 s) |
 | `make video-mutation` | 27 of 27 faults found (635 s) |
 | `make ppu-sys` | one picture of the full system, 0 pixel differences; 33,824 bytes of DMA; about 40 s |
-| `make pnr` | in the CI only (run 46500681829, step S7 of phase F4): the system 25.30 MHz, the pixel clock 77.27 MHz, the bit clock 240.04 MHz. 18,126 of 83,640 `TRELLIS_COMB` (21%), 3,723 flip-flops, 107 `DP16KD`, 3 multipliers |
+| `make pnr` | 2026-12-02 (nextpnr 0.6, yosys 0.33): the system 27.23 MHz, the pixel clock 66.13 MHz, the bit clock 256.87 MHz. 17,908 of 83,640 `TRELLIS_COMB` (21%), 3,726 flip-flops, 107 `DP16KD`, 3 multipliers |
 | `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
 | `make hdma-mutation` | 31 of 31 faults found (461 s) |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 (`make synth`) | 11300 (14% of the 85F) |
+| equivalent LUT4 (`make synth`) | 14218 (17% of the 85F, Yosys 0.33) |
 | `DP16KD` | 129 (62% of the 85F); the decode table is in logic since step P14 |
 | `MULT18X18D` | 3 |
-| `TRELLIS_FF` | 2999 |
+| `TRELLIS_FF` | 3002 |
 | `TRELLIS_DPR16X4` | 83 |
 
 ### Duration of the fault tests

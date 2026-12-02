@@ -25,7 +25,7 @@ the owner ([design/cpu-extensions.md](design/cpu-extensions.md)). Phases F1b and
 Phase F4 is done in the simulation (2026-11-30). The cartridge ROM is in the SDRAM. A host port and
 a boot ROM load it, from a computer or from an SD card. A read buffer serves the accelerated mode
 ([design/memory.md](design/memory.md)). Its tests on the board are open (steps B1 to B4).
-The system reaches 25.3 MHz on the chip, 1% above the clock of the board.
+The system reaches 27.23 MHz on the chip, 9% above the clock of the board.
 The video output of steps P13 and P14 of the PPU plan works in the simulation and passes place and
 route. No monitor has shown it.
 
@@ -36,8 +36,6 @@ route. No monitor has shown it.
 2. Load the design into the board and look at a monitor (the open part of step P14 of
    [design/ppu-plan.md](design/ppu-plan.md)). Do the memory tests of phase F4 (steps B1 to B4 of
    [design/memory.md](design/memory.md)). The owner does these tests.
-3. Cut the slowest path before the next addition of logic
-   ([VERIFICATION.md](VERIFICATION.md), section 5).
 
 Speed, resources, and their history are in [PERFORMANCE.md](PERFORMANCE.md).
 

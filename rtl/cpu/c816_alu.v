@@ -30,18 +30,19 @@ module c816_alu (
   wire sub = (op == 4'd3);
   wire dm = dec && ((op == 4'd2) || sub);
   wire [4:0] q0 = {1'b0, a[3:0]} + {1'b0, bb[3:0]} + {4'd0, cin};
-  wire k0 = sub ? q0[4] : (q0 > 5'd9);
+  wire k0 = sub ? q0[4] : (q0[4] | (q0[3] & (q0[2] | q0[1])));
   wire [3:0] m0 = sub ? (k0 ? q0[3:0] : q0[3:0] - 4'd6) : (k0 ? q0[3:0] + 4'd6 : q0[3:0]);
   wire [4:0] q1 = {1'b0, a[7:4]} + {1'b0, bb[7:4]} + {4'd0, k0};
-  wire k1 = sub ? q1[4] : (q1 > 5'd9);
+  wire k1 = sub ? q1[4] : (q1[4] | (q1[3] & (q1[2] | q1[1])));
   wire [3:0] m1 = sub ? (k1 ? q1[3:0] : q1[3:0] - 4'd6) : (k1 ? q1[3:0] + 4'd6 : q1[3:0]);
   wire [4:0] q2 = {1'b0, a[11:8]} + {1'b0, bb[11:8]} + {4'd0, k1};
-  wire k2 = sub ? q2[4] : (q2 > 5'd9);
+  wire k2 = sub ? q2[4] : (q2[4] | (q2[3] & (q2[2] | q2[1])));
   wire [3:0] m2 = sub ? (k2 ? q2[3:0] : q2[3:0] - 4'd6) : (k2 ? q2[3:0] + 4'd6 : q2[3:0]);
   wire [4:0] q3 = {1'b0, a[15:12]} + {1'b0, bb[15:12]} + {4'd0, k2};
-  wire k3 = sub ? q3[4] : (q3 > 5'd9);
+  wire k3 = sub ? q3[4] : (q3[4] | (q3[3] & (q3[2] | q3[1])));
   wire [3:0] m3 = sub ? (k3 ? q3[3:0] : q3[3:0] - 4'd6) : (k3 ? q3[3:0] + 4'd6 : q3[3:0]);
   wire dsign = w16 ? q3[3] : q1[3];
+  wire vsign = dm ? dsign : (w16 ? s16[15] : s8[7]);
 
   always @* begin
     r = 16'd0;
@@ -78,6 +79,6 @@ module c816_alu (
     test = ((op == 4'd14) || (op == 4'd15)) ? (a & b) : r;
     z = w16 ? (test == 16'd0) : (test[7:0] == 8'd0);
     // overflow: both inputs have the same sign and the result has the other sign
-    v = (sa == sb) && (sa != (dm ? dsign : (w16 ? r[15] : r[7])));
+    v = (sa == sb) && (sa != vsign);
   end
 endmodule

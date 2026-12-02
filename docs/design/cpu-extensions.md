@@ -9,7 +9,7 @@ owner does not want a 32-bit mode for now. The other rows stay proposals.
 
 ## 1. What exists
 
-`$5F03` gives the version of the extension set. `$02` means sub-opcodes `$01-$09`. It is read-only.
+`$5F03` gives the version of the extension set. `$03` means sub-opcodes `$01-$0B` and `$20-$2F`. It is read-only.
 
 | Sub-opcode | Name | Effect | CPU cycles | Flags |
 |---|---|---|---|---|
@@ -22,6 +22,10 @@ owner does not want a 32-bit mode for now. The other rows stay proposals.
 | `$07` | DIVS | `A = A / X`, `Y` = remainder, signed | 11 | V = 1 if X = 0, or for -32768 / -1 |
 | `$08` | MACS | `ACC32 += A * X`, signed product | 2 | none |
 | `$09` | MACLD | `ACC32 = Y:A` | 2 | none |
+| `$0A` | DOT3 | `ACC32 = Ax*Bx + Ay*By + Az*Bz`, signed (`R0..R3`) | 3-4 | none |
+| `$0B` | CROSS3 | `(R4, R5, R6) = A x B`, `ACC32 = Cz`, signed (`R0..R3`) | 5-6 | none |
+| `$20-$27` | WR0-WR7 | `Rn = Y:A` (32 bits) | 2 | none |
+| `$28-$2F` | RR0-RR7 | `Y:A = Rn` (32 bits) | 2 | none |
 
 Rules of the set:
 

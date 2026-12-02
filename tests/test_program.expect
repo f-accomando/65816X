@@ -95,7 +95,7 @@ wram 0062 3E   # T20 MACLD
 wram 0063 23
 wram 0064 01
 wram 0065 00
-wram 0066 02   # T20 versione estensioni
+wram 0066 03   # T20 versione estensioni
 wram 0067 34   # T21 WDM in emulazione
 wram 0068 55
 wram 0069 55
@@ -104,6 +104,18 @@ wram 006B 33   # T7: il prefetch rende la prima parola due volte
 wram 006C 44
 wram 006D 11   # T22 scrittura in VRAM durante l'immagine
 wram 006E 22
+wram 006F 0E   # T23 DOT3 = 14
+wram 0070 00
+wram 0071 16   # T23 CROSS3 Cx = 22
+wram 0072 00
+wram 0073 18   # T23 CROSS3 Cy = 24
+wram 0074 00
+wram 0075 07   # T23 CROSS3 Cz = 7
+wram 0076 00
+wram 0077 34   # T23 WR7/RR7
+wram 0078 12
+wram 0079 CD
+wram 007A AB
 vram_l 0000 11 # T7 DMA verso VRAM
 vram_h 0000 22
 vram_l 0001 33

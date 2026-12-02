@@ -9,7 +9,7 @@ on:
   pull_request:
 jobs:
   system:
-    name: system, manual, synthesis
+    name: system, cart, manual, synthesis
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -47,6 +47,10 @@ jobs:
         with:
           name: demo-picture
           path: build/demo/demo.png
+      - name: make cart (the cartridge behind the memory port)
+        run: make cart
+      - name: make cart-mutation (faults in the cartridge port)
+        run: make cart-mutation
       - name: make manual-check
         run: make manual-check
       - name: Build the manual (preview)
@@ -68,29 +72,6 @@ jobs:
             build/synth.log
             build/stat.json
           if-no-files-found: ignore
-
-  mem:
-    name: cartridge and sdram
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - name: Installa iverilog
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends iverilog
-      - name: Versioni degli strumenti
-        run: |
-          python3 --version
-          iverilog -V 2>&1 | head -n 1
-      - name: make cart (the cartridge behind the memory port)
-        run: make cart
-      - name: make cart-mutation (faults in the cartridge port)
-        run: make cart-mutation
-      - name: make sdram (the model of the SDRAM)
-        run: make sdram
-      - name: make sdram-mutation (faults in the model of the SDRAM)
-        run: make sdram-mutation
 
   cpu:
     name: cpu, interrupts, dma
@@ -166,7 +147,7 @@ jobs:
           python3 sim/mutation_check.py --nco
 
   video:
-    name: video, place and route
+    name: video, sdram, place and route
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -182,6 +163,10 @@ jobs:
           yosys -V
       - name: make video (the video output)
         run: make video
+      - name: make sdram (the model of the SDRAM)
+        run: make sdram
+      - name: make sdram-mutation (faults in the model of the SDRAM)
+        run: make sdram-mutation
       - name: make pnr (place and route for the ULX3S)
         timeout-minutes: 15
         run: make pnr
@@ -210,7 +195,7 @@ jobs:
         run: make video-mutation
 
   unit:
-    name: unit, timing, hdma
+    name: unit and timing
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -229,11 +214,9 @@ jobs:
         run: make cpu-timing
       - name: make bus-mutation (faults in the cycle lengths)
         run: make bus-mutation
-      - name: make hdma (HDMA on the full system)
-        run: make hdma
 
-  hdma-mut:
-    name: hdma faults
+  hdma:
+    name: hdma and hdma faults
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -246,6 +229,8 @@ jobs:
         run: |
           python3 --version
           iverilog -V 2>&1 | head -n 1
+      - name: make hdma (HDMA on the full system)
+        run: make hdma
       - name: make hdma-mutation (faults in the HDMA)
         run: make hdma-mutation
 
@@ -334,7 +319,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - name: Installa iverilog

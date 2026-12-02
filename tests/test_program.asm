@@ -351,6 +351,39 @@ eqend:  STA $7E0024         ; 77
         REP #$30
         STA $7E0069         ; 55 12: anche la parte alta di A (B) e' intatta
 
+; T23: R0-R7, DOT3, CROSS3
+        REP #$30
+        LDA #$0002
+        LDY #$FFFD          ; A=(2, -3, 4)
+        WDM $20
+        LDA #$0004
+        LDY #$0000
+        WDM $21
+        LDA #$0005
+        LDY #$FFFC          ; B=(5, -4, -2)
+        WDM $22
+        LDA #$FFFE
+        LDY #$0000
+        WDM $23
+        WDM $0A             ; DOT3 = 2*5 + (-3)*(-4) + 4*(-2) = 14 ($000E)
+        WDM $04
+        STA $7E006F
+        WDM $0B             ; CROSS3 = (22, 24, 7) in R4, R5, R6
+        WDM $2C
+        STA $7E0071
+        WDM $2D
+        STA $7E0073
+        WDM $2E
+        STA $7E0075
+        LDA #$1234
+        LDY #$ABCD
+        WDM $27
+        LDA #$0000
+        LDY #$0000
+        WDM $2F
+        STA $7E0077
+        STY $7E0079
+
 ; MEMSEL: with bit 0 of $420D, the ROM of the upper banks takes 6 master clocks. The monitors of
 ; the benches check the length of each cycle, also in accelerated mode above
         SEP #$20

@@ -49,16 +49,24 @@ module tb_c816_ext;
     end
   endtask
 
+  reg [31:0] ref_r [0:7];
+  reg [2:0] ridx;
+  integer ax, ay, az, bx, by, bz, cx, cy, cz, dot;
   initial begin
     seed = 65816;
     fails = 0;
     total = 32'd0;
+    for (k = 0; k < 8; k = k + 1) ref_r[k] = 32'd0;
     repeat (3) @(posedge clk);
     @(negedge clk) rst = 1'b0;
     for (n = 0; n < 20000; n = n + 1) begin
       @(negedge clk);
-      k = {$random(seed)} % 9;
-      sub = k + 1;
+      k = {$random(seed)} % 27;
+      if (k < 9) sub = k + 1;
+      else if (k == 9) sub = 8'h0A;
+      else if (k == 10) sub = 8'h0B;
+      else if (k < 19) sub = 8'h20 + (k - 11);
+      else sub = 8'h28 + (k - 19);
       a = pick($random(seed));
       x = pick($random(seed));
       y = pick($random(seed));
@@ -66,7 +74,7 @@ module tb_c816_ext;
       sa = $signed(a);
       sx = $signed(x);
       sprod = sa * sx;
-      if (sub == 8'h02 || sub == 8'h07) begin
+      if (sub == 8'h02 || sub == 8'h07 || sub == 8'h0A || sub == 8'h0B) begin
         start = 1'b1;
         @(negedge clk) start = 1'b0;
         clocks = 0;
@@ -74,11 +82,16 @@ module tb_c816_ext;
           @(negedge clk);
           clocks = clocks + 1;
         end
-        if (clocks != 16) bad("clocks");
+        if ((sub == 8'h02 || sub == 8'h07) && clocks != 16) bad("clocks");
+        if (sub == 8'h0A && clocks != 3) bad("dot3 clocks");
+        if (sub == 8'h0B && clocks != 6) bad("cross3 clocks");
       end
       go = 1'b1;
       #1;
-      case (sub)
+      if (sub[7:3] == 5'b00101) begin
+        ridx = sub[2:0];
+        if (!we_a || !we_y || {y_out, a_out} !== ref_r[ridx]) bad("read Rn");
+      end else case (sub)
         8'h01, 8'h06: begin
           want = (sub == 8'h06) ? sprod : uprod;
           if (!we_a || !we_y || {y_out, a_out} !== want) bad("product");
@@ -107,6 +120,23 @@ module tb_c816_ext;
       if (sub == 8'h08) total = total + sprod;
       if (sub == 8'h05) total = 32'd0;
       if (sub == 8'h09) total = {y, a};
+      if (sub[7:3] == 5'b00100) ref_r[sub[2:0]] = {y, a};
+      if (sub == 8'h0A || sub == 8'h0B) begin
+        ax = $signed(ref_r[0][15:0]); ay = $signed(ref_r[0][31:16]); az = $signed(ref_r[1][15:0]);
+        bx = $signed(ref_r[2][15:0]); by = $signed(ref_r[2][31:16]); bz = $signed(ref_r[3][15:0]);
+        if (sub == 8'h0A) begin
+          dot = ax * bx + ay * by + az * bz;
+          total = dot[31:0];
+        end else begin
+          cx = ay * bz - az * by;
+          cy = az * bx - ax * bz;
+          cz = ax * by - ay * bx;
+          ref_r[4] = cx[31:0];
+          ref_r[5] = cy[31:0];
+          ref_r[6] = cz[31:0];
+          total = cz[31:0];
+        end
+      end
     end
     if (fails != 0) begin
       $display("WDM unit: %0d differences", fails);

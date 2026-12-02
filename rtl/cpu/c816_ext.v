@@ -1,11 +1,12 @@
 // c816_ext.v - the WDM extensions of the c816 core (docs/design/cpu-core.md, section 5.2).
 // go = 1 runs the operation sub in this clock. The core sets go only with ext_en = 1.
-// Sub-opcodes: 1 MUL, 2 DIV, 3 MAC, 4 MACRD, 5 MACCLR, 6 MULS, 7 DIVS, 8 MACS, 9 MACLD.
-// The operations assume 16-bit A, X, and Y. MULS, DIVS, and MACS take signed numbers.
+// Sub-opcodes: 1 MUL, 2 DIV, 3 MAC, 4 MACRD, 5 MACCLR, 6 MULS, 7 DIVS, 8 MACS, 9 MACLD,
+// 10 DOT3, 11 CROSS3, $20-$27 WR0-WR7 (Rn = Y:A), $28-$2F RR0-RR7 (Y:A = Rn).
+// The operations assume 16-bit A, X, and Y. MULS, DIVS, MACS, DOT3, and CROSS3 take signed numbers.
 // One unsigned multiplier serves both kinds: a negative operand corrects the high half.
 // The divider is sequential and works on magnitudes: start loads A, one quotient bit follows at
-// each clock, and busy is 1 for 16 clocks. The core repeats the second cycle of WDM DIV and DIVS
-// until busy is 0. DIVS rounds toward 0; the remainder has the sign of A.
+// each clock, and busy is 1 for 16 clocks. DOT3 (3 clocks) and CROSS3 (6 clocks) share the
+// multiplier sequentially. The core repeats the second cycle while busy is 1.
 module c816_ext (
   input clk,
   input rst,
@@ -27,10 +28,45 @@ module c816_ext (
   output busy
 );
   reg [31:0] acc;
-  wire [31:0] prod = {16'h0000, a} * {16'h0000, x};
-  wire mul_signed = (sub == 8'h06) || (sub == 8'h08);
-  wire [15:0] fix_a = (mul_signed && a[15]) ? x : 16'h0000;
-  wire [15:0] fix_x = (mul_signed && x[15]) ? a : 16'h0000;
+  reg [31:0] r [0:7];
+  reg [2:0] vec_left;
+  reg vec_cross;
+  wire vec_busy = (vec_left != 3'd0);
+
+  wire [31:0] r0 = r[0];
+  wire [31:0] r1 = r[1];
+  wire [31:0] r2 = r[2];
+  wire [31:0] r3 = r[3];
+  wire [31:0] rn = r[sub[2:0]];
+
+  reg [15:0] mul_a, mul_b;
+  always @* begin
+    mul_a = a;
+    mul_b = x;
+    if (vec_busy) begin
+      if (!vec_cross) begin
+        case (vec_left)
+          3'd3: begin mul_a = r0[15:0];  mul_b = r2[15:0];  end
+          3'd2: begin mul_a = r0[31:16]; mul_b = r2[31:16]; end
+          default: begin mul_a = r1[15:0]; mul_b = r3[15:0]; end
+        endcase
+      end else begin
+        case (vec_left)
+          3'd6: begin mul_a = r0[31:16]; mul_b = r3[15:0];  end // Ay * Bz
+          3'd5: begin mul_a = r1[15:0];  mul_b = r2[31:16]; end // Az * By
+          3'd4: begin mul_a = r1[15:0];  mul_b = r2[15:0];  end // Az * Bx
+          3'd3: begin mul_a = r0[15:0];  mul_b = r3[15:0];  end // Ax * Bz
+          3'd2: begin mul_a = r0[15:0];  mul_b = r2[31:16]; end // Ax * By
+          default: begin mul_a = r0[31:16]; mul_b = r2[15:0]; end // Ay * Bx
+        endcase
+      end
+    end
+  end
+
+  wire [31:0] prod = {16'h0000, mul_a} * {16'h0000, mul_b};
+  wire mul_signed = vec_busy || (sub == 8'h06) || (sub == 8'h08);
+  wire [15:0] fix_a = (mul_signed && mul_a[15]) ? mul_b : 16'h0000;
+  wire [15:0] fix_x = (mul_signed && mul_b[15]) ? mul_a : 16'h0000;
   wire [31:0] result = {prod[31:16] - fix_a - fix_x, prod[15:0]};
 
   // restoring division, one bit for each clock
@@ -46,14 +82,14 @@ module c816_ext (
   wire [16:0] trial = {rem, quo[15]};
   wire [16:0] diff = trial - {1'b0, mag_x};
   wire fits = !diff[16];
-  assign busy = (left != 5'd0);
+  assign busy = (left != 5'd0) || vec_busy;
 
   always @(posedge clk) begin
     if (rst) begin
       quo <= 16'h0000;
       rem <= 16'h0000;
       left <= 5'd0;
-    end else if (start) begin
+    end else if (start && (sub == 8'h02 || sub == 8'h07)) begin
       quo <= mag_a;
       rem <= 16'h0000;
       left <= 5'd16;
@@ -75,7 +111,10 @@ module c816_ext (
     fv_we = 1'b0;
     f_v = 1'b0;
     if (go) begin
-      case (sub)
+      if (sub[7:3] == 5'b00101) begin   // RR0-RR7 ($28-$2F): Y:A = Rn
+        we_a = 1'b1; a_out = rn[15:0];
+        we_y = 1'b1; y_out = rn[31:16];
+      end else case (sub)
         8'h01, 8'h06: begin   // MUL, MULS: Y:A = A * X
           we_a = 1'b1; a_out = result[15:0];
           we_y = 1'b1; y_out = result[31:16];
@@ -101,11 +140,35 @@ module c816_ext (
   end
 
   always @(posedge clk) begin
-    if (rst) acc <= 32'd0;
-    else if (go) begin
-      if (sub == 8'h03 || sub == 8'h08) acc <= acc + result;   // MAC, MACS
-      if (sub == 8'h05) acc <= 32'd0;                          // MACCLR
-      if (sub == 8'h09) acc <= {y, a};                         // MACLD
+    if (rst) begin
+      acc <= 32'd0;
+      vec_left <= 3'd0;
+      vec_cross <= 1'b0;
+      r[0] <= 32'd0; r[1] <= 32'd0; r[2] <= 32'd0; r[3] <= 32'd0;
+      r[4] <= 32'd0; r[5] <= 32'd0; r[6] <= 32'd0; r[7] <= 32'd0;
+    end else begin
+      if (start && (sub == 8'h0A || sub == 8'h0B)) begin
+        vec_left <= (sub == 8'h0A) ? 3'd3 : 3'd6;
+        vec_cross <= (sub == 8'h0B);
+      end else if (vec_busy) begin
+        vec_left <= vec_left - 3'd1;
+        if (!vec_cross) begin
+          acc <= (vec_left == 3'd3) ? result : (acc + result);
+        end else begin
+          case (vec_left)
+            3'd6, 3'd4, 3'd2: acc <= result;
+            3'd5: r[4] <= acc - result;
+            3'd3: r[5] <= acc - result;
+            3'd1: begin acc <= acc - result; r[6] <= acc - result; end
+            default: ;
+          endcase
+        end
+      end else if (go) begin
+        if (sub == 8'h03 || sub == 8'h08) acc <= acc + result;   // MAC, MACS
+        if (sub == 8'h05) acc <= 32'd0;                          // MACCLR
+        if (sub == 8'h09) acc <= {y, a};                         // MACLD
+        if (sub[7:3] == 5'b00100) r[sub[2:0]] <= {y, a};         // WR0-WR7 ($20-$27)
+      end
     end
   end
 endmodule

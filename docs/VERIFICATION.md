@@ -129,20 +129,19 @@ Its jobs run at the same time.
 
 | Job | Targets | Artifacts |
 |---|---|---|
-| `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `ppu-sys`, `manual-check`, `synth` | `demo-picture`, `system-picture`, `manual`, `sintesi` |
-| `mem` | `cart`, `cart-mutation`, `sdram`, `sdram-mutation` | none |
+| `system` | `tables-check`, `test`, `mutation`, `iverilog`, `demo`, `demo-mutation`, `ppu-sys`, `cart`, `cart-mutation`, `manual-check`, `synth` | `demo-picture`, `system-picture`, `manual`, `sintesi` |
 | `cpu` | `cpu`, `cpu-int`, `dma`, `dma-mutation` | `pagella-cpu` |
 | `cpu-mut-core` | `sim/mutation_check.py --cpu` | none |
 | `cpu-mut-sys` | `sim/mutation_check.py --irq`, `--nco` | none |
-| `video` | `video`, `pnr` | `place-and-route` |
+| `video` | `video`, `sdram`, `sdram-mutation`, `pnr` | `place-and-route` |
 | `video-mut` | `video-mutation` | none |
-| `unit` | `unit`, `cpu-timing`, `bus-mutation`, `hdma` | none |
-| `hdma-mut` | `hdma-mutation` | none |
+| `unit` | `unit`, `cpu-timing`, `bus-mutation` | none |
+| `hdma` | `hdma`, `hdma-mutation` | none |
 | `host` | `host`, `host-mutation` | none |
 | `boot` | `boot`, `boot-mutation` | none |
 | `bench` | `bench` | `benchmark` |
 | `bench-mutation` | `bench-mutation` | none |
-| `ppu` (2 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-1` |
+| `ppu` (3 jobs) | `ppu`, one part in each job | `ppu-pictures-0` to `ppu-pictures-2` |
 | `ppu-mutation` (5 jobs) | `ppu-mutation`, one part in each job | none |
 
 Put each target of `check` in exactly one job. The job `ppu-mutation` is a matrix: the number and the

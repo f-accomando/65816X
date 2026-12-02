@@ -150,7 +150,7 @@ The reference model for `make unit` is `tb/wram_ref.v`.
 | `$2180-$2183` | WRAM port (data and 17-bit address with auto-increment) |
 | `$4200-$421F` | 5A22 registers: NMITIMEN, `$4201` WRIO, timer `$4207-$420A`, mul/div, `$420B` MDMAEN, `$4210-$4212` status |
 | `$4300-$437F` | DMA and HDMA registers for each channel (`$43x0-$43xB`, `$43xF`) |
-| `$5F00-$5FFF` | **SNES+ extensions**: `$5F00` ID (`$58`), `$5F01` mode (0 SNES, 1 accelerated, 2 extended), `$5F02` speed, `$5F03` version of the CPU extensions (`$02`), `$5F04-$5F14` boot unit (see "Boot ROM and SD card") |
+| `$5F00-$5FFF` | **SNES+ extensions**: `$5F00` ID (`$58`), `$5F01` mode (0 SNES, 1 accelerated, 2 extended), `$5F02` speed, `$5F03` version of the CPU extensions (`$03`), `$5F04-$5F14` boot unit (see "Boot ROM and SD card") |
 | `$8000-$FFFF` | LoROM ROM |
 
 Banks `$7E-$7F`: the full WRAM. Banks `$40-$7D` and `$C0-$FF`: ROM (only `$8000-$FFFF`).

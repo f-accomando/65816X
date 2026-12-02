@@ -74,7 +74,7 @@ module apu_top (
     .clk(clk), .rst(rst), .sample_tick(sample_tick),
     .reg_addr(dsp_addr[6:0]), .reg_we(spc_wr && is_io && (spc_addr[3:0] == 4'h3)),
     .reg_wdata(spc_wdata), .reg_rdata(dsp_rdata),
-    .aram_busy(spc_en), .aram_req(dsp_aram_req), .aram_we(dsp_aram_we),
+    .aram_gnt(dsp_grant), .aram_req(dsp_aram_req), .aram_we(dsp_aram_we),
     .aram_addr(dsp_aram_addr), .aram_wdata(dsp_aram_wdata), .aram_rdata(aram_q),
     .audio_l(audio_l), .audio_r(audio_r), .audio_valid(audio_valid)
   );

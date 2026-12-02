@@ -12,7 +12,7 @@
    "docs/progress/system.md": "b46dbd18f725",
    "manuals/themes/paper.toml": "a338e8ca8a85",
    "manuals/tools/mkmanual.py": "750011865c3c",
-   "rtl": "2ab4937f385a",
+   "rtl": "c485a9000262",
    "sim/asm.py": "555e7c4ae41e",
    "sim/bench_rom.py": "3c1b680d3a72",
    "tests/bench.asm": "d211e0775e35"

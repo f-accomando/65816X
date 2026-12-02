@@ -11,7 +11,7 @@ module sdsp (
   input [7:0] reg_wdata,
   output [7:0] reg_rdata,
   // Shared ARAM read/write port (used between SPC700 cycles)
-  input aram_busy,              // 1 while SPC700 is using ARAM
+  input aram_gnt,               // 1 in the clk ARAM takes the request
   output reg aram_req,
   output reg aram_we,
   output reg [15:0] aram_addr,
@@ -66,7 +66,8 @@ module sdsp (
     S_ENV      = 4'd10,
     S_MIX      = 4'd11,
     S_NEXT_V   = 4'd12,
-    S_OUT      = 4'd13;
+    S_OUT      = 4'd13,
+    S_DIR_WAIT = 4'd14;
 
   reg [3:0] st;
   reg [2:0] v;
@@ -207,18 +208,26 @@ module sdsp (
           end
         end
 
-        S_DIR_L: if (!aram_busy) begin
+        S_DIR_L: begin
           aram_req  <= 1'b1;
           aram_addr <= {dir, 8'h00} + {6'd0, v_srcn, 2'b00};
-          st <= S_DIR_H;
+          if (aram_gnt) begin
+            aram_req <= 1'b0;
+            st <= S_DIR_H;
+          end
         end
-        S_DIR_H: st <= S_DIR_DONE;
-        S_DIR_DONE: if (!aram_busy) begin
+        S_DIR_H: begin
           ptr_tmp[7:0] <= aram_rdata;
+          st <= S_DIR_DONE;
+        end
+        S_DIR_DONE: begin
           aram_req  <= 1'b1;
           aram_addr <= {dir, 8'h00} + {6'd0, v_srcn, 2'b01};
-          nib_need <= 5'd1;
-          st <= S_HDR_RD;
+          if (aram_gnt) begin
+            aram_req <= 1'b0;
+            nib_need <= 5'd1;
+            st <= S_HDR_RD;
+          end
         end
 
         S_HDR_RD: begin
@@ -226,20 +235,24 @@ module sdsp (
             v_brr_addr[v] <= {aram_rdata, ptr_tmp[7:0]};
             nib_need <= 5'd0;
           end
-          if (!aram_busy) begin
-            aram_req  <= 1'b1;
-            aram_addr <= (nib_need == 5'd1) ? {aram_rdata, ptr_tmp[7:0]} : v_brr_addr[v];
+          aram_req  <= 1'b1;
+          aram_addr <= (nib_need == 5'd1) ? {aram_rdata, ptr_tmp[7:0]} : v_brr_addr[v];
+          if (aram_gnt) begin
+            aram_req <= 1'b0;
             st <= S_HDR_WAIT;
           end
         end
-        S_HDR_WAIT: st <= S_BRR_RD;
-        S_BRR_RD: begin
+        S_HDR_WAIT: begin
           v_brr_hdr[v] <= aram_rdata;
+          st <= S_BRR_RD;
+        end
+        S_BRR_RD: begin
           if (v_pcnt[15:12] != 4'd0) begin
-            if (!aram_busy) begin
-              aram_req  <= 1'b1;
-              aram_addr <= v_brr_addr[v] + 16'd1 + {13'd0, v_nib[3:1]};
-              st <= S_BRR_WAIT;
+            aram_req  <= 1'b1;
+            aram_addr <= v_brr_addr[v] + 16'd1 + {13'd0, v_nib[3:1]};
+            if (aram_gnt) begin
+              aram_req <= 1'b0;
+              st <= S_BRR_DEC;
             end
           end else begin
             st <= S_ENV;

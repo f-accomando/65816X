@@ -64,8 +64,8 @@ module snes_plus_top (
   wire [23:0] bus_addr;
   wire bus_rd, bus_wr;
   wire [7:0] bus_wdata, bus_rdata;
-  wire hit_wram, hit_ppu, hit_apu, hit_cpu, hit_ext;
-  wire [7:0] rd_rom, rd_wram, rd_ppu, rd_apu, rd_cpu, rd_ext;
+  wire hit_wram, hit_sram, hit_ppu, hit_apu, hit_cpu, hit_ext;
+  wire [7:0] rd_rom, rd_wram, rd_sram, rd_ppu, rd_apu, rd_cpu, rd_ext;
   wire [7:0] ext_mode, ext_speed;
   wire ext_enhanced, ext_fast;
   wire vblank, hblank, tick, hv_gate, skip_153;
@@ -114,6 +114,7 @@ module snes_plus_top (
     .sd_wen(sd_wen), .sd_ba(sd_ba), .sd_a(sd_a), .sd_dqm(sd_dqm), .sd_dq_o(sd_dq_o),
     .sd_dq_oe(sd_dq_oe), .sd_dq_i(sd_dq_i));
   wram u_wram (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_wram), .hit(hit_wram));
+  cart_sram u_sram (.clk(clk), .rst(rst), .addr(bus_addr), .wr(bus_wr && !boot_on), .wdata(bus_wdata), .mapper(mapper), .rdata(rd_sram), .hit(hit_sram));
   // NTSC. The video part counts the pulses of mce.
   ppu_top u_ppu (.clk(clk), .rst(rst), .mce(mce), .pal(1'b0), .hv_gate(hv_gate),
     .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ppu), .hit(hit_ppu), .vblank(vblank),
@@ -130,16 +131,16 @@ module snes_plus_top (
     .w_addr(w_addr), .w_data(w_data), .w_rdy(w_rdy), .card_clk(card_clk), .card_mosi(card_mosi),
     .card_cs_n(card_cs_n), .card_miso(card_miso));
 
-  reg q_wram, q_ppu, q_apu, q_cpu, q_ext;
+  reg q_wram, q_sram, q_ppu, q_apu, q_cpu, q_ext;
   always @(posedge clk) begin
-    q_wram <= hit_wram; q_ppu <= hit_ppu;
+    q_wram <= hit_wram; q_sram <= hit_sram && !boot_on; q_ppu <= hit_ppu;
     q_apu <= hit_apu; q_cpu <= hit_cpu; q_ext <= hit_ext;
   end
 
   // The byte of the cartridge comes in the clk of mem_valid, some clocks after the read. The address
   // bus can show another device then: the other devices must not add their bits to it.
-  wire [7:0] devices = (rd_wram & {8{q_wram}}) | (rd_ppu & {8{q_ppu}}) | (rd_apu & {8{q_apu}})
-                     | (rd_cpu & {8{q_cpu}}) | (rd_ext & {8{q_ext}}) | rd_boot;
+  wire [7:0] devices = (rd_wram & {8{q_wram}}) | (rd_sram & {8{q_sram}}) | (rd_ppu & {8{q_ppu}})
+                     | (rd_apu & {8{q_apu}}) | (rd_cpu & {8{q_cpu}}) | (rd_ext & {8{q_ext}}) | rd_boot;
   assign bus_rdata = mem_valid ? rd_rom : devices;
   assign dbg_vblank = vblank;
   assign mt_rdata = mp_rdata;

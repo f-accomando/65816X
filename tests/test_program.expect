@@ -116,6 +116,10 @@ wram 0077 34   # T23 WR7/RR7
 wram 0078 12
 wram 0079 CD
 wram 007A AB
+wram 007B A5   # T24 cartridge SRAM
+wram 007C 5A   # T24 cartridge SRAM mirror
+wram 007D 77   # T25 DMA WRAM -> $2180 blocked
+wram 007E 99
 vram_l 0000 11 # T7 DMA verso VRAM
 vram_h 0000 22
 vram_l 0001 33

@@ -490,11 +490,12 @@ models of `EHXPLLL` and `ODDRX1F` for the simulation.
   [design/ppu-plan.md](design/ppu-plan.md), section 1.5.
 - The cartridge is 64 KB LoROM in a build with block memory. With the SDRAM, it supports LoROM
   (up to 4 MB), HiROM (up to 4 MB), and ExHiROM (up to 8 MB) from the host port or an SD card.
-  It has no save memory and no extra chip.
+  `cart_sram.v` provides 32 KB of cartridge save RAM (`$70-$7D`/`$F0-$FF` `$0000-$7FFF` in LoROM;
+  `$20-$3F`/`$A0-$BF` `$6000-$7FFF` in HiROM/ExHiROM). It has no battery persistence and no extra chip.
 - The start from an SD card knows no file system. It takes SDHC and SDXC cards only. It was tried
   with the model `tb/sd_model.v` only.
 - The 5A22 has no automatic controller read (`$4218-$421F`).
-- Here, a DMA from WRAM to `$2180` copies the data. On the real SNES it does not work (fix in phase F7).
+- A DMA transfer between WRAM and `$2180` suppresses the write, as on the real SNES.
 - The APU is a placeholder.
 - No source gives the rows of each field in interlace. In modes 5 and 6, line v of field f shows
   row 2v + f. A sprite with interlace shows row 2r + f of its line r.

@@ -384,6 +384,43 @@ eqend:  STA $7E0024         ; 77
         STA $7E0077
         STY $7E0079
 
+; T24: cartridge SRAM ($70:0000-$7FFF in LoROM)
+        SEP #$20
+        LDA #$A5
+        STA $700000
+        LDA #$5A
+        STA $707FFF
+        LDA $700000
+        STA $7E007B
+        LDA $717FFF         ; mirrored every 32 KB
+        STA $7E007C
+
+; T25: DMA WRAM -> $2180 must not overwrite WRAM
+        LDA #$77
+        STA $7E007D
+        LDA #$99
+        STA $7E007E
+        LDA #$7D
+        STA $2181
+        LDA #$00
+        STA $2182
+        STA $2183
+        STA $4300
+        LDA #$80
+        STA $4301
+        LDA #$7E
+        STA $4302
+        LDA #$00
+        STA $4303
+        LDA #$7E
+        STA $4304
+        LDA #$01
+        STA $4305
+        LDA #$00
+        STA $4306
+        LDA #$01
+        STA $420B
+
 ; MEMSEL: with bit 0 of $420D, the ROM of the upper banks takes 6 master clocks. The monitors of
 ; the benches check the length of each cycle, also in accelerated mode above
         SEP #$20

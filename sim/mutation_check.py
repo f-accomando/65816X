@@ -48,6 +48,9 @@ MUTANTS = [
     ('s_cpu_5a22', ".ext_en(ext_en), .nmi", ".ext_en(1'b1), .nmi", "WDM attivo anche in modalita' SNES"),
     ('c816_seq', "if ((t == 4'd1) && !imp) illegal <= 1'b1;", "if (t == 4'd1) illegal <= 1'b1;", "segnale di opcode non implementato sempre acceso"),
     ('ext_regs', "enhanced <= (wdata == 8'd2);", "enhanced <= (wdata != 8'd0);", "estensioni attive anche in modalita' accelerata"),
+    ('cart_sram', "wire we = !rst && wr && hit;", "wire we = 1'b0;", "cartridge SRAM ignores writes"),
+    ('cart_sram', "assign hit = is_lorom ? hit_lo : hit_hi;", "assign hit = 1'b0;", "cartridge SRAM never hits"),
+    ('s_cpu_5a22', "d_wr = byte_end && !wram_conflict;", "d_wr = byte_end;", "DMA WRAM -> $2180 writes to WRAM"),
 ]
 
 # Faults in the new core (rtl/cpu/): (module, original text, faulty text, description).

@@ -70,9 +70,10 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
   chip or a third document.
 - **Certus-N2 CT20**: before phase F9, check again the tools, the board, the price, and the data sheet
   ([VARIANTS.md](../VARIANTS.md)).
-- **Cartridge mappers**: `rtl/cart_map.v`, `rtl/host_port.v`, `rtl/boot_unit.v`, and the loaders
-  support LoROM (up to 4 MB), HiROM (up to 4 MB), and ExHiROM (up to 8 MB). Cartridge SRAM and
-  the DMA WRAM -> `$2180` edge case of phase F7 remain open.
+- **Cartridge mappers and SRAM**: `rtl/cart_map.v`, `rtl/cart_sram.v`, `rtl/host_port.v`,
+  `rtl/boot_unit.v`, and the loaders support LoROM (up to 4 MB), HiROM (up to 4 MB), ExHiROM
+  (up to 8 MB), and 32 KB of cartridge SRAM. `rtl/s_cpu_5a22.v` blocks DMA WRAM <-> `$2180` writes.
+  Public test ROMs of phase F7 remain open.
 - Later phases: see the roadmap.
 
 ## Rules (do not break)

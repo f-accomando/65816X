@@ -32,6 +32,7 @@ rtl/mclk_nco.v
 rtl/apu_stub.v
 rtl/wram.v
 rtl/cart_map.v
+rtl/cart_sram.v
 rtl/mp_bram.v
 rtl/sys_mem_bram.v
 rtl/ext_regs.v

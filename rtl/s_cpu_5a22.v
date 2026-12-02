@@ -145,6 +145,10 @@ module s_cpu_5a22 (
   wire [2:0] first = mdmaen[0] ? 3'd0 : mdmaen[1] ? 3'd1 : mdmaen[2] ? 3'd2 : mdmaen[3] ? 3'd3 :
                      mdmaen[4] ? 3'd4 : mdmaen[5] ? 3'd5 : mdmaen[6] ? 3'd6 : 3'd7;
 
+  wire a_is_wram = (a_addr[23:17] == 7'b0111111) || (!a_addr[22] && (a_addr[15:13] == 3'b000));
+  wire b_is_wram = (b_addr == 24'h002180);
+  wire wram_conflict = a_is_wram && b_is_wram;
+
   reg [23:0] d_addr;
   reg d_rd, d_wr;
   reg [7:0] d_wdata;
@@ -154,7 +158,7 @@ module s_cpu_5a22 (
       if (dph != 2'd2) begin
         d_addr = cur_ctrl[7] ? b_addr : a_addr; d_rd = (dph == 2'd0);
       end else begin
-        d_addr = cur_ctrl[7] ? a_addr : b_addr; d_wr = byte_end; d_wdata = dbuf;
+        d_addr = cur_ctrl[7] ? a_addr : b_addr; d_wr = byte_end && !wram_conflict; d_wdata = dbuf;
       end
     end
   end

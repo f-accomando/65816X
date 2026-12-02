@@ -121,6 +121,7 @@ jobs:
         run: |
           make rom.hex
           mkdir -p build
+          python3 sim/asm.py tests/nmi_program.asm build/nmi.hex
           python3 sim/mutation_check.py --cpu
 
   cpu-mut-sys:

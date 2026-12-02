@@ -123,7 +123,22 @@ module snes_plus_top (
     .pix_hires(pix_hires), .bright(bright),
     .vid_frame_start(vid_frame_start), .vid_field(vid_field), .vid_interlace(vid_interlace),
     .vid_overscan(vid_overscan));
-  apu_stub u_apu (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_apu), .hit(hit_apu));
+  // APU: SPC700 runs at ~1.023 MHz (mce / 21)
+  reg [4:0] apu_div;
+  wire spc_en = mce && (apu_div == 5'd20);
+  always @(posedge clk) begin
+    if (rst) apu_div <= 5'd0;
+    else if (mce) apu_div <= (apu_div == 5'd20) ? 5'd0 : (apu_div + 5'd1);
+  end
+  wire [15:0] apu_dbg_pc, apu_audio_l, apu_audio_r;
+  wire [7:0] apu_dbg_a;
+  wire apu_audio_valid;
+  apu_top u_apu (
+    .clk(clk), .rst(rst), .spc_en(spc_en),
+    .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_apu), .hit(hit_apu),
+    .dbg_spc_pc(apu_dbg_pc), .dbg_spc_a(apu_dbg_a),
+    .audio_l(apu_audio_l), .audio_r(apu_audio_r), .audio_valid(apu_audio_valid)
+  );
   ext_regs u_ext (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ext), .hit(hit_ext), .mode(ext_mode), .speed(ext_speed), .enhanced(ext_enhanced), .accelerated(ext_fast));
 
   boot_unit u_boot (.clk(clk), .rst(rst), .boot(boot), .addr(bus_addr), .wr(bus_wr), .wdata(bus_wdata),

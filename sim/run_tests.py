@@ -14,7 +14,7 @@ EXPECT = os.path.join(ROOT, 'tests', 'test_program.expect')
 # nome della memoria nel file .expect -> percorso gerarchico sotto snes_plus_top
 MEMS = {'wram': 'u_wram.mem', 'vram_l': 'u_ppu.u_regs.u_vram.vram_l',
         'vram_h': 'u_ppu.u_regs.u_vram.vram_h'}
-MAX_CYCLES = 40000
+MAX_CYCLES = 80000
 
 def rtl_files():
     """Percorsi (relativi alla radice) elencati in rtl/files.f."""

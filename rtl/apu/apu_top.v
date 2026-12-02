@@ -14,8 +14,8 @@ module apu_top (
   // Debug & audio outputs
   output [15:0] dbg_spc_pc,
   output [7:0] dbg_spc_a,
-  output signed [15:0] audio_l,
-  output signed [15:0] audio_r,
+  output [15:0] audio_l,
+  output [15:0] audio_r,
   output audio_valid
 );
   assign hit = (addr[22] == 1'b0) && (addr[15:6] == 10'h085); // $2140-$217F (mirrors $2140-$2143)

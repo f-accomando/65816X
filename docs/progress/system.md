@@ -75,9 +75,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
   (up to 8 MB), and 32 KB of cartridge SRAM. `rtl/s_cpu_5a22.v` blocks DMA WRAM <-> `$2180` writes.
   Public test ROMs of phase F7 remain open.
 - **APU (phase F6)**: `rtl/apu/spc700.v`, `rtl/apu/spc700_ipl.v`, `rtl/apu/sdsp.v`, and
-  `rtl/apu/apu_top.v` implement the SPC700 core, 64 KB ARAM, 3 timers, IPL ROM, 8-voice BRR S-DSP,
-  and `$2140-$2143` handshake (`tb/tb_spc700.v` in `make unit`). `rtl/apu_stub.v` stays in
-  `snes_plus_top.v` until system integration.
+  `rtl/apu/apu_top.v` replace `rtl/apu_stub.v` in `rtl/snes_plus_top.v` (`make test`, `make unit`,
+  `make apu-mutation`). SPC700 public vectors and board audio output (I2S/HDMI) remain open.
 - Later phases: see the roadmap.
 
 ## Rules (do not break)

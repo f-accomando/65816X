@@ -22,7 +22,7 @@ module tb_spc700;
   wire hit;
   wire [15:0] dbg_pc;
   wire [7:0] dbg_a;
-  wire signed [15:0] audio_l, audio_r;
+  wire [15:0] audio_l, audio_r;
   wire audio_valid;
 
   apu_top dut (
@@ -79,39 +79,57 @@ module tb_spc700;
   endtask
 
   // Small SPC700 test program at $0200:
-  //   MOV $FA, #$01      (8F 01 FC -> $FC = timer 2 div = 1)
-  //   MOV $F1, #$04      (8F 04 F1 -> enable timer 2, disable IPL)
-  //   MOV Y, #$00        (8D 00)
-  //   MOV A, #$0A        (E8 0A)
-  //   MOV X, #$03        (CD 03)
-  //   DIV YA, X          (9E -> A=3, Y=1)
-  //   MOV $F5, A         (C4 F5 -> $2141 = $03)
-  //   MOV $F6, Y         (CB F6 -> $2142 = $01)
-  //   MOV A, #$05        (E8 05)
-  //   MOV Y, #$07        (8D 07)
-  //   MUL YA             (CF -> Y=0, A=35 ($23))
-  //   MOV $F7, A         (C4 F7 -> $2143 = $23)
-  //   MOV $F4, #$42      (8F 42 F4 -> $2140 = $42)
-  //   STOP               (FF)
-  reg [7:0] prog [0:31];
-  integer i;
+  //   - Configure Timer 2 and disable IPL ($F1=$04)
+  //   - Test DIV YA, X (10 / 3 -> A=3, Y=1) -> $F5/$F6
+  //   - Test MUL YA (5 * 7 -> A=35) -> $F7
+  //   - Configure S-DSP Voice 0 (DIR=$04, MVOL=$7F, FLG=$00, V0VOL=$7F, PITCH=$1000, ADSR=$FF/$E0, KON=$01)
+  //   - Write $42 to $F4 and STOP
+  reg [7:0] prog [0:63];
+  integer i, plen, acnt;
   reg [7:0] r0, r1, r2, r3;
+  reg saw_audio;
 
   initial begin
-    prog[0]  = 8'h8F; prog[1]  = 8'h01; prog[2]  = 8'hFC;
-    prog[3]  = 8'h8F; prog[4]  = 8'h04; prog[5]  = 8'hF1;
-    prog[6]  = 8'h8D; prog[7]  = 8'h00;
-    prog[8]  = 8'hE8; prog[9]  = 8'h0A;
-    prog[10] = 8'hCD; prog[11] = 8'h03;
-    prog[12] = 8'h9E;
-    prog[13] = 8'hC4; prog[14] = 8'hF5;
-    prog[15] = 8'hCB; prog[16] = 8'hF6;
-    prog[17] = 8'hE8; prog[18] = 8'h05;
-    prog[19] = 8'h8D; prog[20] = 8'h07;
-    prog[21] = 8'hCF;
-    prog[22] = 8'hC4; prog[23] = 8'hF7;
-    prog[24] = 8'h8F; prog[25] = 8'h42; prog[26] = 8'hF4;
-    prog[27] = 8'hFF;
+    // Preload BRR directory ($0400 -> $0300) and BRR block ($0300: shift 12, filt 0, loop+end, +5 samples)
+    dut.aram[16'h0400] = 8'h00; dut.aram[16'h0401] = 8'h03;
+    dut.aram[16'h0402] = 8'h00; dut.aram[16'h0403] = 8'h03;
+    dut.aram[16'h0300] = 8'hC3;
+    for (i = 1; i <= 8; i = i + 1) dut.aram[16'h0300 + i] = 8'h55;
+
+    plen = 0;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h01; prog[plen+2] = 8'hFC; plen = plen + 3; // MOV $FC, #$01
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h04; prog[plen+2] = 8'hF1; plen = plen + 3; // MOV $F1, #$04
+    prog[plen] = 8'h8D; prog[plen+1] = 8'h00; plen = plen + 2;                      // MOV Y, #$00
+    prog[plen] = 8'hE8; prog[plen+1] = 8'h0A; plen = plen + 2;                      // MOV A, #$0A
+    prog[plen] = 8'hCD; prog[plen+1] = 8'h03; plen = plen + 2;                      // MOV X, #$03
+    prog[plen] = 8'h9E; plen = plen + 1;                                            // DIV YA, X
+    prog[plen] = 8'hC4; prog[plen+1] = 8'hF5; plen = plen + 2;                      // MOV $F5, A
+    prog[plen] = 8'hCB; prog[plen+1] = 8'hF6; plen = plen + 2;                      // MOV $F6, Y
+    prog[plen] = 8'hE8; prog[plen+1] = 8'h05; plen = plen + 2;                      // MOV A, #$05
+    prog[plen] = 8'h8D; prog[plen+1] = 8'h07; plen = plen + 2;                      // MOV Y, #$07
+    prog[plen] = 8'hCF; plen = plen + 1;                                            // MUL YA
+    prog[plen] = 8'hC4; prog[plen+1] = 8'hF7; plen = plen + 2;                      // MOV $F7, A
+    // S-DSP setup via $F2/$F3
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h5D; prog[plen+2] = 8'hF2; plen = plen + 3; // DIR = $04
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h04; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h0C; prog[plen+2] = 8'hF2; plen = plen + 3; // MVOLL = $7F
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h7F; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h1C; prog[plen+2] = 8'hF2; plen = plen + 3; // MVOLR = $7F
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h7F; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h6C; prog[plen+2] = 8'hF2; plen = plen + 3; // FLG = $00
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h00; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h00; prog[plen+2] = 8'hF2; plen = plen + 3; // V0VOLL = $7F
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h7F; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h01; prog[plen+2] = 8'hF2; plen = plen + 3; // V0VOLR = $7F
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h7F; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h03; prog[plen+2] = 8'hF2; plen = plen + 3; // V0PITCHH = $10
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h10; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h05; prog[plen+2] = 8'hF2; plen = plen + 3; // V0ADSR1 = $FF
+    prog[plen] = 8'h8F; prog[plen+1] = 8'hFF; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h4C; prog[plen+2] = 8'hF2; plen = plen + 3; // KON = $01
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h01; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h42; prog[plen+2] = 8'hF4; plen = plen + 3; // MOV $F4, #$42
+    prog[plen] = 8'hFF; plen = plen + 1;                                            // STOP
 
     repeat (4) @(negedge clk);
     rst = 1'b0;
@@ -127,8 +145,8 @@ module tb_spc700;
     cpu_write(24'h002140, 8'hCC); // kick IPL
     wait_port(24'h002140, 8'hCC, "IPL echo $CC");
 
-    // 3. Upload 28 bytes
-    for (i = 0; i < 28; i = i + 1) begin
+    // 3. Upload program
+    for (i = 0; i < plen; i = i + 1) begin
       cpu_write(24'h002141, prog[i]);
       cpu_write(24'h002140, i[7:0]);
       wait_port(24'h002140, i[7:0], "IPL byte echo");
@@ -138,7 +156,7 @@ module tb_spc700;
     cpu_write(24'h002142, 8'h00);
     cpu_write(24'h002143, 8'h02);
     cpu_write(24'h002141, 8'h00); // mode = execute
-    cpu_write(24'h002140, 8'd30); // counter + 2 -> ends block
+    cpu_write(24'h002140, plen[7:0] + 8'd2); // counter + 2 -> ends block
     wait_port(24'h002140, 8'h42, "uploaded program $F4 = $42");
 
     cpu_read(24'h002141, r1);
@@ -149,11 +167,27 @@ module tb_spc700;
       fails = fails + 1;
     end
 
+    // 5. Verify S-DSP generates non-zero 32 kHz stereo audio from Voice 0 BRR
+    saw_audio = 1'b0;
+    acnt = 0;
+    while (acnt < 10 && cycles < 5000) begin
+      @(posedge clk);
+      cycles = cycles + 1;
+      if (audio_valid) begin
+        acnt = acnt + 1;
+        if (audio_l != 16'd0 && audio_r != 16'd0) saw_audio = 1'b1;
+      end
+    end
+    if (!saw_audio) begin
+      $display("FAIL: S-DSP did not produce non-zero audio (acnt=%0d, L=$%04h, R=$%04h)", acnt, audio_l, audio_r);
+      fails = fails + 1;
+    end
+
     if (fails != 0) begin
       $display("SPC700 test: FAIL (%0d)", fails);
       $fatal(1);
     end
-    $display("SPC700 test: PASS (IPL handshake + 28-byte upload + DIV/MUL execution)");
+    $display("SPC700 test: PASS (IPL handshake + %0d-byte upload + DIV/MUL + S-DSP BRR audio)", plen);
     $finish;
   end
 endmodule

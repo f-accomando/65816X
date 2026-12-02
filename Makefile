@@ -204,6 +204,9 @@ cart: rom.hex
 cart-mutation: rom.hex
 	$(PY) sim/mutation_check.py --cart
 
+apu-mutation:
+	$(PY) sim/mutation_check.py --apu
+
 # The host port of a computer: the serial protocol with the SDRAM, the program of the computer, and
 # the demo ROM from the serial line to the picture of the board (needs iverilog)
 host:
@@ -316,7 +319,7 @@ manual-check:
 
 # Tutto quello che esegue la CI. The CI runs these targets in parallel jobs (.github/workflows/ci.yml).
 # The test runners start one test for each processor; SIM_JOBS=<n> sets another number.
-check: tables-check test mutation iverilog unit cpu cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation host host-mutation boot boot-mutation bench bench-mutation cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
+check: tables-check test mutation iverilog unit apu-mutation cpu cpu-timing bus-mutation dma dma-mutation video video-mutation sdram sdram-mutation cart cart-mutation host host-mutation boot boot-mutation bench bench-mutation cpu-int cpu-mutation ppu ppu-mutation hdma hdma-mutation ppu-sys demo demo-mutation synth pnr manual-check
 
 clean:
 	rm -rf build rom.hex

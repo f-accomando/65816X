@@ -34,7 +34,7 @@ module spc700 (
   assign dbg_psw = psw;
 
   // States
-  localparam [5:0]
+  localparam
     S_RST0     = 6'd0,
     S_RST1     = 6'd1,
     S_RST2     = 6'd2,

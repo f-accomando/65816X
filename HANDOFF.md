@@ -27,7 +27,7 @@ The Verilog skeleton follows the **multi-chip structure of the original SNES** (
 | Core 65816X | `rtl/cpu/` | all 256 opcodes, cycle by cycle; NMI, IRQ, reset; `WDM` `$01-$0B`, `$20-$2F` (`R0-R7`, `DOT3`, `CROSS3`) |
 | Ricoh 5A22 | `rtl/s_cpu_5a22.v` | registers `$42xx`, mul/div with the timing of the original, DMA and HDMA, 8 channels (modes 0-7), timer with dot 153 exception |
 | PPU1/PPU2 | `rtl/ppu/` | video timing, registers, memories, backgrounds of the modes 0 to 6, sprites, windows, colour math (`make ppu`), `ppu_bgpix` LUT optimization |
-| SPC700 + DSP | `rtl/apu/`, `rtl/apu_stub.v` | `rtl/apu/` has SPC700, 64 KB ARAM, 3 timers, IPL ROM, 8-voice BRR S-DSP (`make unit`); `apu_stub.v` stays in top until system integration |
+| SPC700 + DSP | `rtl/apu/` | SPC700 (256 opcodes), 64 KB ARAM, 3 timers, IPL ROM, 8-voice BRR/ADSR S-DSP wired in `snes_plus_top.v` |
 | WRAM | `rtl/wram.v` | 128 KB, mirrors, port `$2180-$2183` |
 | Cartridge | `rtl/cart_map.v`, `rtl/cart_sram.v`, `rtl/sys_mem_*.v`, `rtl/sdram_ctrl.v` | LoROM, HiROM, and ExHiROM (up to 8 MB) behind the memory port; 32 KB SRAM; SDRAM refresh counter runs in both SNES and accelerated modes |
 | Extensions | `rtl/ext_regs.v` | `$5F00` ID (`$58`), `$5F01` mode (2 = extended, enables `WDM`), `$5F02` speed, `$5F03` extension version (`$03`) |

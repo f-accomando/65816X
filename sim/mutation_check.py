@@ -953,6 +953,17 @@ CART_MUTANTS = [
     ('mp_bram', "if (n == 3'd2) low <= q;", "if (n == 3'd3) low <= q;", "the even byte is taken too late"),
 ]
 
+# Faults in the APU (SPC700, IPL ROM, S-DSP, apu_top): make apu-mutation must find each one
+APU_MUTANTS = [
+    ('spc700', "wire [15:0] mul_prod = {8'd0, y} * {8'd0, a};",
+     "wire [15:0] mul_prod = {8'd0, y} + {8'd0, a};", "SPC700 MUL adds instead of multiplying"),
+    ('spc700', "wire [8:0] div_sub = {div_y[7:0], div_a[7]} - {1'b0, x};",
+     "wire [8:0] div_sub = {div_y[7:0], div_a[7]} + {1'b0, x};", "SPC700 DIV adds instead of subtracting"),
+    ('apu_top', "ctrl_reg <= 8'h80; // IPL ROM enabled after reset",
+     "ctrl_reg <= 8'h00;", "IPL ROM disabled after reset"),
+    ('sdsp', "if (flg[6]) begin", "if (!flg[6]) begin", "S-DSP mute bit inverted"),
+]
+
 
 # faults that the test of the SDRAM controller must find (make sdram-mutation)
 SDRAM_CTRL_MUTANTS = [
@@ -1469,6 +1480,9 @@ if __name__ == '__main__':
         sys.exit(1 if run_system_sdram() or bad else 0)
     if sys.argv[1:] == ['--cart']:
         sys.exit(run_bench('cart', 'tb_cart', ['rtl/cart_map.v', 'rtl/mp_bram.v'], CART_MUTANTS))
+    if sys.argv[1:] == ['--apu']:
+        sys.exit(run_bench('apu', 'tb_spc700', ['rtl/apu/spc700_ipl.v', 'rtl/apu/spc700.v',
+                                                'rtl/apu/sdsp.v', 'rtl/apu/apu_top.v'], APU_MUTANTS))
     if sys.argv[1:] == ['--host']:
         sys.exit(run_bench('host', 'tb_host', ['rtl/uart_rx.v', 'rtl/uart_tx.v', 'rtl/host_port.v', 'rtl/mp_arb.v',
                                               'rtl/sdram_ctrl.v', 'tb/sdram_model.v'], HOST_MUTANTS))

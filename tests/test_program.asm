@@ -278,17 +278,23 @@ nov:    STA $7E005C         ; 04 00
         LDA $5F03
         STA $7E0066         ; 02
 
-; T9: registri enhanced, porte APU, pila
+; T9: registri enhanced, porte APU (handshake reale IPL), pila
         SEP #$20
         LDA $5F00
         STA $7E0016         ; 58
-        LDA $2140
+apu_aa: LDA $2140
+        CMP #$AA
+        BNE apu_aa
         STA $7E0017         ; AA
-        LDA $2141
+apu_bb: LDA $2141
+        CMP #$BB
+        BNE apu_bb
         STA $7E0018         ; BB
         LDA #$CC
         STA $2140
-        LDA $2140
+apu_cc: LDA $2140
+        CMP #$CC
+        BNE apu_cc
         STA $7E0019         ; CC
         REP #$20
         LDA #$A55A

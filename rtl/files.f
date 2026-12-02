@@ -29,7 +29,10 @@ rtl/ppu/ppu_blend.v
 rtl/ppu/ppu_math.v
 rtl/ppu/ppu_top.v
 rtl/mclk_nco.v
-rtl/apu_stub.v
+rtl/apu/spc700_ipl.v
+rtl/apu/spc700.v
+rtl/apu/sdsp.v
+rtl/apu/apu_top.v
 rtl/wram.v
 rtl/cart_map.v
 rtl/cart_sram.v

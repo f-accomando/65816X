@@ -11,8 +11,8 @@ module spc700_ipl (
 );
   always @* begin
     case (addr)
-      6'h00: data = 8'hCD; // $FFC0: MOV X, #$EF
-      6'h01: data = 8'hEF;
+      6'h00: data = 8'hCD; // $FFC0: MOV X, #$1F
+      6'h01: data = 8'h1F;
       6'h02: data = 8'hBD; // $FFC2: MOV SP, X
       6'h03: data = 8'hE8; // $FFC3: MOV A, #$00
       6'h04: data = 8'h00;

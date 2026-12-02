@@ -496,7 +496,8 @@ models of `EHXPLLL` and `ODDRX1F` for the simulation.
   with the model `tb/sd_model.v` only.
 - The 5A22 has no automatic controller read (`$4218-$421F`).
 - A DMA transfer between WRAM and `$2180` suppresses the write, as on the real SNES.
-- The APU is a placeholder.
+- `apu_top.v` implements the SPC700 CPU, 64 KB ARAM, 3 timers, 64-byte IPL ROM, 4 bidirectional
+  ports (`$2140-$2143`), and 8-voice 32 kHz BRR/ADSR S-DSP. Board audio output (I2S/HDMI) is open.
 - No source gives the rows of each field in interlace. In modes 5 and 6, line v of field f shows
   row 2v + f. A sprite with interlace shows row 2r + f of its line r.
 - Pseudo high resolution takes the left pixel from the sub screen. The sources differ.

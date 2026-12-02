@@ -131,12 +131,12 @@ module tb_host;
     repeat (10) @(posedge clk);
     rst = 1'b0;
     while (ready !== 1'b1) @(posedge clk);
-    check(run === 1'b0 && boot === 1'b0 && rom_mask === 22'h00FFFF, "the state after reset", rom_mask);
+    check(run === 1'b0 && boot === 1'b0 && rom_mask === 23'h00FFFF && mapper === 2'd0, "the state after reset", rom_mask);
     put("I"); answer("K", "I"); answer({4'h0, 1'b0, 3'b011}, "the status"); answer(8'd1, "the version");
     put("x"); answer("?", "an unknown command");
-    for (i = 0; i < 8; i = i + 1) begin
-      put("M"); put(i); answer("K", "M");
-      check(rom_mask === ((22'h8000 << i) - 1), "the mask of a ROM size", rom_mask);
+    for (i = 0; i < 9; i = i + 1) begin
+      put("M"); put(i | 8'h20); answer("K", "M");
+      check(rom_mask === ((23'h8000 << i) - 1) && mapper === 2'd2, "the mask of a ROM size", rom_mask);
     end
     put("M"); put(8'd1); answer("K", "M");
     // random blocks: write, then read back

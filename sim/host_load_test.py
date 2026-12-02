@@ -101,12 +101,24 @@ def main():
                 check(board.size == code and board.running, "%d bytes: size or start" % size)
         too_big = os.path.join(folder, 'big.sfc')
         with open(too_big, 'wb') as f:
-            f.write(rom(0x400000 + 1024, 1))
+            f.write(rom(0x800000 + 1024, 1))
         try:
             host_load.image_of(too_big)
-            check(False, "a file over 4 MB was taken")
+            check(False, "a file over 8 MB was taken")
         except rom_load.RomError:
             pass
+        # HiROM (1 MB -> code 0x15) and ExHiROM (6 MB -> padded to 8 MB, code 0x28)
+        for name, sz, hoff, mb, exp_code in (('hi.sfc', 0x100000, 0xFFC0, 0x21, 0x15),
+                                             ('ex.sfc', 0x600000, 0x40FFC0, 0x25, 0x28)):
+            p = os.path.join(folder, name)
+            d = bytearray(sz)
+            d[hoff:hoff + 21] = b'TEST MAPPER          '
+            d[hoff + 0x15] = mb
+            d[hoff + 0x3C:hoff + 0x3E] = b'\x00\x80'
+            with open(p, 'wb') as f:
+                f.write(d)
+            _, got, _ = host_load.image_of(p)
+            check(got == exp_code, "%s: code $%02X, want $%02X" % (name, got, exp_code))
         image = rom(0x10000, 5)
         for fault in ('test failed', 'bad memory', 'silent'):
             try:

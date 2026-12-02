@@ -1017,7 +1017,7 @@ HOST_MUTANTS = [
      "the boot ROM stays after a command of the computer"),
     ('host_port', "\"S\": begin started <= 1'b0; touched <= 1'b1;", "\"S\": begin started <= 1'b0;",
      "the computer cannot stop a start"),
-    ('host_port', "((22'h3F8000 >> (3'd7 - byte_in[2:0])) & 22'h3F8000)", "22'h008000",
+    ('host_port', "((23'h7F8000 >> (4'd8 - ((byte_in[3:0] > 4'd8) ? 4'd8 : byte_in[3:0]))) & 23'h7F8000)", "23'h008000",
      "each ROM size is 64 KB"),
     ('host_port', "if (quiet == {23{1'b1}}) state <= S_COMMAND;", ";", "a broken command waits for ever"),
 ]

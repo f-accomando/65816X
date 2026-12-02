@@ -4,7 +4,7 @@ This document passes the work to another Claude Code session. It records the use
 It records the proposals of the user and of Claude, with the result of each.
 It also records the ideas not yet in the code, the open points, and the next steps.
 
-Date: 2026-11-27. Repository: `f-accomando/65816X`. Main branch: `main`.
+Date: 2026-12-02. Repository: `f-accomando/65816X`. Main branch: `main`.
 
 > All numbers of LUT, BRAM, MHz, and fps in this file are **estimates** (±30%), except where the text
 > says "measured".
@@ -24,27 +24,29 @@ The Verilog skeleton follows the **multi-chip structure of the original SNES** (
 
 | Module | File | Status |
 |---|---|---|
-| Core 65816X | `rtl/cpu/` | all 256 opcodes, cycle by cycle; NMI, IRQ, reset |
-| Ricoh 5A22 | `rtl/s_cpu_5a22.v` | registers `$42xx`, mul/div with the timing of the original, DMA and HDMA, 8 channels (modes 0-7) |
-| PPU1/PPU2 | `rtl/ppu/` | video timing, registers, memories, backgrounds of the modes 0 to 6, sprites, windows, colour math (`make ppu`) |
+| Core 65816X | `rtl/cpu/` | all 256 opcodes, cycle by cycle; NMI, IRQ, reset; `WDM` `$01-$0B`, `$20-$2F` (`R0-R7`, `DOT3`, `CROSS3`) |
+| Ricoh 5A22 | `rtl/s_cpu_5a22.v` | registers `$42xx`, mul/div with the timing of the original, DMA and HDMA, 8 channels (modes 0-7), timer with dot 153 exception |
+| PPU1/PPU2 | `rtl/ppu/` | video timing, registers, memories, backgrounds of the modes 0 to 6, sprites, windows, colour math (`make ppu`), `ppu_bgpix` LUT optimization |
 | SPC700 + DSP | `rtl/apu_stub.v` | 4 ports with echo, signature `$AA/$BB` |
 | WRAM | `rtl/wram.v` | 128 KB, mirrors, port `$2180-$2183` |
-| Cartridge | `rtl/cart_map.v`, `rtl/sys_mem_*.v` | LoROM 64 KB behind the memory port: block memory, or the SDRAM in the simulation |
-| Extensions | `rtl/ext_regs.v` | `$5F00` ID (`$58`), `$5F01` mode (2 = extended, enables `WDM`), `$5F02` speed, `$5F03` extension version |
+| Cartridge | `rtl/cart_map.v`, `rtl/sys_mem_*.v`, `rtl/sdram_ctrl.v` | LoROM 64 KB behind the memory port; SDRAM refresh counter runs in both SNES and accelerated modes |
+| Extensions | `rtl/ext_regs.v` | `$5F00` ID (`$58`), `$5F01` mode (2 = extended, enables `WDM`), `$5F02` speed, `$5F03` extension version (`$03`) |
 | Top | `rtl/snes_plus_top.v` | connects all modules |
 
-Verification done (measured, `make check`):
-- `make test` and `make iverilog`: 106 checks.
-- `make mutation`: 19 of 19 faults found.
-- `make demo`: a ROM of the project runs on the full system and shows the expected picture. `make run` runs a small LoROM.
-- `make unit`: no differences.
-- `make cpu`: all 256 opcodes, cycle by cycle. `make cpu-int`: the interrupt tests pass. The public vectors run locally with `make cpu-public`.
-- `make cpu-mutation`: 60 of 60 faults found.
-- yosys synthesis: 128 BRAM blocks; about 5,700 LUT with Yosys 0.52.
-- The CI on GitHub passes.
+Verification done locally on 2026-12-02 (measured):
+- `make test` and `make iverilog`: 118/118 checks, 1,264 cycles, 0 with a wrong length.
+- `make mutation`: 28 of 28 faults found.
+- `make demo`: a ROM of the project runs on the full system and shows the expected picture.
+- `make ppu-unit`, `make ppu-sys`, `tb_c816_ext` (20,000 ops), `tb_timer`, `make sdram`: pass.
+- `make cpu` and `make cpu-int`: ran on commit `0a52ab2` (256/256 opcodes, 102,400 vectors).
+- `make synth` (Yosys 0.33): 14,902 equivalent LUT4 (18%), 129 `DP16KD` (62%), 3 `MULT18X18D` (2%).
+- `make synth-ppu` (Yosys 0.33): 8,523 equivalent LUT4 (down from 9,875).
+- `make pnr` (nextpnr 0.6, ran on `2c32ded`): 26.78 MHz (`clk_25mhz`), 71.89 MHz (`clk_pix`), 260.96 MHz (`clk_tmds`).
+- `make manual-check`: passes.
+- CI workflow (`.github/workflows/ci.yml`): upgraded to `@v7` (Node.js 24), rebalanced to 20 concurrent jobs, compile cache added to `sim/bench_run.py`.
 
-**Never run with verilator or on a board.** nextpnr runs in the CI (`make pnr`): 25.91 MHz.
-Details are in `docs/VERIFICATION.md`.
+Not run locally in full on the latest `main` (run CI after push): `make ppu` (373 scenes), `make ppu-mutation`, `make bench`, `make bench-mutation`, `make video`, `make video-mutation`, `make hdma`, `make hdma-mutation`, `make boot`, `make host`, `make cart`, `make cpu-mutation --irq`, `make sdram-mutation` (`sys`), and `make pnr` after `0e468bd`.
+**Never run with verilator or on a board.** Details are in `docs/VERIFICATION.md`.
 The WRAM now uses one address. The previous version did not go into BRAM, and the
 project did not fit in either FPGA.
 
@@ -97,8 +99,8 @@ only the first answers were pasted (CPU section). The other answers are not avai
 |---|---|---|
 | Two modes: SNES and Enhanced | **Adopted** | same ISA, no loss of compatibility |
 | "Controlled accelerated timing" (fast but keeps the PPU and peripheral windows) | **Adopted** | it becomes the middle mode: SNES / accelerated / enhanced (`$5F01`) |
-| Extensions through `WDM`: MUL32, DIV32, MAC, MOV32, FILL, BLIT, SIN/COS, ROT, DOT3, CROSS3 | **Partial** | the RTL has MUL, DIV, MAC, MACRD, MACCLR; the rest is to do |
-| 32-bit registers R0-R7 and ACC32, invisible in legacy mode | To do, approved (decision 12) | they do not touch SNES code |
+| Extensions through `WDM`: MUL32, DIV32, MAC, MOV32, FILL, BLIT, SIN/COS, ROT, DOT3, CROSS3 | **Partial** | the RTL has MUL, DIV, MULS, DIVS, MAC, MACS, MACRD, MACCLR, MACLD, DOT3, CROSS3; MUL32, DIV32, MOV32, ROT to do |
+| 32-bit registers R0-R7 and ACC32, invisible in legacy mode | **Adopted (done)** | `WDM $20-$2F` in extended native mode; they do not touch SNES code |
 | 32-bit internal ALU | **Not for now** (decision 13) | proposal of Claude: 32-bit extended mode with a prefix (the W65C832 was never produced) |
 | In-order pipeline with 3-5 stages | Changed: 3-stage prefetch | a 65816 with a byte bus gains little from 5 stages |
 | Branch prediction | Postponed | short pipeline, little gain |
@@ -245,9 +247,12 @@ Question 3 blocks F8 and F10; question 4 blocks the import of third-party files.
 ## 10. Suggested next step
 
 The work rules are in `CLAUDE.md`, and the open work is in `docs/progress/`. The order of the steps is
-in `docs/ROADMAP.md`. The next one is the cut of the slowest path (`docs/progress/system.md`). The
-benchmark ROM and its score are in `docs/PERFORMANCE.md`, section 7.
+in `docs/ROADMAP.md`.
+1. Push `main` (if not pushed yet) and verify that the new 20-job CI run is green.
+2. Continue with phase F7 (cycle-correct DMA/HDMA, HiROM/ExHiROM mappers), CPU prefetch (`docs/progress/cpu.md`), or phase F6 (SPC700 and S-DSP).
+3. Run the open board tests on the ULX3S (B1, B3, B4, and the monitor test of step P14).
+
 Criteria for each step:
 - The affected targets pass, and the CI of the branch is green.
 - Each new function has a check and at least one fault in `sim/mutation_check.py`.
-- The documents in `docs/` are up to date.
+- The documents in `docs/` and the manuals in `manuals/` are up to date.

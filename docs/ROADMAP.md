@@ -10,7 +10,7 @@ criterion and get a green CI.
 | F3 | Done | SNES timing: one clock with enable, 6/8/12 cycles, `bus_wait`, accelerated mode | cycle counts equal to the vectors; `bus_wait = 0` in SNES mode | reachable frequency |
 | F4 | Done in sim (board open) | Real memory: `mp_*` port, SDRAM controller and arbiter, ROM from SD or UART, boot ROM | `make check` with an SDRAM model; memory test on the board | SDRAM timing, license of the model |
 | F5 | Done in sim (monitor open) | PPU modes 0-7, OAM, CGRAM, HDMI output | simulation images equal to the expected images | LUT budget, VRAM bandwidth |
-| F6 | In progress | SPC700 and S-DSP (core, ARAM, IPL ROM in `rtl/apu/`; S-DSP audio open) | SPC700 vectors; audio compared with the expected audio | boot handshake of the games |
+| F6 | In progress | SPC700 and S-DSP (`rtl/apu/`: core, 64 KB ARAM, IPL ROM, 8-voice BRR S-DSP in `make unit`; system wiring open) | SPC700 vectors; audio compared with the expected audio | boot handshake of the games |
 | F7 | In progress | Compatibility: cycle-correct DMA and HDMA, LoROM/HiROM/ExHiROM mappers, 32 KB SRAM, DMA WRAM <-> `$2180` guard | public test ROMs with the expected result | edge cases (public test ROMs) |
 | F8 | In progress | Extensions: `WDM` math, R0-R7, `DOT3`, `CROSS3`; remaining `WDM`, advanced DMA, monitor, keyboard, on-machine assembler | one test and one mutant for each | depends on question 3 of HANDOFF |
 | F9 | Open | PPU+ toon 3D (rasterizer, Z for each tile, combiner) | images of test scenes; budget of A and B | SDRAM bandwidth |

@@ -69,7 +69,7 @@ unit: ppu-unit rom.hex
 	$(VVP) -n build/tb_c816_ext.vvp
 	$(IVERILOG) -g2012 -I tb -s tb_nco -o build/tb_nco.vvp $(BOARD_RTL) tb/ecp5_models.v tb/sdram_model.v tb/tb_nco.v
 	$(VVP) -n build/tb_nco.vvp
-	$(IVERILOG) -g2012 -s tb_spc700 -o build/tb_spc700.vvp rtl/apu/spc700_ipl.v rtl/apu/spc700.v rtl/apu/apu_top.v tb/tb_spc700.v
+	$(IVERILOG) -g2012 -s tb_spc700 -o build/tb_spc700.vvp rtl/apu/spc700_ipl.v rtl/apu/spc700.v rtl/apu/sdsp.v rtl/apu/apu_top.v tb/tb_spc700.v
 	$(VVP) -n build/tb_spc700.vvp
 
 # Unit tests of the PPU (needs iverilog): the timing against the description in its bench, and

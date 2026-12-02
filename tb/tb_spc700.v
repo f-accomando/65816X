@@ -22,11 +22,14 @@ module tb_spc700;
   wire hit;
   wire [15:0] dbg_pc;
   wire [7:0] dbg_a;
+  wire signed [15:0] audio_l, audio_r;
+  wire audio_valid;
 
   apu_top dut (
     .clk(clk), .rst(rst), .spc_en(spc_en),
     .addr(addr), .rd(rd), .wr(wr), .wdata(wdata), .rdata(rdata), .hit(hit),
-    .dbg_spc_pc(dbg_pc), .dbg_spc_a(dbg_a)
+    .dbg_spc_pc(dbg_pc), .dbg_spc_a(dbg_a),
+    .audio_l(audio_l), .audio_r(audio_r), .audio_valid(audio_valid)
   );
 
   integer fails = 0;

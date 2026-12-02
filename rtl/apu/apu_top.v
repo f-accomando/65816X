@@ -11,9 +11,12 @@ module apu_top (
   input [7:0] wdata,
   output reg [7:0] rdata,
   output hit,
-  // Debug outputs
+  // Debug & audio outputs
   output [15:0] dbg_spc_pc,
-  output [7:0] dbg_spc_a
+  output [7:0] dbg_spc_a,
+  output signed [15:0] audio_l,
+  output signed [15:0] audio_r,
+  output audio_valid
 );
   assign hit = (addr[22] == 1'b0) && (addr[15:6] == 10'h085); // $2140-$217F (mirrors $2140-$2143)
 
@@ -34,15 +37,22 @@ module apu_top (
   wire [7:0] spc_x, spc_y, spc_sp, spc_psw;
 
   // 64 KB ARAM (single address, registered read -> DP16KD)
+  // Shared between SPC700 (on spc_en) and S-DSP (when !spc_en).
   reg [7:0] aram [0:65535];
   reg [7:0] aram_q;
   wire is_io = (spc_addr[15:4] == 12'h00F);
   wire is_ipl = (spc_addr[15:6] == 10'h3FF);
-  wire aram_we = !rst && spc_wr && !is_io;
+  wire dsp_aram_req, dsp_aram_we;
+  wire [15:0] dsp_aram_addr;
+  wire [7:0] dsp_aram_wdata;
+  wire dsp_grant = dsp_aram_req && !spc_en;
+  wire [15:0] aram_addr = dsp_grant ? dsp_aram_addr : spc_addr;
+  wire aram_we = !rst && (dsp_grant ? dsp_aram_we : (spc_wr && !is_io));
+  wire [7:0] aram_wdata = dsp_grant ? dsp_aram_wdata : spc_wdata;
 
   always @(posedge clk) begin
-    if (aram_we) aram[spc_addr] <= spc_wdata;
-    aram_q <= aram[spc_addr];
+    if (aram_we) aram[aram_addr] <= aram_wdata;
+    aram_q <= aram[aram_addr];
   end
 
   // 64-byte IPL ROM
@@ -51,13 +61,23 @@ module apu_top (
 
   // Internal I/O registers ($00F0-$00FF)
   reg [7:0] test_reg, ctrl_reg, dsp_addr;
-  reg [7:0] dsp_regs [0:127];
+  wire [7:0] dsp_rdata;
   reg [7:0] t_div [0:2];
   reg [7:0] t_cnt [0:2];
   reg [3:0] t_out [0:2];
   reg [6:0] prescale;
 
   wire ipl_en = ctrl_reg[7];
+  wire sample_tick = spc_en && (prescale[4:0] == 5'h1F); // 32 kHz (every 32 SPC cycles)
+
+  sdsp u_dsp (
+    .clk(clk), .rst(rst), .sample_tick(sample_tick),
+    .reg_addr(dsp_addr[6:0]), .reg_we(spc_wr && is_io && (spc_addr[3:0] == 4'h3)),
+    .reg_wdata(spc_wdata), .reg_rdata(dsp_rdata),
+    .aram_busy(spc_en), .aram_req(dsp_aram_req), .aram_we(dsp_aram_we),
+    .aram_addr(dsp_aram_addr), .aram_wdata(dsp_aram_wdata), .aram_rdata(aram_q),
+    .audio_l(audio_l), .audio_r(audio_r), .audio_valid(audio_valid)
+  );
 
   // Registered I/O and IPL read
   reg is_io_q, use_ipl_q;
@@ -66,7 +86,7 @@ module apu_top (
   always @* begin
     case (spc_addr[3:0])
       4'h2: io_comb = dsp_addr;
-      4'h3: io_comb = dsp_regs[dsp_addr[6:0]];
+      4'h3: io_comb = dsp_rdata;
       4'h4: io_comb = cpu_to_spc[0];
       4'h5: io_comb = cpu_to_spc[1];
       4'h6: io_comb = cpu_to_spc[2];
@@ -137,7 +157,7 @@ module apu_top (
             if (spc_wdata[2] && !ctrl_reg[2]) begin t_cnt[2] <= 8'd0; t_out[2] <= 4'd0; end
           end
           4'h2: dsp_addr <= spc_wdata;
-          4'h3: dsp_regs[dsp_addr[6:0]] <= spc_wdata;
+          4'h3: ; // handled by u_dsp
           4'h4: spc_to_cpu[0] <= spc_wdata;
           4'h5: spc_to_cpu[1] <= spc_wdata;
           4'h6: spc_to_cpu[2] <= spc_wdata;

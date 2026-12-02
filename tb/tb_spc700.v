@@ -12,8 +12,9 @@ module tb_spc700;
   always #5 clk = ~clk;
 
   reg rst = 1'b1;
-  reg spc_en = 1'b0;
-  always @(posedge clk) spc_en <= ~spc_en; // 1 enable per 2 clks
+  reg [1:0] spc_div = 2'd0;
+  always @(posedge clk) spc_div <= spc_div + 2'd1;
+  wire spc_en = (spc_div == 2'd0); // 1 enable per 4 clks
 
   reg [23:0] addr = 24'd0;
   reg rd = 1'b0, wr = 1'b0;

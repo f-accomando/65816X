@@ -37,15 +37,26 @@ module apu_top (
   wire [7:0] spc_x, spc_y, spc_sp, spc_psw;
 
   // 64 KB ARAM (single address, registered read -> DP16KD)
-  // Shared between SPC700 (on spc_en) and S-DSP (when !spc_en).
+  // Shared between SPC700 (clk 0..1 of each spc_en) and S-DSP (free clks when !spc_en && !spc_en_q).
   reg [7:0] aram [0:65535];
-  reg [7:0] aram_q;
+  reg [7:0] aram_q, spc_aram_q;
+  reg spc_en_q, spc_en_q2;
+  always @(posedge clk) begin
+    if (rst) begin
+      spc_en_q <= 1'b0;
+      spc_en_q2 <= 1'b0;
+    end else begin
+      spc_en_q <= spc_en;
+      spc_en_q2 <= spc_en_q;
+    end
+  end
+
   wire is_io = (spc_addr[15:4] == 12'h00F);
   wire is_ipl = (spc_addr[15:6] == 10'h3FF);
   wire dsp_aram_req, dsp_aram_we;
   wire [15:0] dsp_aram_addr;
   wire [7:0] dsp_aram_wdata;
-  wire dsp_grant = dsp_aram_req && !spc_en;
+  wire dsp_grant = dsp_aram_req && !spc_en && !spc_en_q;
   wire [15:0] aram_addr = dsp_grant ? dsp_aram_addr : spc_addr;
   wire aram_we = !rst && (dsp_grant ? dsp_aram_we : (spc_wr && !is_io));
   wire [7:0] aram_wdata = dsp_grant ? dsp_aram_wdata : spc_wdata;
@@ -53,6 +64,7 @@ module apu_top (
   always @(posedge clk) begin
     if (aram_we) aram[aram_addr] <= aram_wdata;
     aram_q <= aram[aram_addr];
+    if (spc_en_q2) spc_aram_q <= aram_q;
   end
 
   // 64-byte IPL ROM
@@ -105,7 +117,7 @@ module apu_top (
     ipl_q     <= ipl_d;
   end
 
-  wire [7:0] spc_rdata = is_io_q ? io_q : use_ipl_q ? ipl_q : aram_q;
+  wire [7:0] spc_rdata = is_io_q ? io_q : use_ipl_q ? ipl_q : spc_aram_q;
 
   spc700 u_spc (
     .clk(clk), .rst(rst), .en(spc_en),

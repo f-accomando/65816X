@@ -105,7 +105,8 @@ module sdsp (
     S_ECHO_WR2  = 5'd23,
     S_ECHO_WR3  = 5'd24,
     S_OUT       = 5'd25,
-    S_ECHO_SUM  = 5'd26;
+    S_ECHO_SUM  = 5'd26,
+    S_ENV2      = 5'd27;
 
   reg [4:0] st;
   reg [2:0] v;
@@ -113,6 +114,7 @@ module sdsp (
   reg [15:0] ptr_tmp;
   reg [4:0] nib_need;
   reg [19:0] acc_l, acc_r, eacc_l, eacc_r;
+  reg [15:0] interp_samp, env_samp;
 
   // Current voice register fields
   wire [6:0] vbase = {v, 4'h0};
@@ -176,11 +178,11 @@ module sdsp (
                     + {{4{vs3[15]}}, vs3[15:2]} + {{4{vs4[15]}}, vs4[15:2]};
   wire [15:0] raw_samp = non[v] ? noise_samp : g_sum[16:1];
 
-  // Voice sample * unsigned 11-bit envelope -> 16-bit two's-complement
-  wire [26:0] env_prod = {{11{raw_samp[15]}}, raw_samp} * {16'd0, v_env_cur};
+  // Voice sample * unsigned 11-bit envelope -> 16-bit two's-complement (pipelined via interp_samp -> env_samp)
+  wire [26:0] env_prod = {{11{interp_samp[15]}}, interp_samp} * {16'd0, v_env_cur};
   wire [15:0] v_samp   = env_prod[26:11];
-  wire [23:0] prod_l   = {{8{v_samp[15]}}, v_samp} * {{16{v_voll[7]}}, v_voll};
-  wire [23:0] prod_r   = {{8{v_samp[15]}}, v_samp} * {{16{v_volr[7]}}, v_volr};
+  wire [23:0] prod_l   = {{8{env_samp[15]}}, env_samp} * {{16{v_voll[7]}}, v_voll};
+  wire [23:0] prod_r   = {{8{env_samp[15]}}, env_samp} * {{16{v_volr[7]}}, v_volr};
 
   // Echo FIR tap multiply
   wire [7:0]  fir_c  = regs[{fir_idx, 4'hF}];
@@ -246,6 +248,8 @@ module sdsp (
       er_in <= 16'd0;
       ew_l <= 16'd0;
       ew_r <= 16'd0;
+      interp_samp <= 16'd0;
+      env_samp <= 16'd0;
       v_env[0] <= 11'd0; v_env[1] <= 11'd0; v_env[2] <= 11'd0; v_env[3] <= 11'd0;
       v_env[4] <= 11'd0; v_env[5] <= 11'd0; v_env[6] <= 11'd0; v_env[7] <= 11'd0;
       v_env_st[0] <= 2'd3; v_env_st[1] <= 2'd3; v_env_st[2] <= 2'd3; v_env_st[3] <= 2'd3;
@@ -423,6 +427,12 @@ module sdsp (
             endcase
           end
           v_envx[v] <= {1'b0, v_env_cur[10:4]};
+          interp_samp <= raw_samp;
+          st <= S_ENV2;
+        end
+
+        S_ENV2: begin
+          env_samp <= v_samp;
           v_outx[v] <= v_samp[15:8];
           st <= S_MIX;
         end

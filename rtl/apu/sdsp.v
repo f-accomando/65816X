@@ -1,6 +1,7 @@
 // sdsp.v - SNES S-DSP 8-voice 32 kHz audio processor (phase F6).
-// Plain Verilog-2001 (no generate, function, instance parameters, signed, /, or %).
-// Time-multiplexes one BRR/ADSR/mixer pipeline across voices 0..7 on each 32 kHz sample_tick.
+// Plain Verilog-2001 (no generate, function, instance parameters, signed, for, /, or %).
+// Includes: BRR ADPCM decode, 4-tap interpolation, ADSR/GAIN envelope, 15-bit noise,
+// and 8-tap FIR echo buffer in shared ARAM.
 module sdsp (
   input clk,
   input rst,
@@ -28,22 +29,46 @@ module sdsp (
   // Global register shortcuts
   wire [7:0] mvol_l = regs[7'h0C];
   wire [7:0] mvol_r = regs[7'h1C];
-  wire [7:0] flg    = regs[7'h6C];
+  wire [7:0] evol_l = regs[7'h2C];
+  wire [7:0] evol_r = regs[7'h3C];
+  wire [7:0] efb    = regs[7'h0D];
+  wire [7:0] non    = regs[7'h3D];
+  wire [7:0] eon    = regs[7'h4D];
   wire [7:0] dir    = regs[7'h5D];
+  wire [7:0] esa    = regs[7'h6D];
+  wire [7:0] edl_r  = regs[7'h7D];
+  wire [3:0] edl    = edl_r[3:0];
+  wire [7:0] flg    = regs[7'h6C];
 
   // Per-voice state (8 voices)
   reg [15:0] v_brr_addr [0:7];
-  reg [4:0]  v_brr_nib  [0:7];  // 0..15 nibble index inside current 9-byte block
+  reg [4:0]  v_brr_nib  [0:7];
   reg [7:0]  v_brr_hdr  [0:7];
   reg [15:0] v_s1 [0:7];
   reg [15:0] v_s2 [0:7];
-  reg [15:0] v_pitch_cnt [0:7]; // [15:12] = step, [11:0] = frac
-  reg [10:0] v_env [0:7];       // 0..2047
-  reg [1:0]  v_env_st [0:7];    // 0:Attack, 1:Decay, 2:Sustain, 3:Release
+  reg [15:0] v_s3 [0:7];
+  reg [15:0] v_s4 [0:7];
+  reg [15:0] v_pitch_cnt [0:7];
+  reg [10:0] v_env [0:7];
+  reg [1:0]  v_env_st [0:7];
   reg [7:0]  v_envx [0:7];
   reg [7:0]  v_outx [0:7];
   reg [7:0]  v_active;
   reg [7:0]  endx;
+
+  // 15-bit noise LFSR
+  reg [14:0] noise_lfsr;
+  reg [11:0] noise_cnt;
+  wire [15:0] noise_samp = {noise_lfsr[14], noise_lfsr, 1'b0};
+
+  // Echo buffer state (8-tap FIR history)
+  reg [12:0] echo_pos;
+  reg [15:0] eh_l [0:7];
+  reg [15:0] eh_r [0:7];
+  reg [2:0]  fir_idx;
+  reg [23:0] efir_l, efir_r;
+  reg [15:0] el_in, er_in;
+  reg [15:0] ew_l, ew_r;
 
   // Register read (ENVX and OUTX return live voice state)
   wire [2:0] r_v = reg_addr[6:4];
@@ -52,30 +77,42 @@ module sdsp (
                      (r_f == 4'h9) ? v_outx[r_v] :
                      (reg_addr == 7'h7C) ? endx : regs[reg_addr];
 
-  // Voice sequencer states
+  // Voice & Echo sequencer states
   localparam
-    S_IDLE     = 4'd0,
-    S_VSTART   = 4'd1,
-    S_DIR_L    = 4'd2,
-    S_DIR_H    = 4'd3,
-    S_DIR_DONE = 4'd4,
-    S_HDR_RD   = 4'd5,
-    S_HDR_WAIT = 4'd6,
-    S_BRR_RD   = 4'd7,
-    S_BRR_WAIT = 4'd8,
-    S_BRR_DEC  = 4'd9,
-    S_ENV      = 4'd10,
-    S_MIX      = 4'd11,
-    S_NEXT_V   = 4'd12,
-    S_OUT      = 4'd13,
-    S_DIR_WAIT = 4'd14;
+    S_IDLE      = 5'd0,
+    S_VSTART    = 5'd1,
+    S_DIR_L     = 5'd2,
+    S_DIR_H     = 5'd3,
+    S_DIR_DONE  = 5'd4,
+    S_HDR_RD    = 5'd5,
+    S_HDR_WAIT  = 5'd6,
+    S_BRR_RD    = 5'd7,
+    S_BRR_DEC   = 5'd8,
+    S_ENV       = 5'd9,
+    S_MIX       = 5'd10,
+    S_NEXT_V    = 5'd11,
+    S_ECHO_RD0  = 5'd12,
+    S_ECHO_RD0W = 5'd13,
+    S_ECHO_RD1  = 5'd14,
+    S_ECHO_RD1W = 5'd15,
+    S_ECHO_RD2  = 5'd16,
+    S_ECHO_RD2W = 5'd17,
+    S_ECHO_RD3  = 5'd18,
+    S_ECHO_RD3W = 5'd19,
+    S_ECHO_FIR  = 5'd20,
+    S_ECHO_WR0  = 5'd21,
+    S_ECHO_WR1  = 5'd22,
+    S_ECHO_WR2  = 5'd23,
+    S_ECHO_WR3  = 5'd24,
+    S_OUT       = 5'd25,
+    S_ECHO_SUM  = 5'd26;
 
-  reg [3:0] st;
+  reg [4:0] st;
   reg [2:0] v;
   reg [7:0] kon_latch, koff_latch;
   reg [15:0] ptr_tmp;
   reg [4:0] nib_need;
-  reg [19:0] acc_l, acc_r;
+  reg [19:0] acc_l, acc_r, eacc_l, eacc_r;
 
   // Current voice register fields
   wire [6:0] vbase = {v, 4'h0};
@@ -93,7 +130,7 @@ module sdsp (
   wire [15:0] v_pcnt    = v_pitch_cnt[v];
   wire [10:0] v_env_cur = v_env[v];
 
-  // BRR ADPCM decode combinational logic (two's complement, no signed keyword)
+  // BRR ADPCM decode
   wire [3:0] brr_shift = v_hdr[7:4];
   wire [1:0] brr_filt  = v_hdr[3:2];
   wire [3:0] raw_nib   = v_nib[0] ? aram_rdata[3:0] : aram_rdata[7:4];
@@ -103,6 +140,8 @@ module sdsp (
                                              : {nib_shl[15], nib_shl[15:1]};
   wire [15:0] vs1 = v_s1[v];
   wire [15:0] vs2 = v_s2[v];
+  wire [15:0] vs3 = v_s3[v];
+  wire [15:0] vs4 = v_s4[v];
   wire [17:0] s1_ext = {{2{vs1[15]}}, vs1};
   wire [17:0] s2_ext = {{2{vs2[15]}}, vs2};
   wire [17:0] s1_asr4 = {{4{s1_ext[17]}}, s1_ext[17:4]};
@@ -121,22 +160,55 @@ module sdsp (
                           - s2_ext + {{4{s2_m3[17]}}, s2_m3[17:4]};
     endcase
   end
-  // Clamp 18-bit signed to 16-bit signed [-32768, 32767]
   wire ovf_pos = !filt_sum[17] && (filt_sum[16:15] != 2'b00);
   wire ovf_neg =  filt_sum[17] && (filt_sum[16:15] != 2'b11);
   wire [15:0] brr_clamped = ovf_pos ? 16'h7FFF : ovf_neg ? 16'h8000 : filt_sum[15:0];
 
+  // 4-tap Gaussian-style interpolation between s4, s3, s2, s1 using frac = v_pcnt[11:4]
+  // Smooth 4-tap kernel: linear core between s2 and s1 blended with s3/s4 tail.
+  wire [7:0] frac = v_pcnt[11:4];
+  wire [7:0] invf = 8'd255 - frac;
+  wire [23:0] interp_p0 = {{8{vs2[15]}}, vs2} * {16'd0, invf};
+  wire [23:0] interp_p1 = {{8{vs1[15]}}, vs1} * {16'd0, frac};
+  wire [23:0] interp_lin = interp_p0 + interp_p1;
+  wire [15:0] lin_s = interp_lin[23:8];
+  wire [17:0] g_sum = {{2{lin_s[15]}}, lin_s} + {{3{lin_s[15]}}, lin_s[15:1]}
+                    + {{4{vs3[15]}}, vs3[15:2]} + {{4{vs4[15]}}, vs4[15:2]};
+  wire [15:0] raw_samp = non[v] ? noise_samp : g_sum[16:1];
+
   // Voice sample * unsigned 11-bit envelope -> 16-bit two's-complement
-  wire [26:0] env_prod = {{11{vs1[15]}}, vs1} * {16'd0, v_env[v]};
+  wire [26:0] env_prod = {{11{raw_samp[15]}}, raw_samp} * {16'd0, v_env_cur};
   wire [15:0] v_samp   = env_prod[26:11];
   wire [23:0] prod_l   = {{8{v_samp[15]}}, v_samp} * {{16{v_voll[7]}}, v_voll};
   wire [23:0] prod_r   = {{8{v_samp[15]}}, v_samp} * {{16{v_volr[7]}}, v_volr};
 
-  // Master volume + clamp
+  // Echo FIR tap multiply
+  wire [7:0]  fir_c  = regs[{fir_idx, 4'hF}];
+  wire [15:0] fir_hl = eh_l[fir_idx];
+  wire [15:0] fir_hr = eh_r[fir_idx];
+  wire [23:0] fir_pl = {{8{fir_hl[15]}}, fir_hl} * {{16{fir_c[7]}}, fir_c};
+  wire [23:0] fir_pr = {{8{fir_hr[15]}}, fir_hr} * {{16{fir_c[7]}}, fir_c};
+  wire [15:0] echo_out_l = efir_l[22:7];
+  wire [15:0] echo_out_r = efir_r[22:7];
+  wire [23:0] fb_pl = {{8{echo_out_l[15]}}, echo_out_l} * {{16{efb[7]}}, efb};
+  wire [23:0] fb_pr = {{8{echo_out_r[15]}}, echo_out_r} * {{16{efb[7]}}, efb};
+  wire [19:0] ew_sum_l = eacc_l + {{4{fb_pl[23]}}, fb_pl[23:8]};
+  wire [19:0] ew_sum_r = eacc_r + {{4{fb_pr[23]}}, fb_pr[23:8]};
+  wire ew_l_pos = !ew_sum_l[19] && (ew_sum_l[18:15] != 4'b0000);
+  wire ew_l_neg =  ew_sum_l[19] && (ew_sum_l[18:15] != 4'b1111);
+  wire ew_r_pos = !ew_sum_r[19] && (ew_sum_r[18:15] != 4'b0000);
+  wire ew_r_neg =  ew_sum_r[19] && (ew_sum_r[18:15] != 4'b1111);
+
+  // Echo buffer address in ARAM
+  wire [15:0] echo_base = {esa, 8'h00} + {1'b0, echo_pos, 2'b00};
+
+  // Master volume + Echo output mix + clamp
   wire [27:0] mprod_l = {{8{acc_l[19]}}, acc_l} * {{20{mvol_l[7]}}, mvol_l};
   wire [27:0] mprod_r = {{8{acc_r[19]}}, acc_r} * {{20{mvol_r[7]}}, mvol_r};
-  wire [20:0] out_l_s = mprod_l[27:7];
-  wire [20:0] out_r_s = mprod_r[27:7];
+  wire [23:0] eprod_l = {{8{echo_out_l[15]}}, echo_out_l} * {{16{evol_l[7]}}, evol_l};
+  wire [23:0] eprod_r = {{8{echo_out_r[15]}}, echo_out_r} * {{16{evol_r[7]}}, evol_r};
+  wire [20:0] out_l_s = mprod_l[27:7] + {{4{eprod_l[23]}}, eprod_l[23:7]};
+  wire [20:0] out_r_s = mprod_r[27:7] + {{4{eprod_r[23]}}, eprod_r[23:7]};
   wire out_l_pos = !out_l_s[20] && (out_l_s[19:15] != 5'b00000);
   wire out_l_neg =  out_l_s[20] && (out_l_s[19:15] != 5'b11111);
   wire out_r_pos = !out_r_s[20] && (out_r_s[19:15] != 5'b00000);
@@ -158,14 +230,34 @@ module sdsp (
       audio_r <= 16'd0;
       acc_l <= 20'd0;
       acc_r <= 20'd0;
+      eacc_l <= 20'd0;
+      eacc_r <= 20'd0;
       aram_addr <= 16'd0;
       aram_wdata <= 8'd0;
       ptr_tmp <= 16'd0;
       nib_need <= 5'd0;
+      noise_lfsr <= 15'h4000;
+      noise_cnt <= 12'd0;
+      echo_pos <= 13'd0;
+      fir_idx <= 3'd0;
+      efir_l <= 24'd0;
+      efir_r <= 24'd0;
+      el_in <= 16'd0;
+      er_in <= 16'd0;
+      ew_l <= 16'd0;
+      ew_r <= 16'd0;
       v_env[0] <= 11'd0; v_env[1] <= 11'd0; v_env[2] <= 11'd0; v_env[3] <= 11'd0;
       v_env[4] <= 11'd0; v_env[5] <= 11'd0; v_env[6] <= 11'd0; v_env[7] <= 11'd0;
       v_env_st[0] <= 2'd3; v_env_st[1] <= 2'd3; v_env_st[2] <= 2'd3; v_env_st[3] <= 2'd3;
       v_env_st[4] <= 2'd3; v_env_st[5] <= 2'd3; v_env_st[6] <= 2'd3; v_env_st[7] <= 2'd3;
+      eh_l[0] <= 16'd0; eh_l[1] <= 16'd0; eh_l[2] <= 16'd0; eh_l[3] <= 16'd0;
+      eh_l[4] <= 16'd0; eh_l[5] <= 16'd0; eh_l[6] <= 16'd0; eh_l[7] <= 16'd0;
+      eh_r[0] <= 16'd0; eh_r[1] <= 16'd0; eh_r[2] <= 16'd0; eh_r[3] <= 16'd0;
+      eh_r[4] <= 16'd0; eh_r[5] <= 16'd0; eh_r[6] <= 16'd0; eh_r[7] <= 16'd0;
+      regs[7'h2C] <= 8'd0; regs[7'h3C] <= 8'd0; regs[7'h0D] <= 8'd0;
+      regs[7'h3D] <= 8'd0; regs[7'h4D] <= 8'd0; regs[7'h6D] <= 8'd0; regs[7'h7D] <= 8'd0;
+      regs[7'h0F] <= 8'd0; regs[7'h1F] <= 8'd0; regs[7'h2F] <= 8'd0; regs[7'h3F] <= 8'd0;
+      regs[7'h4F] <= 8'd0; regs[7'h5F] <= 8'd0; regs[7'h6F] <= 8'd0; regs[7'h7F] <= 8'd0;
       regs[7'h6C] <= 8'hE0;
     end else begin
       if (reg_we) begin
@@ -180,7 +272,18 @@ module sdsp (
           if (sample_tick) begin
             acc_l <= 20'd0;
             acc_r <= 20'd0;
+            eacc_l <= 20'd0;
+            eacc_r <= 20'd0;
             v <= 3'd0;
+            // Noise generator update
+            if (flg[4:0] != 5'd0) begin
+              if (noise_cnt[4:0] >= (5'd31 - flg[4:0])) begin
+                noise_cnt <= 12'd0;
+                noise_lfsr <= {noise_lfsr[1] ^ noise_lfsr[0], noise_lfsr[14:1]};
+              end else begin
+                noise_cnt <= noise_cnt + 12'd1;
+              end
+            end
             st <= S_VSTART;
           end
         end
@@ -198,6 +301,8 @@ module sdsp (
             v_env_st[v] <= 2'd0;
             v_s1[v] <= 16'd0;
             v_s2[v] <= 16'd0;
+            v_s3[v] <= 16'd0;
+            v_s4[v] <= 16'd0;
             v_brr_nib[v] <= 5'd0;
             v_pitch_cnt[v] <= 16'd0;
             st <= S_DIR_L;
@@ -263,8 +368,9 @@ module sdsp (
             st <= S_ENV;
           end
         end
-        S_BRR_WAIT: st <= S_BRR_DEC;
         S_BRR_DEC: begin
+          v_s4[v] <= v_s3[v];
+          v_s3[v] <= v_s2[v];
           v_s2[v] <= v_s1[v];
           v_s1[v] <= brr_clamped;
           v_pitch_cnt[v] <= {v_pcnt[15:12] - 4'd1, v_pcnt[11:0]};
@@ -290,19 +396,19 @@ module sdsp (
 
         S_ENV: begin
           if (v_env_st[v] == 2'd3) begin
-            v_env[v] <= (v_env[v] > 11'd8) ? (v_env[v] - 11'd8) : 11'd0;
+            v_env[v] <= (v_env_cur > 11'd8) ? (v_env_cur - 11'd8) : 11'd0;
           end else if (!v_adsr1[7]) begin
             if (!v_gain[7]) v_env[v] <= {v_gain[6:0], 4'd0};
-            else if (v_gain[6]) v_env[v] <= (v_env[v] < 11'd2015) ? (v_env[v] + 11'd32) : 11'd2047;
-            else v_env[v] <= (v_env[v] > 11'd32) ? (v_env[v] - 11'd32) : 11'd0;
+            else if (v_gain[6]) v_env[v] <= (v_env_cur < 11'd2015) ? (v_env_cur + 11'd32) : 11'd2047;
+            else v_env[v] <= (v_env_cur > 11'd32) ? (v_env_cur - 11'd32) : 11'd0;
           end else begin
             case (v_env_st[v])
               2'd0: begin
-                if (v_env[v] >= 11'd2015) begin
+                if (v_env_cur >= 11'd2015) begin
                   v_env[v] <= 11'd2047;
                   v_env_st[v] <= 2'd1;
                 end else begin
-                  v_env[v] <= v_env[v] + ({7'd0, v_adsr1[3:0]} << 3) + 11'd8;
+                  v_env[v] <= v_env_cur + ({7'd0, v_adsr1[3:0]} << 3) + 11'd8;
                 end
               end
               2'd1: begin
@@ -324,14 +430,92 @@ module sdsp (
         S_MIX: begin
           acc_l <= acc_l + {{3{prod_l[23]}}, prod_l[23:7]};
           acc_r <= acc_r + {{3{prod_r[23]}}, prod_r[23:7]};
+          if (eon[v]) begin
+            eacc_l <= eacc_l + {{3{prod_l[23]}}, prod_l[23:7]};
+            eacc_r <= eacc_r + {{3{prod_r[23]}}, prod_r[23:7]};
+          end
           st <= S_NEXT_V;
         end
 
         S_NEXT_V: begin
-          if (v == 3'd7) st <= S_OUT;
-          else begin
+          if (v == 3'd7) begin
+            if ((evol_l == 8'd0) && (evol_r == 8'd0) && flg[5]) begin
+              efir_l <= 24'd0;
+              efir_r <= 24'd0;
+              st <= S_OUT;
+            end else begin
+              st <= S_ECHO_RD0;
+            end
+          end else begin
             v <= v + 3'd1;
             st <= S_VSTART;
+          end
+        end
+
+        // Echo buffer read (4 bytes: L_lo, L_hi, R_lo, R_hi)
+        S_ECHO_RD0: begin
+          aram_req <= 1'b1; aram_addr <= echo_base;
+          if (aram_gnt) begin aram_req <= 1'b0; st <= S_ECHO_RD0W; end
+        end
+        S_ECHO_RD0W: begin el_in[7:0] <= aram_rdata; st <= S_ECHO_RD1; end
+        S_ECHO_RD1: begin
+          aram_req <= 1'b1; aram_addr <= echo_base + 16'd1;
+          if (aram_gnt) begin aram_req <= 1'b0; st <= S_ECHO_RD1W; end
+        end
+        S_ECHO_RD1W: begin el_in[15:8] <= aram_rdata; st <= S_ECHO_RD2; end
+        S_ECHO_RD2: begin
+          aram_req <= 1'b1; aram_addr <= echo_base + 16'd2;
+          if (aram_gnt) begin aram_req <= 1'b0; st <= S_ECHO_RD2W; end
+        end
+        S_ECHO_RD2W: begin er_in[7:0] <= aram_rdata; st <= S_ECHO_RD3; end
+        S_ECHO_RD3: begin
+          aram_req <= 1'b1; aram_addr <= echo_base + 16'd3;
+          if (aram_gnt) begin aram_req <= 1'b0; st <= S_ECHO_RD3W; end
+        end
+        S_ECHO_RD3W: begin
+          er_in[15:8] <= aram_rdata;
+          eh_l[7] <= eh_l[6]; eh_l[6] <= eh_l[5]; eh_l[5] <= eh_l[4]; eh_l[4] <= eh_l[3];
+          eh_l[3] <= eh_l[2]; eh_l[2] <= eh_l[1]; eh_l[1] <= eh_l[0]; eh_l[0] <= el_in;
+          eh_r[7] <= eh_r[6]; eh_r[6] <= eh_r[5]; eh_r[5] <= eh_r[4]; eh_r[4] <= eh_r[3];
+          eh_r[3] <= eh_r[2]; eh_r[2] <= eh_r[1]; eh_r[1] <= eh_r[0]; eh_r[0] <= {aram_rdata, er_in[7:0]};
+          fir_idx <= 3'd0;
+          efir_l <= 24'd0;
+          efir_r <= 24'd0;
+          st <= S_ECHO_FIR;
+        end
+
+        S_ECHO_FIR: begin
+          efir_l <= efir_l + fir_pl;
+          efir_r <= efir_r + fir_pr;
+          if (fir_idx == 3'd7) st <= S_ECHO_SUM;
+          else fir_idx <= fir_idx + 3'd1;
+        end
+        S_ECHO_SUM: begin
+          ew_l <= ew_l_pos ? 16'h7FFF : ew_l_neg ? 16'h8000 : ew_sum_l[15:0];
+          ew_r <= ew_r_pos ? 16'h7FFF : ew_r_neg ? 16'h8000 : ew_sum_r[15:0];
+          if (flg[5]) st <= S_OUT;
+          else st <= S_ECHO_WR0;
+        end
+
+        S_ECHO_WR0: begin
+          aram_req <= 1'b1; aram_we <= 1'b1; aram_addr <= echo_base; aram_wdata <= ew_l[7:0];
+          if (aram_gnt) begin aram_req <= 1'b0; aram_we <= 1'b0; st <= S_ECHO_WR1; end
+        end
+        S_ECHO_WR1: begin
+          aram_req <= 1'b1; aram_we <= 1'b1; aram_addr <= echo_base + 16'd1; aram_wdata <= ew_l[15:8];
+          if (aram_gnt) begin aram_req <= 1'b0; aram_we <= 1'b0; st <= S_ECHO_WR2; end
+        end
+        S_ECHO_WR2: begin
+          aram_req <= 1'b1; aram_we <= 1'b1; aram_addr <= echo_base + 16'd2; aram_wdata <= ew_r[7:0];
+          if (aram_gnt) begin aram_req <= 1'b0; aram_we <= 1'b0; st <= S_ECHO_WR3; end
+        end
+        S_ECHO_WR3: begin
+          aram_req <= 1'b1; aram_we <= 1'b1; aram_addr <= echo_base + 16'd3; aram_wdata <= ew_r[15:8];
+          if (aram_gnt) begin
+            aram_req <= 1'b0; aram_we <= 1'b0;
+            if (edl == 4'd0 || (echo_pos + 13'd1) >= {edl, 9'd0}) echo_pos <= 13'd0;
+            else echo_pos <= echo_pos + 13'd1;
+            st <= S_OUT;
           end
         end
 

@@ -85,7 +85,7 @@ module tb_spc700;
   //   - Test MUL YA (5 * 7 -> A=35) -> $F7
   //   - Configure S-DSP Voice 0 (DIR=$04, MVOL=$7F, FLG=$00, V0VOL=$7F, PITCH=$1000, ADSR=$FF/$E0, KON=$01)
   //   - Write $42 to $F4 and STOP
-  reg [7:0] prog [0:127];
+  reg [7:0] prog [0:191];
   integer i, plen, acnt;
   reg [7:0] r0, r1, r2, r3;
   reg saw_audio;
@@ -96,6 +96,7 @@ module tb_spc700;
     dut.aram[16'h0402] = 8'h00; dut.aram[16'h0403] = 8'h03;
     dut.aram[16'h0300] = 8'hC3;
     for (i = 1; i <= 8; i = i + 1) dut.aram[16'h0300 + i] = 8'h55;
+    for (i = 0; i < 4; i = i + 1) dut.aram[16'h1000 + i] = 8'h00;
 
     plen = 0;
     prog[plen] = 8'h8F; prog[plen+1] = 8'h01; prog[plen+2] = 8'hFC; plen = plen + 3; // MOV $FC, #$01
@@ -133,6 +134,20 @@ module tb_spc700;
     prog[plen] = 8'h8F; prog[plen+1] = 8'hFF; prog[plen+2] = 8'hF3; plen = plen + 3;
     prog[plen] = 8'h8F; prog[plen+1] = 8'h06; prog[plen+2] = 8'hF2; plen = plen + 3; // V0ADSR2 = $E0
     prog[plen] = 8'h8F; prog[plen+1] = 8'hE0; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h6D; prog[plen+2] = 8'hF2; plen = plen + 3; // ESA = $10
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h10; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h7D; prog[plen+2] = 8'hF2; plen = plen + 3; // EDL = $00
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h00; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h4D; prog[plen+2] = 8'hF2; plen = plen + 3; // EON = $01
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h01; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h2C; prog[plen+2] = 8'hF2; plen = plen + 3; // EVOL_L = $40
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h40; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h3C; prog[plen+2] = 8'hF2; plen = plen + 3; // EVOL_R = $40
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h40; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h0D; prog[plen+2] = 8'hF2; plen = plen + 3; // EFB = $20
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h20; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h0F; prog[plen+2] = 8'hF2; plen = plen + 3; // FIR0 = $7F
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h7F; prog[plen+2] = 8'hF3; plen = plen + 3;
     prog[plen] = 8'h8F; prog[plen+1] = 8'h4C; prog[plen+2] = 8'hF2; plen = plen + 3; // KON = $01
     prog[plen] = 8'h8F; prog[plen+1] = 8'h01; prog[plen+2] = 8'hF3; plen = plen + 3;
     prog[plen] = 8'h8F; prog[plen+1] = 8'h42; prog[plen+2] = 8'hF4; plen = plen + 3; // MOV $F4, #$42
@@ -187,6 +202,10 @@ module tb_spc700;
     end
     if (!saw_audio) begin
       $display("FAIL: S-DSP did not produce non-zero audio (acnt=%0d, L=$%04h, R=$%04h)", acnt, audio_l, audio_r);
+      fails = fails + 1;
+    end
+    if ({dut.aram[16'h1001], dut.aram[16'h1000]} === 16'd0) begin
+      $display("FAIL: S-DSP echo buffer at $1000 was not written");
       fails = fails + 1;
     end
 

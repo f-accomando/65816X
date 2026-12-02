@@ -962,6 +962,8 @@ APU_MUTANTS = [
     ('apu_top', "ctrl_reg <= 8'h80; // IPL ROM enabled after reset",
      "ctrl_reg <= 8'h00;", "IPL ROM disabled after reset"),
     ('sdsp', "if (flg[6]) begin", "if (!flg[6]) begin", "S-DSP mute bit inverted"),
+    ('sdsp', "if (flg[5]) st <= S_OUT;", "if (!flg[5]) st <= S_OUT;", "S-DSP echo write disable inverted"),
+    ('sdsp', "if (eon[v]) begin", "if (1'b0) begin", "S-DSP echo enable ignored"),
 ]
 
 

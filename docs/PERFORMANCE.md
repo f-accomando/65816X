@@ -257,3 +257,4 @@ version. A run of 170 pictures can differ from the table by about 1% (E).
 | Date | Step | Version | SNES | Accelerated | Extended | Where |
 |---|---|---|---|---|---|---|
 | 2026-12-01 | first benchmark | 1 | 1000 | 2127 | 2483 | simulation, 30 pictures |
+| 2026-12-02 | after F7 mappers/SRAM and F6 APU | 1 | 1010 | 2135 | 2491 | simulation, 170 pictures |

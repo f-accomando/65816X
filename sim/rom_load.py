@@ -18,13 +18,30 @@ class RomError(Exception):
     pass
 
 
-def header(rom):
-    """The text and the bytes of the internal header at $00:FFC0, or None if there is no title."""
-    title = rom[0x7FC0:0x7FD5]
+def header(rom, base=0x7FC0):
+    """The text and the bytes of the internal header at base, or None if there is no title."""
+    title = rom[base:base + 21]
     if len(title) < 21 or not all(32 <= b < 127 for b in title):
         return None
-    return {'title': title.decode('ascii').rstrip(), 'map': rom[0x7FD5], 'chips': rom[0x7FD6],
-            'sram': rom[0x7FD8]}
+    return {'title': title.decode('ascii').rstrip(), 'map': rom[base + 0x15], 'chips': rom[base + 0x16],
+            'sram': rom[base + 0x18], 'reset': rom[base + 0x3C] | (rom[base + 0x3D] << 8)}
+
+
+def detect_mapper(rom):
+    """Return (mapper, header_info) for LoROM (0), HiROM (1), or ExHiROM (2)."""
+    if len(rom) > 0x40FFFF:
+        info = header(rom, 0x40FFC0)
+        if info and (info['map'] & 0x0F) == 5:
+            return 2, info
+    if len(rom) >= 0x10000:
+        info = header(rom, 0xFFC0)
+        if info and (info['map'] & 0x0F) == 1:
+            return 1, info
+    if len(rom) >= 0x8000:
+        info = header(rom, 0x7FC0)
+        if info and (info['map'] & 0x0F) == 0:
+            return 0, info
+    return 0, None
 
 
 def convert(data):

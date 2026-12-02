@@ -13,12 +13,13 @@ module tb_host;
   reg rst = 1'b1, line = 1'b1;
   reg autoboot = 1'b0;
   wire back, run, boot, req, we, rdy, rvalid, ready;
-  wire [21:0] rom_mask;
+  wire [22:0] rom_mask;
+  wire [1:0] mapper;
   wire [24:0] addr;
   wire [1:0] be;
   wire [15:0] wdata, rdata;
   host_port dut (.clk(clk), .rst(rst), .divider(BIT[7:0]), .line_in(line), .line_out(back), .test(3'b011),
-                 .autoboot(autoboot), .run(run), .boot(boot), .rom_mask(rom_mask), .req(req), .we(we), .addr(addr), .be(be), .wdata(wdata),
+                 .autoboot(autoboot), .run(run), .boot(boot), .rom_mask(rom_mask), .mapper(mapper), .req(req), .we(we), .addr(addr), .be(be), .wdata(wdata),
                  .rdy(rdy), .rvalid(rvalid), .rdata(rdata));
 
   wire mp_req, mp_we, mp_rdy, mp_wnext, mp_rvalid;

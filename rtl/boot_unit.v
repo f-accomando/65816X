@@ -23,7 +23,8 @@ module boot_unit (
   output [7:0] rdata,           // the byte of the boot ROM or of a register; else 0
   output boot_on,
   output reg sized,             // the program gave the size of the ROM
-  output reg [21:0] size_mask,  // the last byte of the ROM
+  output reg [22:0] size_mask,  // the last byte of the ROM
+  output reg [1:0] mapper,      // 0 = LoROM, 1 = HiROM, 2 = ExHiROM
   // the write port of the cartridge memory
   output reg w_req,
   output reg [22:0] w_addr,     // byte address
@@ -78,7 +79,7 @@ module boot_unit (
 
   always @(posedge clk) begin
     if (rst) begin
-      off <= 1'b0; sized <= 1'b0; size_mask <= 22'h000000; fast <= 1'b0; card_cs_n <= 1'b1;
+      off <= 1'b0; sized <= 1'b0; size_mask <= 23'd0; mapper <= 2'd0; fast <= 1'b0; card_cs_n <= 1'b1;
       w_req <= 1'b0; w_addr <= 23'd0; w_data <= 8'h00; left <= 10'd0;
     end else begin
       if (w_req && w_rdy) begin
@@ -99,7 +100,8 @@ module boot_unit (
         case (which)
           8'h05: begin
             sized <= 1'b1;
-            size_mask <= {7'h00, 15'h7FFF} | ((22'h3F8000 >> (3'd7 - wdata[2:0])) & 22'h3F8000);
+            size_mask <= {8'h00, 15'h7FFF} | ((23'h7F8000 >> (4'd8 - ((wdata[3:0] > 4'd8) ? 4'd8 : wdata[3:0]))) & 23'h7F8000);
+            mapper <= wdata[5:4];
           end
           8'h10: w_addr[7:0] <= wdata;
           8'h11: w_addr[15:8] <= wdata;

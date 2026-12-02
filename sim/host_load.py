@@ -7,7 +7,7 @@ Use: host_load.py <serial port> <rom file>
 The serial port is a name such as /dev/ttyUSB0. The program uses the serial port of Linux and no
 other package; on Windows, give the port to WSL first. It was never tried on a board.
 
-The ROM is a LoROM file (.sfc, .smc, .bin) of up to 4 MB, or the .hex of sim/asm.py."""
+The ROM is a LoROM, HiROM, or ExHiROM file (.sfc, .smc, .bin) of up to 8 MB, or the .hex of sim/asm.py."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -16,7 +16,7 @@ import rom_load
 BAUD = 1000000
 BLOCK = 256
 SMALL = 0x8000                          # 32 KB, the size 0 of the command 'M'
-LARGEST = SMALL << 7                    # 4 MB
+LARGEST = SMALL << 8                    # 8 MB
 
 
 class HostError(Exception):
@@ -24,7 +24,7 @@ class HostError(Exception):
 
 
 def image_of(path):
-    """(the bytes for the memory, the size code of 'M', notes). Raise rom_load.RomError."""
+    """(the bytes for the memory, the size+mapper code of 'M', notes). Raise rom_load.RomError."""
     with open(path, 'rb') as f:
         data = f.read()
     if path.lower().endswith('.hex'):
@@ -33,23 +33,32 @@ def image_of(path):
         data = data[512:]
     if len(data) <= rom_load.SIZE:
         image, notes = rom_load.convert(data)
+        mapper = 0
     else:
         if len(data) > LARGEST:
-            raise rom_load.RomError("the file has %d bytes; the host port loads up to 4 MB" % len(data))
+            raise rom_load.RomError("the file has %d bytes; the host port loads up to 8 MB" % len(data))
         size = rom_load.SIZE
         while size < len(data):
             size *= 2
         image = data + bytes(size - len(data))
-        info = rom_load.header(image)
-        if info and info['map'] & 0x0F:
-            raise rom_load.RomError("the header gives the map $%02X; the design has only LoROM" % info['map'])
-        if (image[0x7FFC] | (image[0x7FFD] << 8)) < 0x8000:
+        mapper, info = rom_load.detect_mapper(image)
+        if info is None:
+            for base in (0x7FC0, 0xFFC0, 0x40FFC0):
+                if len(image) >= base + 0x40:
+                    cand = rom_load.header(image, base)
+                    if cand and (cand['map'] & 0x0F) not in (0, 1, 5):
+                        raise rom_load.RomError("the header gives the map $%02X; supported: LoROM, HiROM, ExHiROM" % cand['map'])
+            reset_off = 0x7FFC
+        else:
+            reset_off = {0: 0x7FFC, 1: 0xFFFC, 2: 0x40FFFC}[mapper]
+        if (image[reset_off] | (image[reset_off + 1] << 8)) < 0x8000:
             raise rom_load.RomError("the reset vector must point into the ROM ($8000-$FFFF)")
-        notes = ["%d KB; the memory repeats it above this size" % (size // 1024)]
+        map_name = ('LoROM', 'HiROM', 'ExHiROM')[mapper]
+        notes = ["%s, %d KB; the memory repeats it above this size" % (map_name, size // 1024)]
     code = 0
     while (SMALL << code) < len(image):
         code += 1
-    return image, code, notes
+    return image, code | (mapper << 4), notes
 
 
 def block_head(command, place, count):

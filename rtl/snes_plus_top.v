@@ -74,7 +74,8 @@ module snes_plus_top (
 
   // the boot ROM, the SD card, and the write port of the cartridge memory
   wire boot, boot_on, boot_sized, w_req, w_rdy;
-  wire [21:0] boot_mask, host_mask;
+  wire [22:0] boot_mask, host_mask;
+  wire [1:0] boot_mapper, host_mapper;
   wire [22:0] w_addr;
   wire [7:0] w_data, rd_boot;
 
@@ -83,7 +84,8 @@ module snes_plus_top (
   wire [24:0] mp_addr;
   wire [15:0] mp_rdata;
   wire ref_window;
-  wire [21:0] rom_mask;
+  wire [22:0] rom_mask;
+  wire [1:0] mapper;
 
   s_cpu_5a22 u_cpu (
     .clk(clk), .rst(rst), .mce(mce), .ext_en(ext_enhanced), .fast(ext_fast),
@@ -96,7 +98,8 @@ module snes_plus_top (
   );
   // while the boot ROM is on, the cartridge rests: the memory port is free for the write port
   assign rom_mask = boot_sized ? boot_mask : host_mask;
-  cart_map u_cart (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd && !boot_on), .fast(ext_fast), .rom_mask(rom_mask), .rdata(rd_rom), .valid(mem_valid),
+  assign mapper = boot_sized ? boot_mapper : host_mapper;
+  cart_map u_cart (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd && !boot_on), .fast(ext_fast), .mapper(mapper), .rom_mask(rom_mask), .rdata(rd_rom), .valid(mem_valid),
                    .pending(mem_pending), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
                    .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata));
   wire running_snes = !rst && !ext_fast && !boot_on;
@@ -106,7 +109,7 @@ module snes_plus_top (
     .ready(mem_ready), .t_col10(mt_col10), .t_req(mt_req), .t_we(mt_we), .t_addr(mt_addr),
     .t_len(mt_len), .t_be(mt_be), .t_wdata(mt_wdata), .t_rdy(mt_rdy), .t_wnext(mt_wnext),
     .t_rvalid(mt_rvalid), .uart_in(uart_in), .uart_out(uart_out), .test_status(test_status),
-    .host_run(host_run), .rom_mask(host_mask), .autoboot(autoboot), .boot(boot),
+    .host_run(host_run), .rom_mask(host_mask), .mapper(host_mapper), .autoboot(autoboot), .boot(boot),
     .w_req(w_req), .w_addr(w_addr), .w_data(w_data), .w_rdy(w_rdy), .sd_cke(sd_cke), .sd_csn(sd_csn), .sd_rasn(sd_rasn), .sd_casn(sd_casn),
     .sd_wen(sd_wen), .sd_ba(sd_ba), .sd_a(sd_a), .sd_dqm(sd_dqm), .sd_dq_o(sd_dq_o),
     .sd_dq_oe(sd_dq_oe), .sd_dq_i(sd_dq_i));
@@ -123,7 +126,7 @@ module snes_plus_top (
   ext_regs u_ext (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ext), .hit(hit_ext), .mode(ext_mode), .speed(ext_speed), .enhanced(ext_enhanced), .accelerated(ext_fast));
 
   boot_unit u_boot (.clk(clk), .rst(rst), .boot(boot), .addr(bus_addr), .wr(bus_wr), .wdata(bus_wdata),
-    .rdata(rd_boot), .boot_on(boot_on), .sized(boot_sized), .size_mask(boot_mask), .w_req(w_req),
+    .rdata(rd_boot), .boot_on(boot_on), .sized(boot_sized), .size_mask(boot_mask), .mapper(boot_mapper), .w_req(w_req),
     .w_addr(w_addr), .w_data(w_data), .w_rdy(w_rdy), .card_clk(card_clk), .card_mosi(card_mosi),
     .card_cs_n(card_cs_n), .card_miso(card_miso));
 

@@ -13,14 +13,15 @@ module tb_cart;
   always #5 clk = ~clk;
 
   reg rst = 1'b1, rd = 1'b0, stall = 1'b0, fast = 1'b0;
+  reg [1:0] mapper = 2'd0;
   reg [23:0] addr = 24'd0;
   reg [2:0] latency = 3'd4;
-  reg [21:0] rom_mask = 22'h00FFFF;
+  reg [22:0] rom_mask = 23'h00FFFF;
   wire [7:0] rdata;
   wire valid, pending, mp_req, mp_rdy, mp_rvalid;
   wire [24:0] mp_addr;
   wire [15:0] mp_rdata;
-  cart_map u_cart (.clk(clk), .rst(rst), .addr(addr), .rd(rd), .fast(fast), .rom_mask(rom_mask), .rdata(rdata), .valid(valid),
+  cart_map u_cart (.clk(clk), .rst(rst), .addr(addr), .rd(rd), .fast(fast), .mapper(mapper), .rom_mask(rom_mask), .rdata(rdata), .valid(valid),
                    .pending(pending), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
                    .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata));
   mp_bram u_mem (.clk(clk), .rst(rst), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
@@ -40,8 +41,8 @@ module tb_cart;
   reg [7:0] want;
   // the copy of the buffer
   reg [7:0] kept = 8'h00;
-  reg [17:0] kept_place [0:7];
-  reg [21:0] place;
+  reg [18:0] kept_place [0:7];
+  reg [22:0] place;
   reg found;
   integer hits = 0, misses = 0;
 
@@ -74,9 +75,10 @@ module tb_cart;
       end
       if (reads % 100 == 0) begin
         fast = $random(seed);
-        // 32 KB to 4 MB; the memory of the bench holds 64 KB and repeats
-        rom_mask = (22'h8000 << ({$random(seed)} % 8)) - 1;
-        if (kept != 8'h00) begin                   // the size changes only in a reset
+        mapper = {$random(seed)} % 3;
+        // 32 KB to 8 MB; the memory of the bench holds 64 KB and repeats
+        rom_mask = (23'h8000 << ({$random(seed)} % 9)) - 1;
+        if (kept != 8'h00) begin                   // the size or mapper changes only in a reset
           rst = 1'b1; @(negedge clk); rst = 1'b0; kept = 8'h00;
         end
       end
@@ -87,10 +89,11 @@ module tb_cart;
         if ({$random(seed)} % 4 != 0) asked[15] = 1'b1;
         if ({$random(seed)} % 16 == 0) asked[23:16] = {7'b0111111, asked[16]};   // work RAM
       end
-      rom = asked[15] && (asked[23:17] != 7'b0111111);
-      place = {asked[22:16], asked[14:0]} & rom_mask;
-      want = byte_at(place & 22'h00FFFF);
-      found = fast && kept[place[3:1]] && (kept_place[place[3:1]] == place[21:4]);
+      rom = (asked[23:17] != 7'b0111111) && ((mapper == 2'd0) ? asked[15] : (asked[22] || asked[15]));
+      place = ((mapper == 2'd0) ? {1'b0, asked[22:16], asked[14:0]}
+                                : {(mapper == 2'd2) ? !asked[23] : 1'b0, asked[21:0]}) & rom_mask;
+      want = byte_at(place & 23'h00FFFF);
+      found = fast && kept[place[3:1]] && (kept_place[place[3:1]] == place[22:4]);
       stall = ({$random(seed)} % 3 == 0);
       addr = asked; rd = 1'b1;
       took = 1'b0; since_taken = 0; done = 1'b0; waited = 0;
@@ -118,7 +121,7 @@ module tb_cart;
         if (fast) begin
           misses = misses + 1;
           kept[place[3:1]] = 1'b1;
-          kept_place[place[3:1]] = place[21:4];
+          kept_place[place[3:1]] = place[22:4];
         end
         while (!done && waited < 200) begin
           addr = $random(seed);
@@ -128,6 +131,7 @@ module tb_cart;
           check(pending === 1'b1, "pending while the processor waits");
           if (!took) begin
             check(mp_req === 1'b1, "the request holds until the memory takes it");
+            check(mp_addr === {3'd0, place[22:1]}, "the word address of the request");
             stalled = stalled + 1;
             if (mp_req && mp_rdy) took = 1'b1;
           end else check(mp_req === 1'b0, "one request for each read");

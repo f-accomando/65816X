@@ -16,9 +16,10 @@ VERSION = 1
 
 
 def build(rom, code):
-    """The bytes of the card: rom has 32 KB << code bytes."""
-    if len(rom) != 0x8000 << code:
-        raise ValueError('the ROM has %d bytes; the size code %d needs %d' % (len(rom), code, 0x8000 << code))
+    """The bytes of the card: rom has 32 KB << (code & 0x0F) bytes."""
+    size_code = code & 0x0F
+    if len(rom) != 0x8000 << size_code:
+        raise ValueError('the ROM has %d bytes; the size code %d needs %d' % (len(rom), size_code, 0x8000 << size_code))
     head = MAGIC + bytes((VERSION, code))
     return head + bytes(SECTOR - len(head)) + bytes(rom)
 

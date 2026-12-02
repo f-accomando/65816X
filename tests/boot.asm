@@ -114,15 +114,23 @@ head:   JSR get
         LDA $0206               ; the version
         CMP #$01
         BNE none
-        LDA $0207               ; the size code
-        AND #$F8
-        BEQ sizeok
+        LDA $0207               ; bits 3:0 = size (0..8), bits 5:4 = mapper (0..2), bits 7:6 = 0
+        AND #$C0
+        BNE none
+        LDA $0207
+        AND #$30
+        CMP #$30
+        BEQ none
+        LDA $0207
+        AND #$0F
+        CMP #$09
+        BCC sizeok
 none:   JMP noimage
 sizeok: LDA $0207
         STA $5F05
         REP #$20
         LDA $0207
-        AND #$0007
+        AND #$000F
         TAX
         LDA #$0040              ; 32 KB are 64 sectors
 double: DEX

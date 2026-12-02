@@ -29,7 +29,7 @@ The Verilog skeleton follows the **multi-chip structure of the original SNES** (
 | PPU1/PPU2 | `rtl/ppu/` | video timing, registers, memories, backgrounds of the modes 0 to 6, sprites, windows, colour math (`make ppu`), `ppu_bgpix` LUT optimization |
 | SPC700 + DSP | `rtl/apu_stub.v` | 4 ports with echo, signature `$AA/$BB` |
 | WRAM | `rtl/wram.v` | 128 KB, mirrors, port `$2180-$2183` |
-| Cartridge | `rtl/cart_map.v`, `rtl/sys_mem_*.v`, `rtl/sdram_ctrl.v` | LoROM 64 KB behind the memory port; SDRAM refresh counter runs in both SNES and accelerated modes |
+| Cartridge | `rtl/cart_map.v`, `rtl/sys_mem_*.v`, `rtl/sdram_ctrl.v` | LoROM, HiROM, and ExHiROM (up to 8 MB) behind the memory port; SDRAM refresh counter runs in both SNES and accelerated modes |
 | Extensions | `rtl/ext_regs.v` | `$5F00` ID (`$58`), `$5F01` mode (2 = extended, enables `WDM`), `$5F02` speed, `$5F03` extension version (`$03`) |
 | Top | `rtl/snes_plus_top.v` | connects all modules |
 

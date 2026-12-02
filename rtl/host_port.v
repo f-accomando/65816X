@@ -23,7 +23,8 @@ module host_port (
   input autoboot,               // start from the SD card: a register that holds after rst
   output run,                   // 1 = the system runs
   output boot,                  // 1 = it starts with the boot ROM
-  output reg [21:0] rom_mask,   // the last byte of the ROM
+  output reg [22:0] rom_mask,   // the last byte of the ROM
+  output reg [1:0] mapper,      // 0 = LoROM, 1 = HiROM, 2 = ExHiROM
   // the memory port: one word at a time
   output reg req,
   output reg we,
@@ -70,7 +71,7 @@ module host_port (
   always @(posedge clk) begin
     send <= 1'b0;
     if (rst) begin
-      state <= S_COMMAND; started <= 1'b0; touched <= 1'b0; rom_mask <= 22'h00FFFF; req <= 1'b0; we <= 1'b0; reading <= 1'b0;
+      state <= S_COMMAND; started <= 1'b0; touched <= 1'b0; rom_mask <= 23'h00FFFF; mapper <= 2'd0; req <= 1'b0; we <= 1'b0; reading <= 1'b0;
       n_address <= 2'd0; place <= 24'd0; left <= 8'd0; held <= 8'd0; refuse <= 1'b0; quiet <= 23'd0;
       byte_out <= 8'd0; waiting <= 1'b0;
     end else begin
@@ -90,7 +91,8 @@ module host_port (
           endcase
         end
         S_SIZE: if (got) begin
-          rom_mask <= {7'h00, 15'h7FFF} | ((22'h3F8000 >> (3'd7 - byte_in[2:0])) & 22'h3F8000);
+          rom_mask <= {8'h00, 15'h7FFF} | ((23'h7F8000 >> (4'd8 - ((byte_in[3:0] > 4'd8) ? 4'd8 : byte_in[3:0]))) & 23'h7F8000);
+          mapper <= byte_in[5:4];
           byte_out <= "K";
           state <= S_REPLY;
         end

@@ -71,8 +71,8 @@ The module `sys_mem` has two files with the same ports. A build takes one of the
 - `mp_arb.v` gives the port to the processor, then client 1, then the memory test. Client 1 is the
   host port, or the write port of the boot unit while the boot ROM is in use. While the system runs
   in SNES mode, only the processor gets the port.
-- `cart_map.v` takes the size of the ROM, 32 KB to 4 MB: the ROM repeats above it. A build with
-  block memory has 64 KB.
+- `cart_map.v` takes the size of the ROM (32 KB to 8 MB) and the map (`0` LoROM, `1` HiROM,
+  `2` ExHiROM): the ROM repeats above its size. A build with block memory has 64 KB LoROM.
 
 ## Host port
 
@@ -86,7 +86,7 @@ system runs from the start, with the boot ROM, until the first `S` or `G` of the
 | `I` | none | `K`, a status byte, the version 1 |
 | `S` | none | `K`: the system stops |
 | `G` | none | `K`: the system starts |
-| `M` | the size: 32 KB shifted by 0 to 7 | `K` |
+| `M` | bits 3:0 = size (32 KB shifted by 0 to 8), bits 5:4 = map (`0` LoROM, `1` HiROM, `2` ExHiROM) | `K` |
 | `W` | address (3 bytes), count - 1, the bytes | `K` after the last byte |
 | `R` | address (3 bytes), count - 1 | the bytes |
 
@@ -111,7 +111,7 @@ command of the computer came.
 | Register | Write | Read |
 |---|---|---|
 | `$5F04` | bit 0 = 1: the boot ROM goes off until the next reset | bit 0: 1 = off |
-| `$5F05` | the size of the ROM: 32 KB shifted by 0 to 7 | 0 |
+| `$5F05` | bits 3:0 = size (32 KB shifted by 0 to 8), bits 5:4 = map (`0` LoROM, `1` HiROM, `2` ExHiROM) | 0 |
 | `$5F08` | send this byte to the card | the byte that the card sent |
 | `$5F09` | bit 0: select the card. Bit 1: fast clock | bit 7: a transfer runs |
 | `$5F10-$5F12` | the byte address in the cartridge memory | 0 |
@@ -488,8 +488,9 @@ models of `EHXPLLL` and `ODDRX1F` for the simulation.
   channel inside a DMA is a choice: one source gives the total only.
 - HDMA: some rules have one source, or the sources differ. The list is in
   [design/ppu-plan.md](design/ppu-plan.md), section 1.5.
-- The cartridge is LoROM: 64 KB in a build with block memory, and up to 4 MB with the SDRAM. There
-  it comes from the host port or from an SD card. It has no save memory and no extra chip.
+- The cartridge is 64 KB LoROM in a build with block memory. With the SDRAM, it supports LoROM
+  (up to 4 MB), HiROM (up to 4 MB), and ExHiROM (up to 8 MB) from the host port or an SD card.
+  It has no save memory and no extra chip.
 - The start from an SD card knows no file system. It takes SDHC and SDXC cards only. It was tried
   with the model `tb/sd_model.v` only.
 - The 5A22 has no automatic controller read (`$4218-$421F`).

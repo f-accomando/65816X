@@ -34,7 +34,8 @@ module sys_mem (
   output uart_out,
   input [2:0] test_status,      // {the chip holds 64 MB, the test passed, the test is over}
   output host_run,              // 1 = the system may run
-  output [21:0] rom_mask,
+  output [22:0] rom_mask,
+  output [1:0] mapper,
   // the start from the SD card (boot_unit.v): its write port into the cartridge memory
   input autoboot,
   output boot,                  // 1 = this start uses the boot ROM
@@ -71,7 +72,7 @@ module sys_mem (
   host_port u_host (
     .clk(clk), .rst(mem_rst), .divider(host_divider), .line_in(uart_in), .line_out(uart_out),
     .test(test_status), .autoboot(autoboot), .run(host_run),
-    .boot(boot), .rom_mask(rom_mask), .req(h_req), .we(h_we), .addr(h_addr),
+    .boot(boot), .rom_mask(rom_mask), .mapper(mapper), .req(h_req), .we(h_we), .addr(h_addr),
     .be(h_be), .wdata(h_wdata), .rdy(h_ready), .rvalid(h_rvalid), .rdata(c_rdata)
   );
   mp_arb u_arb (

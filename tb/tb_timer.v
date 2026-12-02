@@ -4,7 +4,7 @@
 // come from the start time of each line: start + 14 + 4 * HTIME, or start of the line before + 1374.
 `timescale 1ns/1ps
 module tb_timer;
-  reg clk = 1'b0, rst = 1'b1, tick = 1'b0, load = 1'b0, ack = 1'b0;
+  reg clk = 1'b0, rst = 1'b1, tick = 1'b0, load = 1'b0, ack = 1'b0, skip_153 = 1'b0;
   reg [10:0] hclk = 11'd0;
   reg [8:0] vcnt = 9'd0, htime = 9'd0, vtime = 9'd0;
   reg [1:0] mode = 2'd0, load_mode = 2'd0;
@@ -13,7 +13,7 @@ module tb_timer;
 
   s5a22_timer dut (.clk(clk), .rst(rst), .tick(tick), .hclk(hclk), .vcnt(vcnt), .mode(mode),
                    .load(load), .load_mode(load_mode), .htime(htime), .vtime(vtime), .ack(ack),
-                   .timeup(timeup));
+                   .skip_153(skip_153), .timeup(timeup));
   always #5 clk = ~clk;
 
   localparam LINES = 14;
@@ -161,6 +161,15 @@ module tb_timer;
     check(timeup === 1'b1, "the timer without a write", 0);
     rst = 1'b1; step;
     check(timeup === 1'b0, "reset keeps the flag", 0);
+
+    // ---- dot 153 exception: htime = 153 is clock 626 ----
+    mode = 2'd1; htime = 9'd153; skip_153 = 1'b1;
+    reset_timer;
+    hclk = 11'd626; tick = 1'b1; step;
+    check(timeup === 1'b0, "dot 153 gives an IRQ when skip_153 is 1", 0);
+    skip_153 = 1'b0; step;
+    check(timeup === 1'b1, "dot 153 misses when skip_153 is 0", 0);
+    skip_153 = 1'b0;
 
     if (fails != 0) $fatal(1);
     $display("Timer test: PASS, %0d runs, %0d events", runs, events);

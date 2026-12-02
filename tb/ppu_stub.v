@@ -19,6 +19,7 @@ module ppu_top (
   output [8:0] pos_line,
   output pos_tick,
   output pos_hblank,
+  output pos_skip153,
   // no picture
   output pix_valid,
   output [8:0] pix_x,
@@ -49,7 +50,7 @@ module ppu_top (
   ppu_timing u_timing (
     .clk(clk), .rst(rst), .mce(mce), .pal(pal), .interlace(1'b0), .overscan(1'b0),
     .hclk(pos_clk), .hdot(hdot), .vcnt(pos_line), .field(field), .dot_en(dot_en), .tick(pos_tick),
-    .hblank(pos_hblank), .vblank(vblank), .frame_start(frame_start)
+    .hblank(pos_hblank), .vblank(vblank), .frame_start(frame_start), .skip_dot153(pos_skip153)
   );
 
   assign hit = (addr[22] == 1'b0) && (addr[15:6] == 10'h084);

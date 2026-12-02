@@ -20,8 +20,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
   The form table in the manual lists what it knows.
 - **Test programs**: try free test ROMs with `make run` (ask the owner before a download). Record
   what stops each one. The loader accepts only LoROM files of up to 64 KB.
-- **Interrupts**: add the exception of the timer at dot 153. Check on a chip the position of the
-  IRQ. Check there also a read of `$4210` in the clock of the NMI flag
+- **Interrupts**: check on a chip the position of the IRQ and the dot 153 exception. Check there
+  also a read of `$4210` in the clock of the NMI flag
   ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **SNES timing**: check on a chip the points with one source or none
   ([snes-timing.md](../design/snes-timing.md), section 1). They are the refresh and its effect on a

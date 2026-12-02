@@ -335,7 +335,7 @@ Review of 2026-11-29 for steps P10 and P11, by a second, stronger model:
   The first design set the flag with the dot, 10 to 14 clocks early.
 - A: a write that turns the timer on counts also in the clock of the event. The design does it.
 - A: no IRQ at dot 153 of the short line without interlace, and of the last line of a frame. Only
-  one source. The design does not do it.
+  one source. The design does it.
 - A read of `$4210` in the clock that sets the NMI flag: no source. The design keeps the flag. The
   first design lost the NMI of that frame.
 - F: a read of `$4211` while the condition holds keeps the flag. Only one source. Not done.

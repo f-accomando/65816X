@@ -666,6 +666,7 @@ IRQ_MUTANTS = [
     ('s5a22_timer', "(since == 12'd1374)", "(since == 12'd1370)", "HTIME 0 at the wrong clock"),
     ('s5a22_timer', "(here || late);", "here;", "no event in the next line"),
     ('s5a22_timer', "(htime <= 9'd339)", "1'b1", "an HTIME above 339 gives an event"),
+    ('s5a22_timer', "&& !skip_dot153 &&", "&&", "dot 153 exception ignored"),
     ('s_cpu_5a22', ".irq(timeup),", ".irq(1'b0),", "the timer does not reach the core"),
     ('s_cpu_5a22', "5'h12: rb = {vblank, hblank, 6'h00};", "5'h12: rb = {vblank, 1'b0, 6'h00};",
      "$4212 without the horizontal blank"),

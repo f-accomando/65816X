@@ -34,6 +34,7 @@ module s_cpu_5a22 (
   input tick,                  // first clk of a new master clock
   input [10:0] hclk,           // master clock in the line
   input [8:0] vcnt,
+  input skip_153,
   output hv_gate,              // bit 7 of $4201, the latch pin of the PPU
   output reg [7:0] regs_rdata,
   output regs_hit,
@@ -270,7 +271,7 @@ module s_cpu_5a22 (
     .clk(clk), .rst(rst), .tick(tick), .hclk(hclk), .vcnt(vcnt), .mode(nmitimen[5:4]),
     .load(cpu_wr && bus_addr[15:0] == 16'h4200), .load_mode(bus_wdata[5:4]),
     .htime(htime), .vtime(vtime),
-    .ack(cpu_rd && bus_addr[15:0] == 16'h4211), .timeup(timeup)
+    .ack(cpu_rd && bus_addr[15:0] == 16'h4211), .skip_153(skip_153), .timeup(timeup)
   );
 
   always @(posedge clk) begin

@@ -21,6 +21,7 @@ module ppu_top (
   output [8:0] pos_line,
   output pos_tick,      // first clk of a new master clock
   output pos_hblank,
+  output pos_skip153,
   // pixel stream, one pulse for each visible dot (ppu_math.v)
   output pix_valid,
   output [8:0] pix_x,
@@ -59,7 +60,8 @@ module ppu_top (
   ppu_timing u_timing (
     .clk(clk), .rst(rst), .mce(mce), .pal(pal), .interlace(interlace), .overscan(overscan),
     .hclk(hclk), .hdot(hdot), .vcnt(vcnt), .field(field), .dot_en(dot_en),
-    .tick(tick), .hblank(hblank), .vblank(vblank), .frame_start(frame_start)
+    .tick(tick), .hblank(hblank), .vblank(vblank), .frame_start(frame_start),
+    .skip_dot153(pos_skip153)
   );
 
   wire [7:0] inidisp, bgmode, bg1sc, bg2sc, bg3sc, bg4sc, bg12nba, bg34nba, tm, ts, cgwsel;

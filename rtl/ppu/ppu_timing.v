@@ -20,7 +20,8 @@ module ppu_timing (
   output reg tick,              // one clk pulse: first clk of a new master clock
   output hblank,                // dots 274 to 339 (or 340), and dot 0
   output reg vblank,            // from line 225 (240 with overscan) to the end of the frame
-  output reg frame_start        // one clk pulse: first clk of line 0
+  output reg frame_start,       // one clk pulse: first clk of line 0
+  output skip_dot153            // no timer IRQ at dot 153 of short line or last line
 );
   reg [2:0] dcnt;               // master clock in the dot
 
@@ -33,6 +34,7 @@ module ppu_timing (
 
   wire extra = interlace && !field;
   wire [8:0] vlast = (pal ? 9'd311 : 9'd261) + {8'd0, extra};
+  assign skip_dot153 = short_line || (vcnt == vlast);
 
   // ">=" and not "==": a change of the inputs in the middle of a frame cannot lose a counter.
   wire dot_end = (dcnt >= dlast);

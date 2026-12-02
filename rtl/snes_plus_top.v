@@ -68,7 +68,7 @@ module snes_plus_top (
   wire [7:0] rd_rom, rd_wram, rd_ppu, rd_apu, rd_cpu, rd_ext;
   wire [7:0] ext_mode, ext_speed;
   wire ext_enhanced, ext_fast;
-  wire vblank, hblank, tick, hv_gate;
+  wire vblank, hblank, tick, hv_gate, skip_153;
   wire [10:0] hclk;
   wire [8:0] vcnt;
 
@@ -90,7 +90,7 @@ module snes_plus_top (
     .bus_addr(bus_addr), .bus_rd(bus_rd), .bus_wr(bus_wr), .bus_wdata(bus_wdata),
     .bus_rdata(bus_rdata), .mem_pending(mem_pending), .mem_valid(mem_valid), .ref_window(ref_window),
     .vblank(vblank),
-    .hblank(hblank), .tick(tick), .hclk(hclk), .vcnt(vcnt), .hv_gate(hv_gate),
+    .hblank(hblank), .tick(tick), .hclk(hclk), .vcnt(vcnt), .skip_153(skip_153), .hv_gate(hv_gate),
     .regs_rdata(rd_cpu), .regs_hit(hit_cpu),
     .dbg_pc(dbg_pc), .dbg_a(dbg_a), .dbg_x(dbg_x), .dbg_y(dbg_y), .dbg_illegal(dbg_illegal)
   );
@@ -114,7 +114,7 @@ module snes_plus_top (
   // NTSC. The video part counts the pulses of mce.
   ppu_top u_ppu (.clk(clk), .rst(rst), .mce(mce), .pal(1'b0), .hv_gate(hv_gate),
     .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ppu), .hit(hit_ppu), .vblank(vblank),
-    .pos_clk(hclk), .pos_line(vcnt), .pos_tick(tick), .pos_hblank(hblank),
+    .pos_clk(hclk), .pos_line(vcnt), .pos_tick(tick), .pos_hblank(hblank), .pos_skip153(skip_153),
     .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even), .pix_odd(pix_odd),
     .pix_hires(pix_hires), .bright(bright),
     .vid_frame_start(vid_frame_start), .vid_field(vid_field), .vid_interlace(vid_interlace),

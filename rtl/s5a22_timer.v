@@ -23,6 +23,7 @@ module s5a22_timer (
   input [8:0] htime,
   input [8:0] vtime,
   input ack,                    // a read of $4211
+  input skip_153,               // 1: no IRQ at dot 153 (short line or last line of frame)
   output reg timeup             // $4211 bit 7
 );
   // the line before this one: its number and its length in master clocks
@@ -55,7 +56,8 @@ module s5a22_timer (
   wire here = ({1'b0, hclk} == target) && this_ok;
   wire late = (since == target) && last_ok && (before_len != 11'd0);
   wire dot_event = (htime <= 9'd339) && (here || late);
-  wire event_now = tick && (now != 2'd0) && (from_zero ? zero_event : dot_event);
+  wire skip_dot153 = skip_153 && now[0] && (htime == 9'd153);
+  wire event_now = tick && (now != 2'd0) && !skip_dot153 && (from_zero ? zero_event : dot_event);
 
   always @(posedge clk) begin
     if (rst || off) timeup <= 1'b0;

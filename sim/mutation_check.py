@@ -966,6 +966,12 @@ APU_MUTANTS = [
     ('sdsp', "if (eon[v]) begin", "if (1'b0) begin", "S-DSP echo enable ignored"),
 ]
 
+DAC_MUTANTS = [
+    ('audio_dac', "wire [15:0] u_sample = {~sample[15], sample[14:0]};",
+     "wire [15:0] u_sample = sample;", "audio DAC forgets sign-bit flip"),
+    ('audio_dac', "err <= sum[11:0];", "err <= 12'd0;", "audio DAC drops sigma-delta error"),
+]
+
 
 # faults that the test of the SDRAM controller must find (make sdram-mutation)
 SDRAM_CTRL_MUTANTS = [
@@ -1483,8 +1489,10 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['--cart']:
         sys.exit(run_bench('cart', 'tb_cart', ['rtl/cart_map.v', 'rtl/mp_bram.v'], CART_MUTANTS))
     if sys.argv[1:] == ['--apu']:
-        sys.exit(run_bench('apu', 'tb_spc700', ['rtl/apu/spc700_ipl.v', 'rtl/apu/spc700.v',
-                                                'rtl/apu/sdsp.v', 'rtl/apu/apu_top.v'], APU_MUTANTS))
+        bad = run_bench('apu', 'tb_spc700', ['rtl/apu/spc700_ipl.v', 'rtl/apu/spc700.v',
+                                             'rtl/apu/sdsp.v', 'rtl/apu/apu_top.v'], APU_MUTANTS)
+        bad += run_bench('dac', 'tb_audio_dac', ['rtl/board/audio_dac.v'], DAC_MUTANTS)
+        sys.exit(1 if bad else 0)
     if sys.argv[1:] == ['--host']:
         sys.exit(run_bench('host', 'tb_host', ['rtl/uart_rx.v', 'rtl/uart_tx.v', 'rtl/host_port.v', 'rtl/mp_arb.v',
                                               'rtl/sdram_ctrl.v', 'tb/sdram_model.v'], HOST_MUTANTS))

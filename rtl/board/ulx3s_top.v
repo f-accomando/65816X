@@ -39,6 +39,8 @@ module ulx3s_top (
   output card_mosi,             // selection, data from the card
   output card_cs_n,
   input card_miso,
+  output [3:0] audio_l,
+  output [3:0] audio_r,
   output wifi_gpio0
 );
   // high: the second processor of the board does not take the board over
@@ -76,6 +78,8 @@ module ulx3s_top (
   wire [14:0] pix_even, pix_odd;
   wire [3:0] bright;
   wire frame_start, field, interlace, overscan;
+  wire [15:0] dsp_audio_l, dsp_audio_r;
+  wire dsp_audio_valid;
   // the master clock of the console, 21.47727 MHz: 25 MHz * 3689767234 / 2^32. The processor,
   // the DMA, and the HDMA count it too.
   wire mce;
@@ -116,7 +120,8 @@ module ulx3s_top (
     .card_mosi(card_mosi), .card_cs_n(card_cs_n), .card_miso(card_miso), .clk(clk_25mhz), .rst(sys_rst), .mce(mce), .dbg_pc(pc), .dbg_a(a), .dbg_x(x), .dbg_y(y), .dbg_vblank(vblank),
     .dbg_illegal(illegal), .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even),
     .pix_odd(pix_odd), .pix_hires(pix_hires), .bright(bright), .vid_frame_start(frame_start),
-    .vid_field(field), .vid_interlace(interlace), .vid_overscan(overscan)
+    .vid_field(field), .vid_interlace(interlace), .vid_overscan(overscan),
+    .audio_l(dsp_audio_l), .audio_r(dsp_audio_r), .audio_valid(dsp_audio_valid)
   );
 
   // ---- the video output, with its own clocks
@@ -144,6 +149,9 @@ module ulx3s_top (
                  .blue(tmds_blue));
   hdmi_phy_ecp5 u_phy (.clk_pix(clk_pix), .clk_tmds(clk_tmds), .red(tmds_red), .green(tmds_green),
                        .blue(tmds_blue), .pins(gpdi_dp));
+
+  audio_dac u_dac_l (.clk(clk_25mhz), .rst(sys_rst), .sample(dsp_audio_l), .dac(audio_l));
+  audio_dac u_dac_r (.clk(clk_25mhz), .rst(sys_rst), .sample(dsp_audio_r), .dac(audio_r));
 
   assign led = {illegal, vblank, late, lost, vid_locked, bist_done, bist_pass, bist_wide};
 endmodule

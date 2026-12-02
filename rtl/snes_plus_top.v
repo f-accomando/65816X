@@ -23,6 +23,10 @@ module snes_plus_top (
   output vid_field,
   output vid_interlace,
   output vid_overscan,
+  // 16-bit stereo audio from S-DSP at 32 kHz
+  output [15:0] audio_l,
+  output [15:0] audio_r,
+  output audio_valid,
   // the memory (sys_mem.v): the SDRAM in a build with sys_mem_sdram.v; else its pins rest
   input mem_rst,                // the reset of the SDRAM
   output mem_ready,             // the memory takes requests: keep rst until then
@@ -130,14 +134,13 @@ module snes_plus_top (
     if (rst) apu_div <= 5'd0;
     else if (mce) apu_div <= (apu_div == 5'd20) ? 5'd0 : (apu_div + 5'd1);
   end
-  wire [15:0] apu_dbg_pc, apu_audio_l, apu_audio_r;
+  wire [15:0] apu_dbg_pc;
   wire [7:0] apu_dbg_a;
-  wire apu_audio_valid;
   apu_top u_apu (
     .clk(clk), .rst(rst), .spc_en(spc_en),
     .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_apu), .hit(hit_apu),
     .dbg_spc_pc(apu_dbg_pc), .dbg_spc_a(apu_dbg_a),
-    .audio_l(apu_audio_l), .audio_r(apu_audio_r), .audio_valid(apu_audio_valid)
+    .audio_l(audio_l), .audio_r(audio_r), .audio_valid(audio_valid)
   );
   ext_regs u_ext (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ext), .hit(hit_ext), .mode(ext_mode), .speed(ext_speed), .enhanced(ext_enhanced), .accelerated(ext_fast));
 

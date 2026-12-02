@@ -236,12 +236,30 @@ module tb_sdram;
       // in SNES mode no request starts near the window: the processor stands still then
       else if (done < ops && !(windowed && line_place >= 790 && line_place < 800 + WINDOW)) make;
     end
-    if (done >= ops && !waiting && gap == 0) finish_test;
+    if (!finishing && done >= ops && !waiting && gap == 0) begin
+      finishing = 1'b1;
+      finish_cnt = 0;
+    end else if (finishing) begin
+      finish_cnt = finish_cnt + 1;
+      if (finish_cnt == 30) begin
+        window = 1'b0;
+        toggle_refs = refreshes;
+      end
+      if (finish_cnt >= 30 && finish_cnt < 1030) begin
+        windowed = ((finish_cnt - 30) % 200) < 100;
+      end else if (finish_cnt >= 1030) begin
+        windowed = 1'b0;
+      end
+      if (finish_cnt == 1040) finish_test;
+    end
   end
 
+  reg finishing = 1'b0;
+  integer finish_cnt = 0;
+  integer toggle_refs = 0;
   task finish_test;
     begin
-      repeat (30) @(posedge clk);
+      check(refreshes - toggle_refs >= 4, "refreshes during rapid mode changes", refreshes - toggle_refs);
       chip.check_refresh;
       check(chip.errors == 0, "broken rules of the chip", chip.code);
       check(windows > 20 && free_phases > 0, "both kinds of phase", windows);

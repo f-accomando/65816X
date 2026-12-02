@@ -5,13 +5,10 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 
 ## Open work
 
-- **CI duration**: the target is a run of 8 minutes or less. The run of `main` after step S7 of
-  phase F4 took about 21 minutes (run 46500681829). The longest jobs were `unit` (1,228 s), a job of
-  `ppu-mutation` (1,042 s), `video` (955 s), and `cpu` (942 s). Step S9 moved `host` and
-  `host-mutation` from `unit` to the job `boot`. The run has 22 jobs. GitHub runs at most 20 at the
-  same time, so 2 jobs wait. Move work from the long jobs to shorter jobs, and join short jobs.
-- **CI**: GitHub warns that `actions/checkout@v4` and `actions/upload-artifact@v4` use Node.js 20,
-  which is deprecated. Move to versions that use Node.js 24.
+- **CI duration**: the target is a run of 8 minutes or less. Rebalanced `.github/workflows/ci.yml`
+  to 20 concurrent jobs (from 22), upgraded `checkout` and `upload-artifact` to `v7` (Node.js 24),
+  and added a compile cache to `sim/bench_run.py`. Measure the wall-clock time on the next GitHub
+  run.
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52
   (7277 against 5411 after step C6)
   (see [VERIFICATION.md](../VERIFICATION.md), section 5).
@@ -30,9 +27,6 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Video output**: the owner loads the design and looks at a monitor (last part of P14). Check there
   the totals of 794 x 524, the PLL values, and the brightness. The crossings between the clocks have
   no timing constraint: check them in the report of nextpnr and on the board.
-- **Refresh and mode changes**: the SDRAM controller starts its refresh count again in each part of
-  SNES mode. A program can change `$5F01` more often than each 7.8 us. If it is also in accelerated
-  mode at each refresh point of a line, it gets no refresh. Keep the count in both modes.
 - **Frequency**: the system reaches 27.23 MHz (9% above the clock of the board). Registering
   `enhanced` and `accelerated` in `ext_regs.v`, latching `ext_on_q` in `c816_core.v`, and
   simplifying BCD carry and `V` in `c816_alu.v` cut the `mode` path. The slowest path now starts

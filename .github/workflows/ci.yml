@@ -1,5 +1,5 @@
 # Verifica automatica: simulazioni, mutazioni, test per modulo e sintesi ECP5 con budget.
-# The jobs run at the same time. Together they run each target of "make check", once.
+# The jobs run at the same time (20 concurrent jobs max on GitHub). Together they run each target of "make check", once.
 # When you change the targets of "check", change a job here (see docs/VERIFICATION.md).
 # One run contains all the jobs: "gh run watch <run id> --exit-status" waits for all of them.
 name: verifica
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Installa iverilog, yosys e reportlab
         run: |
           sudo apt-get update
@@ -38,32 +38,21 @@ jobs:
       - name: make ppu-sys (one picture of the system, with DMA and HDMA)
         run: make ppu-sys
       - name: Keep the picture of the system
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: system-picture
           path: build/ppu-sys/picture.png
-      - name: make hdma-mutation (faults in the HDMA, part 1 of 2)
-        run: make hdma-mutation HDMA_SHARD=1/2
       - name: Keep the picture of the demo
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: demo-picture
           path: build/demo/demo.png
-
-      - name: make cart (the cartridge behind the memory port)
-        run: make cart
-      - name: make cart-mutation (faults in the cartridge port)
-        run: make cart-mutation
-      - name: make sdram (the model of the SDRAM)
-        run: make sdram
-      - name: make sdram-mutation (faults in the model of the SDRAM)
-        run: make sdram-mutation
       - name: make manual-check
         run: make manual-check
       - name: Build the manual (preview)
         run: python3 manuals/tools/manuals.py build -o build/manuals
       - name: Keep the manual
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: manual
           path: build/manuals/*.pdf
@@ -72,7 +61,7 @@ jobs:
         run: make synth
       - name: Conserva il rapporto di sintesi
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sintesi
           path: |
@@ -80,12 +69,35 @@ jobs:
             build/stat.json
           if-no-files-found: ignore
 
-  cpu:
-    name: cpu
+  mem:
+    name: cartridge and sdram
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - name: Installa iverilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends iverilog
+      - name: Versioni degli strumenti
+        run: |
+          python3 --version
+          iverilog -V 2>&1 | head -n 1
+      - name: make cart (the cartridge behind the memory port)
+        run: make cart
+      - name: make cart-mutation (faults in the cartridge port)
+        run: make cart-mutation
+      - name: make sdram (the model of the SDRAM)
+        run: make sdram
+      - name: make sdram-mutation (faults in the model of the SDRAM)
+        run: make sdram-mutation
+
+  cpu:
+    name: cpu, interrupts, dma
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
       - name: Installa iverilog
         run: |
           sudo apt-get update
@@ -98,26 +110,67 @@ jobs:
         run: make cpu
       - name: Conserva la pagella della CPU
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pagella-cpu
           path: build/cpu_score.txt
           if-no-files-found: ignore
       - name: make cpu-int (interrupts)
         run: make cpu-int
-      - name: make cpu-mutation (faults in the new core)
-        run: make cpu-mutation
       - name: make dma (times of the DMA)
         run: make dma
       - name: make dma-mutation (faults in the DMA times)
         run: make dma-mutation
+
+  cpu-mut-core:
+    name: cpu core faults
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Installa iverilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends iverilog
+      - name: Versioni degli strumenti
+        run: |
+          python3 --version
+          iverilog -V 2>&1 | head -n 1
+      - name: make cpu-mutation (core faults)
+        run: |
+          make rom.hex
+          mkdir -p build
+          python3 sim/mutation_check.py --cpu
+
+  cpu-mut-sys:
+    name: cpu interrupt and clock faults
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Installa iverilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends iverilog
+      - name: Versioni degli strumenti
+        run: |
+          python3 --version
+          iverilog -V 2>&1 | head -n 1
+      - name: make cpu-mutation (interrupt and nco faults)
+        run: |
+          make rom.hex
+          mkdir -p build
+          python3 sim/asm.py tests/nmi_program.asm build/nmi.hex
+          python3 sim/asm.py tests/irq_program.asm build/irq.hex
+          python3 sim/mutation_check.py --irq
+          python3 sim/mutation_check.py --nco
 
   video:
     name: video, place and route
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Installa iverilog, yosys e nextpnr
         run: |
           sudo apt-get update
@@ -129,24 +182,39 @@ jobs:
           yosys -V
       - name: make video (the video output)
         run: make video
-      - name: make video-mutation (faults in the video output)
-        run: make video-mutation
       - name: make pnr (place and route for the ULX3S)
         timeout-minutes: 15
         run: make pnr
       - name: Keep the report of place and route
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: place-and-route
           path: build/pnr.log
 
-  unit:
-    name: unit
+  video-mut:
+    name: video faults
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - name: Installa iverilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends iverilog
+      - name: Versioni degli strumenti
+        run: |
+          python3 --version
+          iverilog -V 2>&1 | head -n 1
+      - name: make video-mutation (faults in the video output)
+        run: make video-mutation
+
+  unit:
+    name: unit, timing, hdma
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
       - name: Installa iverilog
         run: |
           sudo apt-get update
@@ -163,16 +231,31 @@ jobs:
         run: make bus-mutation
       - name: make hdma (HDMA on the full system)
         run: make hdma
-      - name: make hdma-mutation (faults in the HDMA, part 2 of 2)
-        run: make hdma-mutation HDMA_SHARD=2/2
 
-  boot:
-    # The two ways to load a ROM: from a computer and from an SD card. Both run the board top.
-    name: load from a computer or a card
+  hdma-mut:
+    name: hdma faults
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - name: Installa iverilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends iverilog
+      - name: Versioni degli strumenti
+        run: |
+          python3 --version
+          iverilog -V 2>&1 | head -n 1
+      - name: make hdma-mutation (faults in the HDMA)
+        run: make hdma-mutation
+
+  host:
+    # The host serial port on the board top.
+    name: load from a computer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
       - name: Installa iverilog
         run: |
           sudo apt-get update
@@ -185,6 +268,22 @@ jobs:
         run: make host
       - name: make host-mutation (faults in the serial port)
         run: make host-mutation
+
+  boot:
+    # The SD card boot ROM on the board top.
+    name: load from a card
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Installa iverilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends iverilog
+      - name: Versioni degli strumenti
+        run: |
+          python3 --version
+          iverilog -V 2>&1 | head -n 1
       - name: make boot (the boot ROM loads a ROM from a card)
         run: make boot
       - name: make boot-mutation (faults in the start from a card)
@@ -196,7 +295,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Installa iverilog
         run: |
           sudo apt-get update
@@ -208,7 +307,7 @@ jobs:
       - name: make bench (the benchmark ROM, short measurements)
         run: make bench
       - name: Keep the ROM of the benchmark and its picture
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: benchmark
           path: build/bench/bench.sfc
@@ -219,7 +318,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Installa iverilog
         run: |
           sudo apt-get update
@@ -235,9 +334,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Installa iverilog
         run: |
           sudo apt-get update
@@ -253,7 +352,7 @@ jobs:
         run: make ppu PPU_SHARD=$((PART + 1))/$PARTS
       - name: Keep the pictures of the PPU scenes
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ppu-pictures-${{ strategy.job-index }}
           path: build/ppu/*.png
@@ -269,9 +368,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        part: [1, 2, 3, 4, 5]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Installa iverilog
         run: |
           sudo apt-get update

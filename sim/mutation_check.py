@@ -958,6 +958,9 @@ SDRAM_CTRL_MUTANTS = [
     ('sdram_ctrl', "&& we && (n != 4'd0);", "&& we;", "mp_wnext in the clk of the first word"),
     ('sdram_ctrl', "? mp_addr[24:12] : mp_addr[23:11];", "? mp_addr[24:12] : mp_addr[24:12];",
      "the row of a chip of 32 MB from the wrong bits"),
+    ('sdram_ctrl', "if (since == INTERVAL - 8'd1) since <= 8'd0;",
+     "if (windowed || since == INTERVAL - 8'd1) since <= 8'd0;",
+     "mode changes lose refreshes"),
 ]
 
 

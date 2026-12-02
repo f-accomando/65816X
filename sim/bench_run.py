@@ -13,7 +13,7 @@ Use: bench_run.py [--frames N] [--measure] [--picture]
               build/bench/results.txt. It takes much longer
   --picture   one run of each row with the video part, N = 2: the picture of the screen in
               build/bench/full/picture.png. It takes much longer"""
-import argparse, concurrent.futures, os, subprocess, sys
+import argparse, concurrent.futures, os, subprocess, sys, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import asm, bench_rom, ppu_cmp, rom_load, run_tests
@@ -60,18 +60,31 @@ def tolerance(row, frames):
     return int(value) + 1
 
 
+_COMPILE_GUARD = threading.Lock()
+_COMPILE_LOCKS = {}
+_COMPILED_VVP = {}
+
+
 def compile_bench(sources, work, stub):
-    os.makedirs(work, exist_ok=True)
-    vvp = os.path.join(work, BENCH + '.vvp')
-    options = []
-    if stub:
-        sources = [s for s in sources if not s.endswith('ppu_top.v')]
-        sources = sources + [os.path.join(ROOT, 'tb', 'ppu_stub.v')]
-        options = ['-DPPU_STUB']
-    options += ['-I', os.path.join(ROOT, 'tb')] + run_tests.defines(sources)
-    subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', BENCH, '-o', vvp] + options
-                   + sources + [os.path.join(ROOT, 'tb', BENCH + '.v')], check=True, cwd=ROOT)
-    return vvp
+    key = (tuple(sources), bool(stub))
+    with _COMPILE_GUARD:
+        lock = _COMPILE_LOCKS.setdefault(key, threading.Lock())
+    with lock:
+        cached = _COMPILED_VVP.get(key)
+        if cached and os.path.exists(cached):
+            return cached
+        os.makedirs(work, exist_ok=True)
+        vvp = os.path.abspath(os.path.join(work, BENCH + '.vvp'))
+        options = []
+        if stub:
+            sources = [s for s in sources if not s.endswith('ppu_top.v')]
+            sources = sources + [os.path.join(ROOT, 'tb', 'ppu_stub.v')]
+            options = ['-DPPU_STUB']
+        options += ['-I', os.path.join(ROOT, 'tb')] + run_tests.defines(sources)
+        subprocess.run([os.environ.get('IVERILOG', 'iverilog'), '-g2012', '-s', BENCH, '-o', vvp] + options
+                       + sources + [os.path.join(ROOT, 'tb', BENCH + '.v')], check=True, cwd=ROOT)
+        _COMPILED_VVP[key] = vvp
+        return vvp
 
 
 def clock_limit(frames, rows, columns, timed):
@@ -84,6 +97,7 @@ def clock_limit(frames, rows, columns, timed):
 
 def simulate(rom, work, stub, sources=None, extra=(), picture=False, limit=3600):
     """Run one ROM. Return (values, found, sink), or a text with the problem. values[row][column]."""
+    os.makedirs(work, exist_ok=True)
     vvp = compile_bench(sources or run_tests.sdram_sources(), work, stub)
     rom_load.write_hex(os.path.join(work, 'rom.hex'), rom_load.convert(rom)[0])
     for old in ('bench.out', 'bench.log', 'frame.out', 'picture.png'):

@@ -104,18 +104,18 @@ module sdram_ctrl (
       started <= 1'b0;
     end else begin
       sd_csn <= 1'b0;
-      // ---- the refreshes that wait
-      if (windowed) begin
-        since <= 8'd0;
-        if (window && !window_q) due <= PER_WINDOW;
-        else if (!window) due <= 4'd0;
-        else if (send_refresh) due <= due - 4'd1;
-      end else if (since == INTERVAL - 8'd1) begin
-        since <= 8'd0;
-        if (!send_refresh && due != 4'd15) due <= due + 4'd1;
-      end else begin
-        since <= since + 8'd1;
+      // ---- the refreshes that wait (keep counting across mode changes)
+      if (since == INTERVAL - 8'd1) since <= 8'd0;
+      else since <= since + 8'd1;
+
+      if (windowed && window && !window_q) begin
+        due <= send_refresh ? (PER_WINDOW - 4'd1) : PER_WINDOW;
+      end else if (windowed && window) begin
         if (send_refresh) due <= due - 4'd1;
+      end else if (since == INTERVAL - 8'd1) begin
+        if (!send_refresh && (windowed ? (due == 4'd0) : (due != 4'd15))) due <= due + 4'd1;
+      end else if (send_refresh) begin
+        due <= due - 4'd1;
       end
 
       case (state)

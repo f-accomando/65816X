@@ -12,8 +12,10 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52
   (7277 against 5411 after step C6)
   (see [VERIFICATION.md](../VERIFICATION.md), section 5).
-- **PPU logic**: step P8 added about 900 equivalent LUT4 to the PPU alone, far more than its modules
-  alone. Find the cause ([VERIFICATION.md](../VERIFICATION.md), section 5).
+- **PPU logic**: tying `hires` to `0` on BG3/BG4 and replacing 64/32-bit barrel shifters in
+  `ppu_bgpix.v` with direct byte-bit indexing reduced `ppu_top` from 9,875 to 8,523 equivalent
+  LUT4 in Yosys 0.33 (-1,352 LUT4; 7,397 with `-noflatten`). Flattening in Yosys 0.33 still
+  expands muxes compared to `-noflatten` ([VERIFICATION.md](../VERIFICATION.md), section 5).
 - **Assembler**: `sim/asm.py` knows only part of the instructions and addressing modes of the core.
   The form table in the manual lists what it knows.
 - **Test programs**: try free test ROMs with `make run` (ask the owner before a download). Record

@@ -47,8 +47,9 @@ module ppu_bgpix (
 
   // 256 modes: one bit of each of the 8 planes
   wire [2:0] which = mirror ? sum[2:0] : (3'd7 - sum[2:0]);
-  wire [63:0] s = bits >> which;
-  wire [7:0] plain = {s[56], s[48], s[40], s[32], s[24], s[16], s[8], s[0]};
+  wire [7:0] p0 = bits[7:0],   p1 = bits[15:8],  p2 = bits[23:16], p3 = bits[31:24];
+  wire [7:0] p4 = bits[39:32], p5 = bits[47:40], p6 = bits[55:48], p7 = bits[63:56];
+  wire [7:0] plain = {p7[which], p6[which], p5[which], p4[which], p3[which], p2[which], p1[which], p0[which]};
 
   // 512 modes: pixel 0 to 15 of the column; the first tile holds 0 to 7
   wire [3:0] even_at = {sum[2:0], 1'b0};
@@ -59,10 +60,10 @@ module ppu_bgpix (
   wire [31:0] odd_tile = odd_f[3] ? bits[63:32] : bits[31:0];
   wire [2:0] even_bit = 3'd7 - even_f[2:0];
   wire [2:0] odd_bit = 3'd7 - odd_f[2:0];
-  wire [31:0] se = even_tile >> even_bit;
-  wire [31:0] so = odd_tile >> odd_bit;
-  wire [7:0] even_number = {4'd0, se[24], se[16], se[8], se[0]};
-  wire [7:0] odd_number = {4'd0, so[24], so[16], so[8], so[0]};
+  wire [7:0] e0 = even_tile[7:0], e1 = even_tile[15:8], e2 = even_tile[23:16], e3 = even_tile[31:24];
+  wire [7:0] o0 = odd_tile[7:0],  o1 = odd_tile[15:8],  o2 = odd_tile[23:16],  o3 = odd_tile[31:24];
+  wire [7:0] even_number = {4'd0, e3[even_bit], e2[even_bit], e1[even_bit], e0[even_bit]};
+  wire [7:0] odd_number = {4'd0, o3[odd_bit], o2[odd_bit], o1[odd_bit], o0[odd_bit]};
 
   // the pixel of this dot
   wire [7:0] live_main = hires ? odd_number : plain;

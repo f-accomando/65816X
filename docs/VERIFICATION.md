@@ -215,7 +215,7 @@ Older results are in the git history of this file.
 | `make ppu-mutation` | 115 faults; the CI finds all of them (run 46342336907) |
 | `make demo` | the loader rules pass; 0 pixel differences; picture 1 after 664,269 clocks |
 | `make demo-mutation` | 3 of 3 faults found |
-| `make synth-ppu` | PPU alone: 5428 equivalent LUT4, 36 `DP16KD`, 2 multipliers |
+| `make synth-ppu` | PPU alone: 8523 equivalent LUT4 (Yosys 0.33; 9875 before `ppu_bgpix` cleanup), 36 `DP16KD`, 2 multipliers |
 | `make bench` (2026-12-01) | the short benchmark passes: 32 sprites and 34 tiles in a line, scores 1010, 2135, and 2491 (1,112 s on 4 processors) |
 | `make bench-mutation` (2026-12-01) | 12 of 12 faults found (1,630 s on 4 processors, with other simulations at the same time) |
 | `make cart` | 40,000 reads of the ROM (4,222 from the buffer) and 9,611 other reads pass (9 s) |
@@ -233,7 +233,7 @@ Older results are in the git history of this file.
 | `make hdma` | 26 examples of the reference model pass; 12 programs on the system give equal HDMA writes, times, and registers, and one gives the same picture |
 | `make hdma-mutation` | 31 of 31 faults found (461 s) |
 | `$div` and `$mod` cells before mapping | none |
-| equivalent LUT4 (`make synth`) | 14218 (17% of the 85F, Yosys 0.33) |
+| equivalent LUT4 (`make synth`) | 13946 (17% of the 85F, Yosys 0.33) |
 | `DP16KD` | 129 (62% of the 85F); the decode table is in logic since step P14 |
 | `MULT18X18D` | 3 |
 | `TRELLIS_FF` | 3002 |

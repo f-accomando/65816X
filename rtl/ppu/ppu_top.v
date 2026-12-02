@@ -166,11 +166,11 @@ module ppu_top (
     .priority_bit(pr2), .palette(pal2), .number_main(m2), .number_sub(s2));
   ppu_bgpix u_bg3 (.clk(clk), .dot_en(dot_en), .mosaic(mosaic[2]), .first(mosaic_first),
     .slot_start(slot_start), .load(load[2]), .attr(attr), .planes(planes),
-    .hires(hires), .hdot(hdot), .fine(bg3hofs[2:0]), .opaque_main(om3), .opaque_sub(os3),
+    .hires(1'b0), .hdot(hdot), .fine(bg3hofs[2:0]), .opaque_main(om3), .opaque_sub(os3),
     .priority_bit(pr3), .palette(pal3), .number_main(m3), .number_sub(s3));
   ppu_bgpix u_bg4 (.clk(clk), .dot_en(dot_en), .mosaic(mosaic[3]), .first(mosaic_first),
     .slot_start(slot_start), .load(load[3]), .attr(attr), .planes(planes),
-    .hires(hires), .hdot(hdot), .fine(bg4hofs[2:0]), .opaque_main(om4), .opaque_sub(os4),
+    .hires(1'b0), .hdot(hdot), .fine(bg4hofs[2:0]), .opaque_main(om4), .opaque_sub(os4),
     .priority_bit(pr4), .palette(pal4), .number_main(m4), .number_sub(s4));
 
   // ---- windows: for the pixel of this dot ----

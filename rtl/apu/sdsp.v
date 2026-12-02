@@ -42,6 +42,7 @@ module sdsp (
   reg [1:0]  v_env_st [0:7];    // 0:Attack, 1:Decay, 2:Sustain, 3:Release
   reg [7:0]  v_envx [0:7];
   reg [7:0]  v_outx [0:7];
+  reg [7:0]  v_active;
   reg [7:0]  endx;
 
   // Register read (ENVX and OUTX return live voice state)
@@ -151,6 +152,7 @@ module sdsp (
       v <= 3'd0;
       kon_latch <= 8'd0;
       koff_latch <= 8'd0;
+      v_active <= 8'd0;
       endx <= 8'd0;
       audio_l <= 16'd0;
       audio_r <= 16'd0;
@@ -190,6 +192,7 @@ module sdsp (
             st <= S_NEXT_V;
           end else if (kon_latch[v]) begin
             kon_latch[v] <= 1'b0;
+            v_active <= v_active | (8'h01 << v);
             endx[v] <= 1'b0;
             v_env[v] <= 11'd0;
             v_env_st[v] <= 2'd0;
@@ -198,6 +201,8 @@ module sdsp (
             v_brr_nib[v] <= 5'd0;
             v_pitch_cnt[v] <= 16'd0;
             st <= S_DIR_L;
+          end else if (!v_active[v]) begin
+            st <= S_NEXT_V;
           end else begin
             if (koff_latch[v]) begin
               koff_latch[v] <= 1'b0;

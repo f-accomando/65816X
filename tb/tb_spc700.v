@@ -123,10 +123,16 @@ module tb_spc700;
     prog[plen] = 8'h8F; prog[plen+1] = 8'h7F; prog[plen+2] = 8'hF3; plen = plen + 3;
     prog[plen] = 8'h8F; prog[plen+1] = 8'h01; prog[plen+2] = 8'hF2; plen = plen + 3; // V0VOLR = $7F
     prog[plen] = 8'h8F; prog[plen+1] = 8'h7F; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h02; prog[plen+2] = 8'hF2; plen = plen + 3; // V0PITCHL = $00
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h00; prog[plen+2] = 8'hF3; plen = plen + 3;
     prog[plen] = 8'h8F; prog[plen+1] = 8'h03; prog[plen+2] = 8'hF2; plen = plen + 3; // V0PITCHH = $10
     prog[plen] = 8'h8F; prog[plen+1] = 8'h10; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h04; prog[plen+2] = 8'hF2; plen = plen + 3; // V0SRCN = $00
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h00; prog[plen+2] = 8'hF3; plen = plen + 3;
     prog[plen] = 8'h8F; prog[plen+1] = 8'h05; prog[plen+2] = 8'hF2; plen = plen + 3; // V0ADSR1 = $FF
     prog[plen] = 8'h8F; prog[plen+1] = 8'hFF; prog[plen+2] = 8'hF3; plen = plen + 3;
+    prog[plen] = 8'h8F; prog[plen+1] = 8'h06; prog[plen+2] = 8'hF2; plen = plen + 3; // V0ADSR2 = $E0
+    prog[plen] = 8'h8F; prog[plen+1] = 8'hE0; prog[plen+2] = 8'hF3; plen = plen + 3;
     prog[plen] = 8'h8F; prog[plen+1] = 8'h4C; prog[plen+2] = 8'hF2; plen = plen + 3; // KON = $01
     prog[plen] = 8'h8F; prog[plen+1] = 8'h01; prog[plen+2] = 8'hF3; plen = plen + 3;
     prog[plen] = 8'h8F; prog[plen+1] = 8'h42; prog[plen+2] = 8'hF4; plen = plen + 3; // MOV $F4, #$42

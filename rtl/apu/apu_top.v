@@ -1,0 +1,181 @@
+// apu_top.v - SPC700 + 64 KB ARAM + IPL ROM + 3 timers + 4 S-CPU ports ($2140-$2143) (phase F6).
+// Plain Verilog-2001 (no generate, function, or instance parameters).
+module apu_top (
+  input clk,
+  input rst,
+  input spc_en,                 // ~1.024 MHz clock enable for SPC700
+  // S-CPU bus interface ($2140-$2143)
+  input [23:0] addr,
+  input rd,
+  input wr,
+  input [7:0] wdata,
+  output reg [7:0] rdata,
+  output hit,
+  // Debug outputs
+  output [15:0] dbg_spc_pc,
+  output [7:0] dbg_spc_a
+);
+  assign hit = (addr[22] == 1'b0) && (addr[15:6] == 10'h085); // $2140-$217F (mirrors $2140-$2143)
+
+  // 4 bidirectional ports: cpu_to_spc ($2140-$2143 W -> $F4-$F7 R), spc_to_cpu ($F4-$F7 W -> $2140-$2143 R)
+  reg [7:0] cpu_to_spc [0:3];
+  reg [7:0] spc_to_cpu [0:3];
+
+  // S-CPU read ($2140-$2143)
+  always @(posedge clk) begin
+    if (rst) rdata <= 8'd0;
+    else rdata <= spc_to_cpu[addr[1:0]];
+  end
+
+  // SPC700 bus
+  wire [15:0] spc_addr;
+  wire spc_rd, spc_wr;
+  wire [7:0] spc_wdata;
+  wire [7:0] spc_x, spc_y, spc_sp, spc_psw;
+
+  // 64 KB ARAM (single address, registered read -> DP16KD)
+  reg [7:0] aram [0:65535];
+  reg [7:0] aram_q;
+  wire is_io = (spc_addr[15:4] == 12'h00F);
+  wire is_ipl = (spc_addr[15:6] == 10'h3FF);
+  wire aram_we = !rst && spc_wr && !is_io;
+
+  always @(posedge clk) begin
+    if (aram_we) aram[spc_addr] <= spc_wdata;
+    aram_q <= aram[spc_addr];
+  end
+
+  // 64-byte IPL ROM
+  wire [7:0] ipl_d;
+  spc700_ipl u_ipl (.addr(spc_addr[5:0]), .data(ipl_d));
+
+  // Internal I/O registers ($00F0-$00FF)
+  reg [7:0] test_reg, ctrl_reg, dsp_addr;
+  reg [7:0] dsp_regs [0:127];
+  reg [7:0] t_div [0:2];
+  reg [7:0] t_cnt [0:2];
+  reg [3:0] t_out [0:2];
+  reg [6:0] prescale;
+
+  wire ipl_en = ctrl_reg[7];
+
+  // Registered I/O and IPL read
+  reg is_io_q, use_ipl_q;
+  reg [7:0] io_q, ipl_q;
+  reg [7:0] io_comb;
+  always @* begin
+    case (spc_addr[3:0])
+      4'h2: io_comb = dsp_addr;
+      4'h3: io_comb = dsp_regs[dsp_addr[6:0]];
+      4'h4: io_comb = cpu_to_spc[0];
+      4'h5: io_comb = cpu_to_spc[1];
+      4'h6: io_comb = cpu_to_spc[2];
+      4'h7: io_comb = cpu_to_spc[3];
+      4'hD: io_comb = {4'd0, t_out[0]};
+      4'hE: io_comb = {4'd0, t_out[1]};
+      4'hF: io_comb = {4'd0, t_out[2]};
+      default: io_comb = 8'h00;
+    endcase
+  end
+
+  always @(posedge clk) begin
+    is_io_q   <= is_io;
+    use_ipl_q <= ipl_en && is_ipl;
+    io_q      <= io_comb;
+    ipl_q     <= ipl_d;
+  end
+
+  wire [7:0] spc_rdata = is_io_q ? io_q : use_ipl_q ? ipl_q : aram_q;
+
+  spc700 u_spc (
+    .clk(clk), .rst(rst), .en(spc_en),
+    .addr(spc_addr), .rd(spc_rd), .wr(spc_wr), .wdata(spc_wdata), .rdata(spc_rdata),
+    .dbg_pc(dbg_spc_pc), .dbg_a(dbg_spc_a),
+    .dbg_x(spc_x), .dbg_y(spc_y), .dbg_sp(spc_sp), .dbg_psw(spc_psw)
+  );
+
+  // Timers & I/O writes
+  wire tick_64k = spc_en && (prescale[3:0] == 4'hF);
+  wire tick_8k  = spc_en && (prescale == 7'h7F);
+
+  always @(posedge clk) begin
+    if (rst) begin
+      cpu_to_spc[0] <= 8'd0; cpu_to_spc[1] <= 8'd0; cpu_to_spc[2] <= 8'd0; cpu_to_spc[3] <= 8'd0;
+      spc_to_cpu[0] <= 8'd0; spc_to_cpu[1] <= 8'd0; spc_to_cpu[2] <= 8'd0; spc_to_cpu[3] <= 8'd0;
+      test_reg <= 8'h0A;
+      ctrl_reg <= 8'h80; // IPL ROM enabled after reset
+      dsp_addr <= 8'd0;
+      t_div[0] <= 8'd0; t_div[1] <= 8'd0; t_div[2] <= 8'd0;
+      t_cnt[0] <= 8'd0; t_cnt[1] <= 8'd0; t_cnt[2] <= 8'd0;
+      t_out[0] <= 4'd0; t_out[1] <= 4'd0; t_out[2] <= 4'd0;
+      prescale <= 7'd0;
+    end else begin
+      if (spc_en) prescale <= prescale + 7'd1;
+
+      // S-CPU writes to $2140-$2143
+      if (hit && wr) begin
+        cpu_to_spc[addr[1:0]] <= wdata;
+      end
+
+      // SPC700 I/O reads (clear timer output on $FD-$FF)
+      if (spc_rd && is_io) begin
+        if (spc_addr[3:0] == 4'hD) t_out[0] <= 4'd0;
+        if (spc_addr[3:0] == 4'hE) t_out[1] <= 4'd0;
+        if (spc_addr[3:0] == 4'hF) t_out[2] <= 4'd0;
+      end
+
+      // SPC700 I/O writes ($F0-$FF)
+      if (spc_wr && is_io) begin
+        case (spc_addr[3:0])
+          4'h0: test_reg <= spc_wdata;
+          4'h1: begin
+            ctrl_reg <= spc_wdata;
+            if (spc_wdata[4]) begin cpu_to_spc[0] <= 8'd0; cpu_to_spc[1] <= 8'd0; end
+            if (spc_wdata[5]) begin cpu_to_spc[2] <= 8'd0; cpu_to_spc[3] <= 8'd0; end
+            if (spc_wdata[0] && !ctrl_reg[0]) begin t_cnt[0] <= 8'd0; t_out[0] <= 4'd0; end
+            if (spc_wdata[1] && !ctrl_reg[1]) begin t_cnt[1] <= 8'd0; t_out[1] <= 4'd0; end
+            if (spc_wdata[2] && !ctrl_reg[2]) begin t_cnt[2] <= 8'd0; t_out[2] <= 4'd0; end
+          end
+          4'h2: dsp_addr <= spc_wdata;
+          4'h3: dsp_regs[dsp_addr[6:0]] <= spc_wdata;
+          4'h4: spc_to_cpu[0] <= spc_wdata;
+          4'h5: spc_to_cpu[1] <= spc_wdata;
+          4'h6: spc_to_cpu[2] <= spc_wdata;
+          4'h7: spc_to_cpu[3] <= spc_wdata;
+          4'hA: t_div[0] <= spc_wdata;
+          4'hB: t_div[1] <= spc_wdata;
+          4'hC: t_div[2] <= spc_wdata;
+          default: ;
+        endcase
+      end
+
+      // Timer counting
+      if (tick_8k) begin
+        if (ctrl_reg[0]) begin
+          if ((t_cnt[0] + 8'd1) == t_div[0]) begin
+            t_cnt[0] <= 8'd0;
+            t_out[0] <= t_out[0] + 4'd1;
+          end else begin
+            t_cnt[0] <= t_cnt[0] + 8'd1;
+          end
+        end
+        if (ctrl_reg[1]) begin
+          if ((t_cnt[1] + 8'd1) == t_div[1]) begin
+            t_cnt[1] <= 8'd0;
+            t_out[1] <= t_out[1] + 4'd1;
+          end else begin
+            t_cnt[1] <= t_cnt[1] + 8'd1;
+          end
+        end
+      end
+      if (tick_64k && ctrl_reg[2]) begin
+        if ((t_cnt[2] + 8'd1) == t_div[2]) begin
+          t_cnt[2] <= 8'd0;
+          t_out[2] <= t_out[2] + 4'd1;
+        end else begin
+          t_cnt[2] <= t_cnt[2] + 8'd1;
+        end
+      end
+    end
+  end
+endmodule

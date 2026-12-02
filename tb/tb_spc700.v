@@ -85,7 +85,7 @@ module tb_spc700;
   //   - Test MUL YA (5 * 7 -> A=35) -> $F7
   //   - Configure S-DSP Voice 0 (DIR=$04, MVOL=$7F, FLG=$00, V0VOL=$7F, PITCH=$1000, ADSR=$FF/$E0, KON=$01)
   //   - Write $42 to $F4 and STOP
-  reg [7:0] prog [0:63];
+  reg [7:0] prog [0:127];
   integer i, plen, acnt;
   reg [7:0] r0, r1, r2, r3;
   reg saw_audio;

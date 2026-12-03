@@ -68,8 +68,8 @@ module snes_plus_top (
   wire [23:0] bus_addr;
   wire bus_rd, bus_wr;
   wire [7:0] bus_wdata, bus_rdata;
-  wire hit_wram, hit_sram, hit_ppu, hit_apu, hit_cpu, hit_ext, hit_ppup;
-  wire [7:0] rd_rom, rd_wram, rd_sram, rd_ppu, rd_apu, rd_cpu, rd_ext, rd_ppup;
+  wire hit_wram, hit_sram, hit_ppu, hit_apu, hit_cpu, hit_ext, hit_ppup, hit_dual, hit_apu_ext;
+  wire [7:0] rd_rom, rd_wram, rd_sram, rd_ppu, rd_apu, rd_cpu, rd_ext, rd_ppup, rd_dual, rd_apu_ext;
   wire in3d_en;
   wire [1:0] in3d_prio;
   wire [15:0] in3d_pix;
@@ -163,10 +163,19 @@ module snes_plus_top (
   wire [15:0] apu_dbg_pc;
   wire [7:0] apu_dbg_a;
   apu_top u_apu (
-    .clk(clk), .rst(rst), .spc_en(spc_en),
+    .clk(clk), .rst(rst), .spc_en(spc_en), .ext_en(ext_enhanced),
     .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_apu), .hit(hit_apu),
+    .ext_rdata(rd_apu_ext), .ext_hit(hit_apu_ext),
     .dbg_spc_pc(apu_dbg_pc), .dbg_spc_a(apu_dbg_a),
     .audio_l(audio_l), .audio_r(audio_r), .audio_valid(audio_valid)
+  );
+  wire cpu2_running, cpu2_illegal;
+  wire [23:0] cpu2_pc;
+  dual_core u_dual (
+    .clk(clk), .rst(rst), .ext_en(ext_enhanced),
+    .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata),
+    .rdata(rd_dual), .hit(hit_dual),
+    .cpu2_running(cpu2_running), .cpu2_pc(cpu2_pc), .cpu2_illegal(cpu2_illegal)
   );
   ext_regs u_ext (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ext), .hit(hit_ext), .mode(ext_mode), .speed(ext_speed), .enhanced(ext_enhanced), .accelerated(ext_fast));
 
@@ -175,17 +184,20 @@ module snes_plus_top (
     .w_addr(w_addr), .w_data(w_data), .w_rdy(w_rdy), .card_clk(card_clk), .card_mosi(card_mosi),
     .card_cs_n(card_cs_n), .card_miso(card_miso));
 
-  reg q_wram, q_sram, q_ppu, q_apu, q_cpu, q_ext, q_ppup;
+  reg q_wram, q_sram, q_ppu, q_apu, q_cpu, q_ext, q_ppup, q_dual, q_apu_ext;
   always @(posedge clk) begin
     q_wram <= hit_wram; q_sram <= hit_sram && !boot_on; q_ppu <= hit_ppu;
-    q_apu <= hit_apu; q_cpu <= hit_cpu; q_ext <= hit_ext && !hit_ppup; q_ppup <= hit_ppup;
+    q_apu <= hit_apu; q_cpu <= hit_cpu;
+    q_ext <= hit_ext && !hit_ppup && !hit_dual && !hit_apu_ext;
+    q_ppup <= hit_ppup; q_dual <= hit_dual; q_apu_ext <= hit_apu_ext;
   end
 
   // The byte of the cartridge comes in the clk of mem_valid, some clocks after the read. The address
   // bus can show another device then: the other devices must not add their bits to it.
   wire [7:0] devices = (rd_wram & {8{q_wram}}) | (rd_sram & {8{q_sram}}) | (rd_ppu & {8{q_ppu}})
                      | (rd_apu & {8{q_apu}}) | (rd_cpu & {8{q_cpu}}) | (rd_ext & {8{q_ext}})
-                     | (rd_ppup & {8{q_ppup}}) | rd_boot;
+                     | (rd_ppup & {8{q_ppup}}) | (rd_dual & {8{q_dual}})
+                     | (rd_apu_ext & {8{q_apu_ext}}) | rd_boot;
   assign bus_rdata = mem_valid ? rd_rom : devices;
   assign dbg_vblank = vblank;
   assign mt_rdata = mp_rdata;

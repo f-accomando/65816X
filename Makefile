@@ -75,6 +75,8 @@ unit: ppu-unit rom.hex
 	$(VVP) -n build/tb_audio_dac.vvp
 	$(IVERILOG) -g2012 -s tb_ppup -o build/tb_ppup.vvp rtl/ppup/ppup_fifo.v rtl/ppup/ppup_regs.v rtl/ppup/ppup_scanout.v rtl/ppup/adma.v rtl/ppup/ppup_shade.v rtl/ppup/ppup_band.v rtl/ppup/ppup_raster.v rtl/ppup/ppup_vertex.v rtl/ppup/ppup_top.v tb/tb_ppup.v
 	$(VVP) -n build/tb_ppup.vvp
+	$(IVERILOG) -g2012 -s tb_dual -o build/tb_dual.vvp rtl/cpu/c816_decode.v rtl/cpu/c816_ucode.v rtl/cpu/c816_seq.v rtl/cpu/c816_regs.v rtl/cpu/c816_alu.v rtl/cpu/c816_addr.v rtl/cpu/c816_ext.v rtl/cpu/c816_core.v rtl/dual_core.v rtl/icache.v rtl/apu/spc700_ipl.v rtl/apu/spc700.v rtl/apu/sdsp.v rtl/apu/apu_top.v tb/tb_dual.v
+	$(VVP) -n build/tb_dual.vvp
 	$(PY) sim/test_asm.py
 
 # Unit tests of the PPU (needs iverilog): the timing against the description in its bench, and

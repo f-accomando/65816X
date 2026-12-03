@@ -48,6 +48,8 @@ rtl/cart_sram.v
 rtl/mp_bram.v
 rtl/sys_mem_bram.v
 rtl/ext_regs.v
+rtl/icache.v
+rtl/dual_core.v
 rtl/spi_sd.v
 rtl/boot_rom.v
 rtl/boot_unit.v

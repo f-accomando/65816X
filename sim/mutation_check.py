@@ -1008,13 +1008,14 @@ SDRAM_CTRL_MUTANTS = [
 
 # faults that the test of the arbiter must find (make sdram-mutation)
 ARB_MUTANTS = [
-    ('mp_arb', "sel <= (only_cpu || c0_req) ? 2'd0 :", "sel <= c0_req ? 2'd0 :",
+    ('mp_arb', "      sel <= only_cpu ? 3'd0 :", "      sel <= c3_req ? 3'd3 :",
      "another client gets the port while the system runs in SNES mode"),
-    ('mp_arb', "c1_req ? 2'd1 : c2_req ? 2'd2 : 2'd0;", "c2_req ? 2'd2 : c1_req ? 2'd1 : 2'd0;",
+    ('mp_arb', "             c1_req   ? 3'd1 :\n             c2_req   ? 3'd2 :",
+     "             c2_req   ? 3'd2 :\n             c1_req   ? 3'd1 :",
      "client 2 goes before client 1"),
     ('mp_arb', "if (mp_req && mp_rdy) owner <= sel;", "if (mp_req) owner <= sel;",
      "the words go to a client that waits"),
-    ('mp_arb', "wire [1:0] data_from = mp_wnext ? owner : sel;", "wire [1:0] data_from = sel;",
+    ('mp_arb', "wire [2:0] data_from = mp_wnext ? owner : sel;", "wire [2:0] data_from = sel;",
      "the data of a write comes from another client"),
 ]
 

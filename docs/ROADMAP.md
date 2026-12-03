@@ -14,7 +14,7 @@ criterion and get a green CI.
 | F7 | Done in sim | Compatibility: cycle-correct DMA and HDMA, LoROM/HiROM/ExHiROM mappers, 32 KB SRAM, DMA WRAM <-> `$2180` guard | public test ROMs with the expected result | edge cases (public test ROMs) |
 | F8 | Done in sim | Extensions: `WDM` math (`MUL`/`DIV`/`MAC`/`R0-R7`/`DOT3`/`CROSS3`/`MUL32`/`DIV32`/`ADD32`/`SUB32`), `$5F02` speed divider, sequential ROM prefetch (`$5F01 = 2`), advanced DMA | one test and one mutant for each | hardware test on board |
 | F9 | Done in sim | PPU+ toon 3D (`rtl/ppup/`: `$5F40-$5F7F`, FIFO, scan-out, compositor, ADMA, band Z/outline, toon shader, rasterizer, vertex 3x4) | `tb_ppup`, scenes, `make test`, `make iverilog` | SDRAM bandwidth on board |
-| F10 | Open | Second core, I-cache, 16-voice audio at 44.1 kHz | mailbox and semaphore tests; audio; budget of the 85F | LUT at 85-90% (estimate) |
+| F10 | Done in sim | Second core (`rtl/dual_core.v`: `$5F80-$5F9F`, 4 KB RAM, mailboxes, 8 semaphores), 2 KB I-cache (`rtl/icache.v`), 16-voice 44.1 kHz audio (`$5FA0-$5FA3`) | `tb_dual`, `make unit`, `make test`, `make synth` | LUT/BRAM fit on 85F (CI) |
 
 ## Current order: CPU first
 

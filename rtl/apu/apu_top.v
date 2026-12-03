@@ -4,13 +4,16 @@ module apu_top (
   input clk,
   input rst,
   input spc_en,                 // ~1.024 MHz clock enable for SPC700
-  // S-CPU bus interface ($2140-$2143)
+  input ext_en,                 // extended mode ($5F01 == 2) for 16-voice 44.1 kHz
+  // S-CPU bus interface ($2140-$2143, and $5FA0-$5FA3 in mode 2)
   input [23:0] addr,
   input rd,
   input wr,
   input [7:0] wdata,
   output reg [7:0] rdata,
   output hit,
+  output reg [7:0] ext_rdata,
+  output ext_hit,
   // Debug & audio outputs
   output [15:0] dbg_spc_pc,
   output [7:0] dbg_spc_a,
@@ -56,10 +59,18 @@ module apu_top (
   wire dsp_aram_req, dsp_aram_we;
   wire [15:0] dsp_aram_addr;
   wire [7:0] dsp_aram_wdata;
-  wire dsp_grant = dsp_aram_req && !spc_en && !spc_en_q;
-  wire [15:0] aram_addr = dsp_grant ? dsp_aram_addr : spc_addr;
-  wire aram_we = !rst && (dsp_grant ? dsp_aram_we : (spc_wr && !is_io));
-  wire [7:0] aram_wdata = dsp_grant ? dsp_aram_wdata : spc_wdata;
+  wire dsp2_aram_req, dsp2_aram_we;
+  wire [15:0] dsp2_aram_addr;
+  wire [7:0] dsp2_aram_wdata;
+  reg [7:0] audio16_ctrl;       // [0] 16-voice on, [1] 44.1 kHz rate
+  reg [6:0] dsp2_addr;
+  wire [7:0] dsp2_rdata;
+  wire audio16_en = ext_en && audio16_ctrl[0];
+  wire dsp_grant  = dsp_aram_req && !spc_en && !spc_en_q;
+  wire dsp2_grant = audio16_en && dsp2_aram_req && !dsp_aram_req && !spc_en && !spc_en_q;
+  wire [15:0] aram_addr  = dsp_grant ? dsp_aram_addr  : dsp2_grant ? dsp2_aram_addr  : spc_addr;
+  wire        aram_we    = !rst && (dsp_grant ? dsp_aram_we : dsp2_grant ? dsp2_aram_we : (spc_wr && !is_io));
+  wire [7:0]  aram_wdata = dsp_grant ? dsp_aram_wdata : dsp2_grant ? dsp2_aram_wdata : spc_wdata;
 
   always @(posedge clk) begin
     if (aram_we) aram[aram_addr] <= aram_wdata;
@@ -82,14 +93,62 @@ module apu_top (
   wire ipl_en = ctrl_reg[7];
   wire sample_tick = spc_en && (prescale[4:0] == 5'h1F); // 32 kHz (every 32 SPC cycles)
 
+  // 44.1 kHz sample rate generator (25 MHz / 567 = 44,091.7 Hz)
+  reg [9:0] rate44_cnt;
+  wire tick_44k = (rate44_cnt == 10'd566);
+  always @(posedge clk) begin
+    if (rst) rate44_cnt <= 10'd0;
+    else rate44_cnt <= tick_44k ? 10'd0 : (rate44_cnt + 10'd1);
+  end
+
+  wire dsp_tick = (ext_en && audio16_ctrl[1]) ? tick_44k : sample_tick;
+  wire [15:0] dsp1_l, dsp1_r, dsp2_l, dsp2_r;
+  wire dsp1_valid, dsp2_valid;
+
   sdsp u_dsp (
-    .clk(clk), .rst(rst), .sample_tick(sample_tick),
+    .clk(clk), .rst(rst), .sample_tick(dsp_tick),
     .reg_addr(dsp_addr[6:0]), .reg_we(spc_wr && is_io && (spc_addr[3:0] == 4'h3)),
     .reg_wdata(spc_wdata), .reg_rdata(dsp_rdata),
     .aram_gnt(dsp_grant), .aram_req(dsp_aram_req), .aram_we(dsp_aram_we),
     .aram_addr(dsp_aram_addr), .aram_wdata(dsp_aram_wdata), .aram_rdata(aram_q),
-    .audio_l(audio_l), .audio_r(audio_r), .audio_valid(audio_valid)
+    .audio_l(dsp1_l), .audio_r(dsp1_r), .audio_valid(dsp1_valid)
   );
+
+  // Extended voices 8..15 ($5FA0-$5FA3 in mode 2)
+  assign ext_hit = ext_en && !addr[22] && (addr[15:2] == 14'h17E8); // $5FA0-$5FA3
+  wire dsp2_we = ext_hit && wr && (addr[1:0] == 2'd2);
+  sdsp u_dsp2 (
+    .clk(clk), .rst(rst || !audio16_en), .sample_tick(dsp_tick),
+    .reg_addr(dsp2_addr), .reg_we(dsp2_we),
+    .reg_wdata(wdata), .reg_rdata(dsp2_rdata),
+    .aram_gnt(dsp2_grant), .aram_req(dsp2_aram_req), .aram_we(dsp2_aram_we),
+    .aram_addr(dsp2_aram_addr), .aram_wdata(dsp2_aram_wdata), .aram_rdata(aram_q),
+    .audio_l(dsp2_l), .audio_r(dsp2_r), .audio_valid(dsp2_valid)
+  );
+
+  always @(posedge clk) begin
+    if (rst || !ext_en) begin
+      audio16_ctrl <= 8'd0;
+      dsp2_addr <= 7'd0;
+      ext_rdata <= 8'd0;
+    end else begin
+      ext_rdata <= (addr[1:0] == 2'd0) ? audio16_ctrl :
+                   (addr[1:0] == 2'd1) ? {1'b0, dsp2_addr} : dsp2_rdata;
+      if (ext_hit && wr) begin
+        if (addr[1:0] == 2'd0) audio16_ctrl <= wdata;
+        if (addr[1:0] == 2'd1) dsp2_addr <= wdata[6:0];
+      end
+    end
+  end
+
+  // Saturating 16-bit mix of voices 0..7 and 8..15
+  wire [16:0] sum_l = {dsp1_l[15], dsp1_l} + {dsp2_l[15], dsp2_l};
+  wire [16:0] sum_r = {dsp1_r[15], dsp1_r} + {dsp2_r[15], dsp2_r};
+  wire [15:0] sat_l = (sum_l[16] != sum_l[15]) ? (sum_l[16] ? 16'h8000 : 16'h7FFF) : sum_l[15:0];
+  wire [15:0] sat_r = (sum_r[16] != sum_r[15]) ? (sum_r[16] ? 16'h8000 : 16'h7FFF) : sum_r[15:0];
+  assign audio_l = audio16_en ? sat_l : dsp1_l;
+  assign audio_r = audio16_en ? sat_r : dsp1_r;
+  assign audio_valid = dsp1_valid;
 
   // Registered I/O and IPL read
   reg is_io_q, use_ipl_q;

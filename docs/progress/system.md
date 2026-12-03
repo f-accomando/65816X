@@ -87,6 +87,10 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
   advanced DMA (`adma.v`), toon/fog shader (`ppup_shade.v`), 256x16 band buffer with Z/outline/WB
   (`ppup_band.v`), quad blitter + triangle rasterizer (`ppup_raster.v`), and 3x4 vertex transform
   (`ppup_vertex.v`); verified by `tb/tb_ppup.v` in `make unit`.
+- **Dual-core, I-cache, and 16-voice audio (phase F10)**: `rtl/dual_core.v` (`$5F80-$5F9F`,
+  second `c816_core`, 4 KB local BRAM, 32-bit mailboxes, 8 test-and-set semaphores), `rtl/icache.v`
+  (2 KB direct-mapped cache), and `rtl/apu/apu_top.v` (`$5FA0-$5FA3`, second `sdsp` instance +
+  44.1 kHz rate); verified by `tb/tb_dual.v` in `make unit`.
 - Later phases: see the roadmap.
 
 ## Rules (do not break)

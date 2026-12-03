@@ -27,8 +27,9 @@ module tb_spc700;
   wire audio_valid;
 
   apu_top dut (
-    .clk(clk), .rst(rst), .spc_en(spc_en),
+    .clk(clk), .rst(rst), .spc_en(spc_en), .ext_en(1'b0),
     .addr(addr), .rd(rd), .wr(wr), .wdata(wdata), .rdata(rdata), .hit(hit),
+    .ext_rdata(), .ext_hit(),
     .dbg_spc_pc(dbg_pc), .dbg_spc_a(dbg_a),
     .audio_l(audio_l), .audio_r(audio_r), .audio_valid(audio_valid)
   );

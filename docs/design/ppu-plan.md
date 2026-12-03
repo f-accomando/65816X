@@ -842,13 +842,13 @@ Measure part 1 with `make synth-ppu` after each step. Quote each LUT count with 
 | # | Question | Alternative 1 | Alternative 2 | Recommendation |
 |---|---|---|---|---|
 | Q1 | 3D layer resolution (answered on 2026-11-28) | 256x224 (+512x224) | 320x240 | **Decided: 256x224** |
-| Q2 | HDMI output mode | 640x480, 2x2 | 1280x720, 3x3 (742 Mbit/s per lane: to check on ECP5) | **640x480** |
-| Q3 | Frame rate | frame lock at 60.09/50.02 Hz, no SDRAM | SDRAM frame buffer at 60.00/50.00 Hz, one repeated frame about every 10 s | **Frame lock**; fallback if the monitor refuses |
-| Q4 | Accuracy target | dot-sequential (section 1.4) | exact fetch slots | **Dot-sequential** |
-| Q5 | Second reference | `bm` `ppu_equiv.c` with a scene adapter | Python model only | **Both** (needs access to `bm`) |
-| Q6 | External test ROMs and emulators | local use outside the repository after a license check | own scenes only | **Local use** |
-| Q7 | Texture filter | point only | point default, bilinear as an option bit | **Option bit** |
-| Q8 | Doubled sprites | double the legacy OBJ unit and add the blitter | blitter only | **Both** (OBJ doubling costs ~0.5k LUT [E]) |
-| Q9 | Interlace on HDMI | bob | weave with a frame buffer | **Bob** |
-| Q10 | BRAM (section 2.7) | WRAM in SDRAM | no reverb buffer | **WRAM in SDRAM** |
+| Q2 | HDMI output mode (answered on 2026-12-03) | 640x480, 2x2 | 1280x720, 3x3 (742 Mbit/s per lane: to check on ECP5) | **Decided: 640x480** |
+| Q3 | Frame rate (answered on 2026-12-03) | frame lock at 60.09/50.02 Hz, no SDRAM | SDRAM frame buffer at 60.00/50.00 Hz, one repeated frame about every 10 s | **Decided: Frame lock**; fallback if the monitor refuses |
+| Q4 | Accuracy target (answered on 2026-12-03) | dot-sequential (section 1.4) | exact fetch slots | **Decided: Dot-sequential** |
+| Q5 | Second reference (answered on 2026-12-03) | `bm` `ppu_equiv.c` with a scene adapter | Python model only | **Decided: Both** (needs access to `bm`) |
+| Q6 | External test ROMs and emulators (answered on 2026-12-03) | local use outside the repository after a license check | own scenes only | **Decided: Local use** |
+| Q7 | Texture filter (answered on 2026-12-03) | point only | point default, bilinear as an option bit | **Decided: Option bit** |
+| Q8 | Doubled sprites (answered on 2026-12-03) | double the legacy OBJ unit and add the blitter | blitter only | **Decided: Both** (OBJ doubling costs ~0.5k LUT [E]) |
+| Q9 | Interlace on HDMI (answered on 2026-12-03) | bob | weave with a frame buffer | **Decided: Bob** |
+| Q10 | BRAM (section 2.7, answered on 2026-12-03) | WRAM in SDRAM | no reverb buffer | **Decided: WRAM in SDRAM** |
 

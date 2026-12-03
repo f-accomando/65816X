@@ -19,8 +19,9 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Assembler**: `sim/asm.py` knows all 65C816 instructions and addressing modes (direct page,
   indirect, indirect long, stack relative, 16-bit relative `BRL`/`PER`, `PEA`/`PEI`, `TSB`/`TRB`,
   `COP`, `BRK`, and long forms), verified by `sim/test_asm.py` in `make unit`.
-- **Test programs**: try free test ROMs with `make run` (ask the owner before a download). Record
-  what stops each one. The loader accepts only LoROM files of up to 64 KB.
+- **Test programs**: ran `CPUADC.sfc` and `BANKLoROMSlowROM.sfc` from `PeterLemon/SNES` (outside
+  the repository) with `make run`; both reach the end of the test without error. The loader
+  (`sim/snes_run.py`) accepts LoROM files of up to 64 KB.
 - **Interrupts**: check on a chip the position of the IRQ and the dot 153 exception. Check there
   also a read of `$4210` in the clock of the NMI flag
   ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
@@ -74,7 +75,7 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 - **Cartridge mappers and SRAM**: `rtl/cart_map.v`, `rtl/cart_sram.v`, `rtl/host_port.v`,
   `rtl/boot_unit.v`, and the loaders support LoROM (up to 4 MB), HiROM (up to 4 MB), ExHiROM
   (up to 8 MB), and 32 KB of cartridge SRAM. `rtl/s_cpu_5a22.v` blocks DMA WRAM <-> `$2180` writes.
-  Public test ROMs of phase F7 remain open.
+  Phase F7 is done in simulation (`CPUADC.sfc` and `BANKLoROMSlowROM.sfc` run cleanly).
 - **APU (phase F6)**: `rtl/apu/spc700.v`, `rtl/apu/spc700_ipl.v`, `rtl/apu/sdsp.v`, and
   `rtl/apu/apu_top.v` replace `rtl/apu_stub.v` in `rtl/snes_plus_top.v` (4-tap interpolation,
   15-bit noise, 8-tap FIR echo in ARAM, and 4-bit sigma-delta DAC `rtl/board/audio_dac.v` on

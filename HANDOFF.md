@@ -228,7 +228,7 @@ of the SNES mode.
 
 1. Answered on 2026-11-28: one target, the 85F (decision 10).
 2. Answered on 2026-11-30: no 32-bit mode for now (decision 13).
-3. FPU and RISC-V, Cortex MCU, or none of the three?
+3. Answered on 2026-12-03 with the recommended option: none of the three (pure dual-core 65816X in F10; WDM/DMA extensions in F8).
 4. License of the repository (not chosen).
 5. Do you want the "enhanced mode" in the `bm` emulator, with access to it?
 6. Do we discuss the question about the Switch OLED screens again?
@@ -237,12 +237,11 @@ of the SNES mode.
    tool; an SPI link for it stays possible.
 8. Answered in part on 2026-11-30: the ULX3S with the 85F (decision 14). The size of the SDRAM is not
    known. The memory test shows it on the LEDs (step B1 of `docs/design/memory.md`).
-9. Permission to download the 65816 test vectors (SingleStepTests) in the CI, without a copy in the repository?
-   The user permitted a local download on 2026-11-27 (folder `65816-test-vectors`, next to the repository).
+9. Answered on 2026-12-03: local use of permissive external test vectors/ROMs outside the repository is approved (like `65816-test-vectors`).
 10. Answered on 2026-11-30: R0-R7 and DOT3 are approved (decision 12).
-11. The questions Q1-Q10 of the PPU plan (`docs/design/ppu-plan.md`, section 5).
+11. Answered on 2026-12-03: all PPU+ recommendations Q2-Q10 in `docs/design/ppu-plan.md` are approved.
 
-Question 3 blocks F8 and F10; question 4 blocks the import of third-party files.
+All architectural questions blocking F7, F8, F9, and F10 are answered. Only Q4, Q5, Q6, and physical board tests remain open.
 
 ## 10. Suggested next step
 

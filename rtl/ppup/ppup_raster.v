@@ -100,14 +100,18 @@ module ppup_raster (
   wire [31:0] edge1 = p1a - p1b;
   wire [31:0] edge2 = p2a - p2b;
 
+  // Registered edge signs to keep critical path well above 25 MHz on ECP5
+  reg [31:0] edge0_q, edge1_q, edge2_q;
+  reg edge_phase;
+
   // Top-left fill rule bias: top edge (dy == 0 && dx > 0) or left edge (dy < 0)
   wire tl0 = (e0_dy == 16'd0 && !e0_dx[15] && e0_dx != 16'd0) || e0_dy[15];
   wire tl1 = (e1_dy == 16'd0 && !e1_dx[15] && e1_dx != 16'd0) || e1_dy[15];
   wire tl2 = (e2_dy == 16'd0 && !e2_dx[15] && e2_dx != 16'd0) || e2_dy[15];
 
-  wire in_e0 = !edge0[31] && (tl0 || (edge0 != 32'd0));
-  wire in_e1 = !edge1[31] && (tl1 || (edge1 != 32'd0));
-  wire in_e2 = !edge2[31] && (tl2 || (edge2 != 32'd0));
+  wire in_e0 = !edge0_q[31] && (tl0 || (edge0_q != 32'd0));
+  wire in_e1 = !edge1_q[31] && (tl1 || (edge1_q != 32'd0));
+  wire in_e2 = !edge2_q[31] && (tl2 || (edge2_q != 32'd0));
   wire tri_hit = in_e0 && in_e1 && in_e2;
 
   assign sh_base_col = tri_col;
@@ -132,6 +136,8 @@ module ppup_raster (
       rx <= 9'd0; rx0 <= 9'd0; rx1 <= 9'd0;
       ry <= 9'd0; ry0 <= 9'd0; ry1 <= 9'd0;
       wait_px <= 1'b0;
+      edge_phase <= 1'b0;
+      edge0_q <= 32'd0; edge1_q <= 32'd0; edge2_q <= 32'd0;
       band_y <= 8'd0;
       frame_done <= 1'b0;
       px_x <= 8'd0; px_y <= 4'd0; px_z <= 16'd0; px_col <= 16'd0; px_oid <= 8'd0;
@@ -193,6 +199,8 @@ module ppup_raster (
                 ry <= a1[8:0];
                 quad_col <= fifo_rdata;
                 wait_px <= 1'b0;
+      edge_phase <= 1'b0;
+      edge0_q <= 32'd0; edge1_q <= 32'd0; edge2_q <= 32'd0;
                 st <= ST_QUAD;
               end else if (cmd == 16'h0003) begin
                 // TRI: a0={obj_id, flags}, then 3*(x,y,z,u,v,i)
@@ -219,6 +227,8 @@ module ppup_raster (
           end else if (wait_px) begin
             if (!px_busy) begin
               wait_px <= 1'b0;
+      edge_phase <= 1'b0;
+      edge0_q <= 32'd0; edge1_q <= 32'd0; edge2_q <= 32'd0;
               if (rx + 9'd1 >= rx1 || rx == 9'd255) begin
                 rx <= rx0;
                 ry <= ry + 9'd1;
@@ -258,6 +268,8 @@ module ppup_raster (
           ry <= (py0[8:0] < py1[8:0]) ? ((py0[8:0] < py2[8:0]) ? py0[8:0] : py2[8:0])
                                       : ((py1[8:0] < py2[8:0]) ? py1[8:0] : py2[8:0]);
           wait_px <= 1'b0;
+      edge_phase <= 1'b0;
+      edge0_q <= 32'd0; edge1_q <= 32'd0; edge2_q <= 32'd0;
           st <= ST_TRI_WALK;
         end
         ST_TRI_WALK: begin
@@ -266,6 +278,8 @@ module ppup_raster (
           end else if (wait_px) begin
             if (!px_busy) begin
               wait_px <= 1'b0;
+      edge_phase <= 1'b0;
+      edge0_q <= 32'd0; edge1_q <= 32'd0; edge2_q <= 32'd0;
               if (rx >= rx1 || rx == 9'd255) begin
                 rx <= rx0;
                 ry <= ry + 9'd1;
@@ -273,6 +287,11 @@ module ppup_raster (
                 rx <= rx + 9'd1;
               end
             end
+          end else if (!edge_phase) begin
+            edge0_q <= edge0;
+            edge1_q <= edge1;
+            edge2_q <= edge2;
+            edge_phase <= 1'b1;
           end else if (tri_hit && rx < 9'd256 && ry >= {1'b0, band_y} && ry < ({1'b0, band_y} + 9'd16)) begin
             px_wr <= 1'b1;
             px_x <= rx[7:0];
@@ -282,6 +301,7 @@ module ppup_raster (
             px_oid <= obj_id;
             wait_px <= 1'b1;
           end else begin
+            edge_phase <= 1'b0;
             if (rx >= rx1 || rx == 9'd255) begin
               rx <= rx0;
               ry <= ry + 9'd1;

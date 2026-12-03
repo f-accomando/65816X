@@ -19,6 +19,7 @@ module ppup_scanout (
   input [15:0] mp_rdata
 );
   reg [15:0] linebuf [0:255];
+  reg [15:0] pix_q;
   reg [7:0] wr_x;
   reg [4:0] burst_idx;        // 16 bursts of 16 words = 256 pixels per line
   reg active;
@@ -26,13 +27,14 @@ module ppup_scanout (
 
   assign mp_addr = {1'b0, fb_base} + {8'd0, fetch_line[7:0], burst_idx[3:0], 4'd0};
   assign mp_len = 4'd15;      // 16 words per burst
-  assign pix_out = enable ? linebuf[pix_x[7:0]] : 16'd0;
+  assign pix_out = enable ? pix_q : 16'd0;
 
   // Start fetching next visible line (0..238) at master clock 40 of each line
   wire start_line = enable && pos_tick && (pos_clk == 11'd40) &&
                     ((pos_line == 9'd0) || (pos_line < 9'd239));
 
   always @(posedge clk) begin
+    pix_q <= linebuf[pix_x[7:0]];
     if (mp_rvalid && active) begin
       linebuf[wr_x] <= mp_rdata;
       wr_x <= wr_x + 8'd1;

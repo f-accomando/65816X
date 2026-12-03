@@ -51,7 +51,7 @@ module ppup_band (
   localparam WB_IDLE = 3'd0, WB_PRE = 3'd1, WB_REQ = 3'd2, WB_BURST = 3'd3;
   reg [3:0] wb_y;
   reg [7:0] wb_x;
-  reg [15:0] wb_col_q, wb_z_q, prev_z;
+  reg [15:0] wb_col_q, prev_z;
   reg [7:0] wb_oid_q, prev_oid;
   assign wb_busy = (wb_st != WB_IDLE);
 
@@ -60,7 +60,7 @@ module ppup_band (
   assign mp_be = 2'b11;
   assign mp_addr = {1'b0, fb_base} + {9'd0, band_y[7:4], wb_y, wb_x[7:4], 4'd0};
 
-  wire [15:0] z_diff = (wb_z_q > prev_z) ? (wb_z_q - prev_z) : (prev_z - wb_z_q);
+  wire [15:0] z_diff = (z_rd > prev_z) ? (z_rd - prev_z) : (prev_z - z_rd);
   wire edge_hit = outline_en && wb_col_q[15] && (wb_x[3:0] != 4'd0 || wb_x[7:4] != 4'd0) &&
                   ((z_diff[15:8] > outline_z) || (wb_oid_q != prev_oid));
   assign mp_wdata = edge_hit ? outline_col : wb_col_q;
@@ -83,7 +83,6 @@ module ppup_band (
 
     z_rd <= zbuf[rd_idx];
     wb_col_q <= color[rd_idx];
-    wb_z_q <= zbuf[rd_idx];
     wb_oid_q <= objid[rd_idx];
 
     if (rst) begin
@@ -130,7 +129,7 @@ module ppup_band (
         WB_REQ: begin
           if (mp_rdy) begin
             mp_req <= 1'b0;
-            prev_z <= wb_z_q;
+            prev_z <= z_rd;
             prev_oid <= wb_oid_q;
             wb_x <= wb_x + 8'd1;
             wb_st <= WB_BURST;
@@ -138,7 +137,7 @@ module ppup_band (
         end
         WB_BURST: begin
           if (mp_wnext) begin
-            prev_z <= wb_z_q;
+            prev_z <= z_rd;
             prev_oid <= wb_oid_q;
             if (wb_x[3:0] == 4'hF) begin
               if (wb_x == 8'hFF) begin

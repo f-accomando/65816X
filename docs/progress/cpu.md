@@ -13,9 +13,8 @@ The list of what must continue to pass is in `tests/cpu_pass.txt`.
   check the cycles in the CI.
 - Interrupts (`make cpu-int`): reset, NMI, IRQ, BRK, COP, RTI, WAI, STP, and the NMI of the system.
   The same test counts the cycles of `WDM MUL` (2) and `WDM DIV` (11).
-- Signed extensions (C7a): `MULS`, `DIVS`, `MACS`, `MACLD`, and the version register `$5F03`.
-  `make unit` checks the unit with 20,000 operations
-  ([cpu-extensions.md](../design/cpu-extensions.md)).
+- Signed extensions (C7a + C7b): `MULS`, `DIVS`, `MACS`, `MACLD`, `R0-R7`, `DOT3`, `CROSS3`,
+  `MUL32`, `DIV32`, `ADD32`, `SUB32`, and `$5F03` (`$04`). `make unit` checks 20,000 operations.
 - `make cpu-mutation`: 60 of 60 faults found (32 of the core, 28 of the interrupts of the system).
 - `WDM` extensions: the system test checks them (MUL, DIV, MAC, MACRD, the two modes without effect,
   and emulation mode).
@@ -33,8 +32,8 @@ The list of what must continue to pass is in `tests/cpu_pass.txt`.
 
 To close a step, get a green CI.
 
-- **C7b** MUL32 and DIV32 come later: their encoding is not proposed yet
-  ([cpu-extensions.md](../design/cpu-extensions.md), section 3).
+- **C7b**: `R0-R7`, `DOT3`, `CROSS3`, `MUL32`, `DIV32`, `ADD32`, and `SUB32` are implemented
+  ([cpu-extensions.md](../design/cpu-extensions.md)).
 - **Prefetch**: sequential word prefetch in `rtl/cart_map.v` is active in extended mode (`$5F01 = 2`).
 - **32-bit mode**: not for now (HANDOFF, decision 13).
 

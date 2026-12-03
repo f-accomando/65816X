@@ -21,7 +21,7 @@
   end
   s5a22_bus u_bus (.clk(clk), .rst(rst), .mce(1'b1), .halt(1'b0), .hold(1'b0), .addr(addr), .vda(vda),
                    .vpa(vpa),
-                   .memsel(memsel), .fast(fast), .bus_wait(bus_wait));
+                   .memsel(memsel), .fast(fast), .speed(8'd0), .bus_wait(bus_wait));
 `else
   assign bus_wait = 1'b0;
 `endif

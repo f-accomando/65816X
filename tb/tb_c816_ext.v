@@ -51,6 +51,7 @@ module tb_c816_ext;
 
   reg [31:0] ref_r [0:7];
   reg [2:0] ridx;
+  reg [63:0] m64;
   integer ax, ay, az, bx, by, bz, cx, cy, cz, dot;
   initial begin
     seed = 65816;
@@ -61,12 +62,11 @@ module tb_c816_ext;
     @(negedge clk) rst = 1'b0;
     for (n = 0; n < 20000; n = n + 1) begin
       @(negedge clk);
-      k = {$random(seed)} % 27;
+      k = {$random(seed)} % 31;
       if (k < 9) sub = k + 1;
-      else if (k == 9) sub = 8'h0A;
-      else if (k == 10) sub = 8'h0B;
-      else if (k < 19) sub = 8'h20 + (k - 11);
-      else sub = 8'h28 + (k - 19);
+      else if (k < 15) sub = 8'h0A + (k - 9);
+      else if (k < 23) sub = 8'h20 + (k - 15);
+      else sub = 8'h28 + (k - 23);
       a = pick($random(seed));
       x = pick($random(seed));
       y = pick($random(seed));
@@ -74,7 +74,7 @@ module tb_c816_ext;
       sa = $signed(a);
       sx = $signed(x);
       sprod = sa * sx;
-      if (sub == 8'h02 || sub == 8'h07 || sub == 8'h0A || sub == 8'h0B) begin
+      if (sub == 8'h02 || sub == 8'h07 || sub == 8'h0A || sub == 8'h0B || sub == 8'h0C || sub == 8'h0D) begin
         start = 1'b1;
         @(negedge clk) start = 1'b0;
         clocks = 0;
@@ -85,6 +85,8 @@ module tb_c816_ext;
         if ((sub == 8'h02 || sub == 8'h07) && clocks != 16) bad("clocks");
         if (sub == 8'h0A && clocks != 3) bad("dot3 clocks");
         if (sub == 8'h0B && clocks != 6) bad("cross3 clocks");
+        if (sub == 8'h0C && clocks != 4) bad("mul32 clocks");
+        if (sub == 8'h0D && clocks != ((ref_r[1] == 32'd0) ? 0 : 32)) bad("div32 clocks");
       end
       go = 1'b1;
       #1;
@@ -113,6 +115,7 @@ module tb_c816_ext;
           if (!fv_we || f_v !== ev) bad("quotient flag");
         end
         8'h04: if ({y_out, a_out} !== total) bad("total");
+        8'h0D: if (!fv_we || f_v !== (ref_r[1] == 32'd0)) bad("div32 flag");
         default: if (we_a || we_y) bad("write");
       endcase
       @(negedge clk) go = 1'b0;
@@ -120,6 +123,22 @@ module tb_c816_ext;
       if (sub == 8'h08) total = total + sprod;
       if (sub == 8'h05) total = 32'd0;
       if (sub == 8'h09) total = {y, a};
+      if (sub == 8'h0C) begin
+        m64 = {32'd0, ref_r[0]} * {32'd0, ref_r[1]};
+        ref_r[2] = m64[31:0];
+        ref_r[3] = m64[63:32];
+      end
+      if (sub == 8'h0D) begin
+        if (ref_r[1] == 32'd0) begin
+          ref_r[2] = 32'hFFFFFFFF;
+          ref_r[3] = ref_r[0];
+        end else begin
+          ref_r[2] = ref_r[0] / ref_r[1];
+          ref_r[3] = ref_r[0] % ref_r[1];
+        end
+      end
+      if (sub == 8'h0E) ref_r[2] = ref_r[0] + ref_r[1];
+      if (sub == 8'h0F) ref_r[2] = ref_r[0] - ref_r[1];
       if (sub[7:3] == 5'b00100) ref_r[sub[2:0]] = {y, a};
       if (sub == 8'h0A || sub == 8'h0B) begin
         ax = $signed(ref_r[0][15:0]); ay = $signed(ref_r[0][31:16]); az = $signed(ref_r[1][15:0]);

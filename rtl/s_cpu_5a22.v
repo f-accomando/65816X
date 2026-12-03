@@ -20,6 +20,7 @@ module s_cpu_5a22 (
   input mce,                    // master clock enable
   input ext_en,
   input fast,                  // accelerated mode: shorter processor cycles
+  input [7:0] speed,           // $5F02: extra clks per cycle in accelerated mode
   output [23:0] bus_addr,
   output bus_rd,
   output bus_wr,
@@ -67,7 +68,7 @@ module s_cpu_5a22 (
   reg memsel;                     // $420D bit 0
   s5a22_bus u_bus (
     .clk(clk), .rst(rst), .mce(mce), .halt(halt), .addr(c_addr), .vda(c_vda), .vpa(c_vpa),
-    .memsel(memsel), .fast(fast), .hold(mem_pending), .bus_wait(bus_wait),
+    .memsel(memsel), .fast(fast), .speed(speed), .hold(mem_pending), .bus_wait(bus_wait),
     .busy(cpu_busy), .mphase(mphase), .next_length(next_length)
   );
   // the read data arrives in the clk after the strobe, or with mem_valid for the memory port; a

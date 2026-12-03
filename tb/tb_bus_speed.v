@@ -12,11 +12,12 @@ module tb_bus_speed;
   reg clk = 1'b0;
   reg rst = 1'b1;
   reg mce = 1'b0, halt = 1'b1, vda = 1'b0, vpa = 1'b0, memsel = 1'b0, fast = 1'b0;
+  reg [7:0] speed = 8'd0;
   reg [23:0] addr = 24'd0;
   wire bus_wait;
 
   s5a22_bus dut (.clk(clk), .rst(rst), .mce(mce), .halt(halt), .addr(addr), .vda(vda), .vpa(vpa),
-                 .memsel(memsel), .fast(fast), .hold(1'b0), .bus_wait(bus_wait));
+                 .memsel(memsel), .fast(fast), .speed(speed), .hold(1'b0), .bus_wait(bus_wait));
 
   always #5 clk = ~clk;
 
@@ -117,7 +118,18 @@ module tb_bus_speed;
               cycle;
             end
     $fclose(log);
-    $display("bus unit: %0d cycles", cycles);
+    // check $5F02 speed divider: speed = 2 stretches fast non-window cycle from 3 to 5 clks
+    @(negedge clk);
+    addr = 24'h008000; vda = 1'b1; vpa = 1'b0; memsel = 1'b0; fast = 1'b1; speed = 8'd2;
+    halt = 1'b0; mce = 1'b1; clocks = 1;
+    @(posedge clk);
+    while (bus_wait) begin @(posedge clk); clocks = clocks + 1; end
+    @(negedge clk); halt = 1'b1; speed = 8'd0;
+    if (clocks != 5) begin
+      $display("FAIL: $5F02 speed=2 took %0d clks, expected 5", clocks);
+      $fatal(1);
+    end
+    $display("bus unit: %0d cycles (+ $5F02 speed=2 PASS)", cycles);
     $finish;
   end
 endmodule

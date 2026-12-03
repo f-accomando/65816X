@@ -23,6 +23,7 @@ module s5a22_bus (
   input vpa,
   input memsel,                 // 1 = fast ROM in the upper banks
   input fast,                   // 1 = accelerated mode
+  input [7:0] speed,            // $5F02: extra clks per cycle in accelerated mode (0 = fastest)
   input hold,                   // 1 = the read data did not arrive yet
   output bus_wait,
   output busy,                  // 1 in phase 1: a cycle started and did not end
@@ -54,12 +55,14 @@ module s5a22_bus (
   wire access = vda || vpa;
 
   reg second;                   // 1 in phase 1 of the core
-  reg quick;                    // a cycle of 3 clks, kept from phase 0
+  reg quick;                    // a cycle of 3 + speed clks, kept from phase 0
   reg held;                     // 1 from the second clk of phase 1
+  reg [7:0] wait_rem;           // remaining extra clks from $5F02
   reg [3:0] count;              // pulses of mce of this cycle before this clk
   reg [3:0] len;                // the length, kept from phase 0
   wire [4:0] now = {1'b0, count} + {4'b0000, mce};
-  assign bus_wait = (quick ? !held : now < {1'b0, len}) || hold;
+  wire quick_done = held && (wait_rem == 8'd0);
+  assign bus_wait = (quick ? !quick_done : now < {1'b0, len}) || hold;
   assign busy = second;
   assign next_length = length;
 
@@ -75,17 +78,22 @@ module s5a22_bus (
       len <= 4'd8;
       quick <= 1'b0;
       held <= 1'b0;
+      wait_rem <= 8'd0;
     end else if (second && !bus_wait) begin              // the cycle ends in this clk
       second <= 1'b0;
       count <= 4'd0;
       held <= 1'b0;
+      wait_rem <= 8'd0;
     end else if (second || !halt) begin
       second <= 1'b1;
       if (!second) begin
         len <= length;
         quick <= fast && !(window && access);
-      end else begin
+        wait_rem <= speed;
+      end else if (!held) begin
         held <= 1'b1;
+      end else if (wait_rem != 8'd0) begin
+        wait_rem <= wait_rem - 8'd1;
       end
       if (mce && count != 4'd15) count <= count + 4'd1;   // a long hold must not start again
     end

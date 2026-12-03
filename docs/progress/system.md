@@ -27,7 +27,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
   ([ppu-plan.md](../design/ppu-plan.md), section 1.5).
 - **SNES timing**: check on a chip the points with one source or none
   ([snes-timing.md](../design/snes-timing.md), section 1). They are the refresh and its effect on a
-  DMA, the times of the DMA, and the write in emulation mode. `$5F02` has no effect yet (F8).
+  DMA, the times of the DMA, and the write in emulation mode. `$5F02` adds `speed` extra FPGA clocks
+  to each accelerated cycle (`0` = fastest 3 clocks).
 - **Video output**: the owner loads the design and looks at a monitor (last part of P14). Check there
   the totals of 794 x 524, the PLL values, and the brightness. The crossings between the clocks have
   no timing constraint: check them in the report of nextpnr and on the board.

@@ -9,7 +9,7 @@ owner does not want a 32-bit mode for now. The other rows stay proposals.
 
 ## 1. What exists
 
-`$5F03` gives the version of the extension set. `$03` means sub-opcodes `$01-$0B` and `$20-$2F`. It is read-only.
+`$5F03` gives the version of the extension set. `$04` means sub-opcodes `$01-$0F` and `$20-$2F`. It is read-only.
 
 | Sub-opcode | Name | Effect | CPU cycles | Flags |
 |---|---|---|---|---|
@@ -24,6 +24,10 @@ owner does not want a 32-bit mode for now. The other rows stay proposals.
 | `$09` | MACLD | `ACC32 = Y:A` | 2 | none |
 | `$0A` | DOT3 | `ACC32 = Ax*Bx + Ay*By + Az*Bz`, signed (`R0..R3`) | 3-4 | none |
 | `$0B` | CROSS3 | `(R4, R5, R6) = A x B`, `ACC32 = Cz`, signed (`R0..R3`) | 5-6 | none |
+| `$0C` | MUL32 | `R3:R2 = R0 * R1`, unsigned 32x32 | 3-4 | none |
+| `$0D` | DIV32 | `R2 = R0 / R1`, `R3 = R0 % R1`, unsigned 32/32 | 2-18 | V = 1 if R1 = 0 |
+| `$0E` | ADD32 | `R2 = R0 + R1` | 2 | none |
+| `$0F` | SUB32 | `R2 = R0 - R1` | 2 | none |
 | `$20-$27` | WR0-WR7 | `Rn = Y:A` (32 bits) | 2 | none |
 | `$28-$2F` | RR0-RR7 | `Y:A = Rn` (32 bits) | 2 | none |
 

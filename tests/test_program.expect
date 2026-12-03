@@ -95,7 +95,7 @@ wram 0062 3E   # T20 MACLD
 wram 0063 23
 wram 0064 01
 wram 0065 00
-wram 0066 03   # T20 versione estensioni
+wram 0066 04   # T20 versione estensioni
 wram 0067 34   # T21 WDM in emulazione
 wram 0068 55
 wram 0069 55

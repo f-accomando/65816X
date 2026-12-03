@@ -92,7 +92,7 @@ module snes_plus_top (
   wire [1:0] mapper;
 
   s_cpu_5a22 u_cpu (
-    .clk(clk), .rst(rst), .mce(mce), .ext_en(ext_enhanced), .fast(ext_fast),
+    .clk(clk), .rst(rst), .mce(mce), .ext_en(ext_enhanced), .fast(ext_fast), .speed(ext_speed),
     .bus_addr(bus_addr), .bus_rd(bus_rd), .bus_wr(bus_wr), .bus_wdata(bus_wdata),
     .bus_rdata(bus_rdata), .mem_pending(mem_pending), .mem_valid(mem_valid), .ref_window(ref_window),
     .vblank(vblank),

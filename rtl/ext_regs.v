@@ -22,7 +22,7 @@ module ext_regs (
       8'h00: rb = 8'h58;
       8'h01: rb = mode;
       8'h02: rb = speed;
-      8'h03: rb = 8'h03;
+      8'h03: rb = 8'h04;
       default: rb = 8'h00;
     endcase
   end

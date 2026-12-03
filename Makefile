@@ -73,6 +73,7 @@ unit: ppu-unit rom.hex
 	$(VVP) -n build/tb_spc700.vvp
 	$(IVERILOG) -g2012 -s tb_audio_dac -o build/tb_audio_dac.vvp rtl/board/audio_dac.v tb/tb_audio_dac.v
 	$(VVP) -n build/tb_audio_dac.vvp
+	$(PY) sim/test_asm.py
 
 # Unit tests of the PPU (needs iverilog): the timing against the description in its bench, and
 # random register accesses against the reference model

@@ -7,8 +7,8 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
 
 - **CI duration**: the target is a run of 8 minutes or less. Rebalanced `.github/workflows/ci.yml`
   to 20 concurrent jobs (from 22), upgraded `checkout` and `upload-artifact` to `v7` (Node.js 24),
-  and added a compile cache to `sim/bench_run.py`. Measure the wall-clock time on the next GitHub
-  run.
+  and added a compile cache to `sim/bench_run.py`. Measured wall-clock time on run `47002026913`:
+  30.5 min (dominated by `video, sdram, place and route` and mutation jobs).
 - **Synthesis**: find why Yosys 0.33 (CI) counts many more equivalent LUT4 than Yosys 0.52
   (7277 against 5411 after step C6)
   (see [VERIFICATION.md](../VERIFICATION.md), section 5).
@@ -16,8 +16,9 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
   `ppu_bgpix.v` with direct byte-bit indexing reduced `ppu_top` from 9,875 to 8,523 equivalent
   LUT4 in Yosys 0.33 (-1,352 LUT4; 7,397 with `-noflatten`). Flattening in Yosys 0.33 still
   expands muxes compared to `-noflatten` ([VERIFICATION.md](../VERIFICATION.md), section 5).
-- **Assembler**: `sim/asm.py` knows only part of the instructions and addressing modes of the core.
-  The form table in the manual lists what it knows.
+- **Assembler**: `sim/asm.py` knows all 65C816 instructions and addressing modes (direct page,
+  indirect, indirect long, stack relative, 16-bit relative `BRL`/`PER`, `PEA`/`PEI`, `TSB`/`TRB`,
+  `COP`, `BRK`, and long forms), verified by `sim/test_asm.py` in `make unit`.
 - **Test programs**: try free test ROMs with `make run` (ask the owner before a download). Record
   what stops each one. The loader accepts only LoROM files of up to 64 KB.
 - **Interrupts**: check on a chip the position of the IRQ and the dot 153 exception. Check there

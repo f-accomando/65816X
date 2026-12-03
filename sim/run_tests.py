@@ -84,8 +84,8 @@ class Monitor:
     runs. MEMSEL and the speed come from the writes of the processor to $420D and $5F01, as they
     are at the start of the cycle."""
     def __init__(self, sim):
-        self.sim, self.count, self.memsel, self.fast, self.problem = sim, 0, 0, 0, None
-        self.start = (0, 0)
+        self.sim, self.count, self.memsel, self.fast, self.enh, self.problem = sim, 0, 0, 0, 0, None
+        self.start = (0, 0, 0)
         self.read = 0
 
     def look(self):
@@ -95,21 +95,23 @@ class Monitor:
         if running and transfer:
             self.problem = "a transfer while a processor cycle runs"
         if self.count == 0:
-            self.start = (self.memsel, self.fast)
+            self.start = (self.memsel, self.fast, self.enh)
         if peek('bus_wr') and not transfer:
             address = peek('bus_addr')
             if address & 0x40FFFF == 0x00420D:
                 self.memsel = peek('bus_wdata') & 1
             if address & 0x40FFFF == 0x005F01:
-                self.fast = int(peek('bus_wdata') in (1, 2))
+                wdata = peek('bus_wdata')
+                self.fast = int(wdata in (1, 2))
+                self.enh = int(wdata == 2)
         if running or not peek('u_cpu.halt'):
             self.count += 1
             if peek('u_cpu.c_rd'):
                 self.read = 1
             if peek('u_cpu.c_cyc_end'):
-                line = '%x %d %d %d %d %d %d 1 %d' % (peek('u_cpu.c_addr'), peek('u_cpu.c_vda'),
-                                                     peek('u_cpu.c_vpa'), self.start[0], self.start[1],
-                                                     self.count, self.count, self.read)
+                line = '%x %d %d %d %d %d %d 1 %d %d' % (peek('u_cpu.c_addr'), peek('u_cpu.c_vda'),
+                                                        peek('u_cpu.c_vpa'), self.start[0], self.start[1],
+                                                        self.count, self.count, self.read, self.start[2])
                 self.read = 0
                 self.problem = snes_speed.check_line(line)[0]
                 self.count = 0

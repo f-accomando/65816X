@@ -35,7 +35,7 @@ To close a step, get a green CI.
 
 - **C7b** MUL32 and DIV32 come later: their encoding is not proposed yet
   ([cpu-extensions.md](../design/cpu-extensions.md), section 3).
-- **Prefetch**: after the real memory (F4).
+- **Prefetch**: sequential word prefetch in `rtl/cart_map.v` is active in extended mode (`$5F01 = 2`).
 - **32-bit mode**: not for now (HANDOFF, decision 13).
 
 ## Rules (do not break)

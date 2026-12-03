@@ -103,7 +103,7 @@ module snes_plus_top (
   // while the boot ROM is on, the cartridge rests: the memory port is free for the write port
   assign rom_mask = boot_sized ? boot_mask : host_mask;
   assign mapper = boot_sized ? boot_mapper : host_mapper;
-  cart_map u_cart (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd && !boot_on), .fast(ext_fast), .mapper(mapper), .rom_mask(rom_mask), .rdata(rd_rom), .valid(mem_valid),
+  cart_map u_cart (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd && !boot_on), .fast(ext_fast), .prefetch(ext_enhanced), .mapper(mapper), .rom_mask(rom_mask), .rdata(rd_rom), .valid(mem_valid),
                    .pending(mem_pending), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
                    .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata));
   wire running_snes = !rst && !ext_fast && !boot_on;

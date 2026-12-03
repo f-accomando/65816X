@@ -928,9 +928,11 @@ SDRAM_MUTANTS = [
 
 # faults that the test of the cartridge port must find (make cart-mutation, needs iverilog)
 CART_MUTANTS = [
-    ('cart_map', "assign pending = want || taken || missed;", "assign pending = taken || missed;",
+    ('cart_map', "assign pending = want || taken || missed || (pf_match && !mp_rvalid);",
+     "assign pending = taken || missed || (pf_match && !mp_rvalid);",
      "a request that waits does not hold the processor"),
-    ('cart_map', "assign pending = want || taken || missed;", "assign pending = want || taken;",
+    ('cart_map', "assign pending = want || taken || missed || (pf_match && !mp_rvalid);",
+     "assign pending = want || taken || (pf_match && !mp_rvalid);",
      "a miss of the buffer does not hold the processor"),
     ('cart_map', "wire [22:0] asked = (want || looking) ? held : place;", "wire [22:0] asked = place;",
      "a request that waits follows the address bus"),
@@ -944,7 +946,8 @@ CART_MUTANTS = [
      "mapper is stuck in LoROM"),
     ('cart_map', "{is_exhi ? !addr[23] : 1'b0, addr[21:0]}", "{1'b0, addr[21:0]}",
      "ExHiROM ignores bit 22"),
-    ('cart_map', "want <= mp_req && !mp_rdy;", "want <= 1'b0;", "a request that the memory did not take is lost"),
+    ('cart_map', "want <= cpu_want && (!mp_rdy || pf_taken);", "want <= 1'b0;", "a request that the memory did not take is lost"),
+    ('cart_map', "if (prefetch && fast && valid && !start", "if (1'b0 && fast && valid && !start", "prefetch never starts"),
     ('cart_map', "held[0] ? given[15:8] : given[7:0]", "held[0] ? given[7:0] : given[15:8]",
      "the two bytes of a word change places"),
     ('cart_map', "wire start = rd && hit;", "wire start = rd;", "reads outside the ROM ask the memory"),

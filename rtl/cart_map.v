@@ -19,6 +19,7 @@ module cart_map (
   input [23:0] addr,
   input rd,
   input fast,                   // accelerated mode: the buffer works
+  input prefetch,               // enhanced mode: sequential word prefetch in background
   input [1:0] mapper,           // 0 = LoROM, 1 = HiROM, 2 = ExHiROM
   input [22:0] rom_mask,        // the size of the ROM minus 1: 32 KB to 8 MB
   output [7:0] rdata,           // the byte of the last read, in the clk of "valid"; else 0
@@ -51,14 +52,28 @@ module cart_map (
   reg [15:0] word [0:7];
   wire [2:0] slot = held[3:1];
   wire found = looking && full[slot] && (tag[slot] == held[22:4]);
-  wire missed = looking && !found;
+
+  // background sequential word prefetch (enhanced mode)
+  reg pf_want, pf_taken;
+  reg [21:0] pf_addr;
+  wire [2:0] pf_slot = pf_addr[2:0];
+  wire pf_done = pf_taken && mp_rvalid;
+  wire pf_match = looking && pf_taken && (held[22:1] == pf_addr);
+  wire missed = looking && !found && !pf_match;
+
+  // next sequential word after held
+  wire [21:0] next_w = (held[22:1] + 22'd1) & rom_mask[22:1];
+  wire [2:0] next_slot = next_w[2:0];
+  wire next_in_buf = full[next_slot] && (tag[next_slot] == next_w[21:3]);
 
   // the address bus can change after the strobe
   wire [22:0] asked = (want || looking) ? held : place;
-  assign mp_req = (start && !fast) || missed || want;
-  assign mp_addr = {3'd0, asked[22:1]};
-  assign pending = want || taken || missed;
-  wire arrives = taken && mp_rvalid;
+  wire cpu_want = (start && !fast) || missed || want;
+  wire cpu_req = cpu_want && !pf_taken;
+  assign mp_req = cpu_req || (pf_want && !start);
+  assign mp_addr = cpu_req ? {3'd0, asked[22:1]} : {3'd0, pf_addr};
+  assign pending = want || taken || missed || (pf_match && !mp_rvalid);
+  wire arrives = (taken || pf_match) && mp_rvalid;
   assign valid = found || arrives;
   wire [15:0] given = found ? word[slot] : mp_rdata;
   assign rdata = valid ? (held[0] ? given[15:8] : given[7:0]) : 8'h00;
@@ -67,15 +82,34 @@ module cart_map (
     if (arrives && fast) begin
       word[slot] <= mp_rdata;
       tag[slot] <= held[22:4];
+    end else if (pf_done && fast) begin
+      word[pf_slot] <= mp_rdata;
+      tag[pf_slot] <= pf_addr[21:3];
     end
     if (rst) begin
       held <= 23'd0; want <= 1'b0; taken <= 1'b0; looking <= 1'b0; full <= 8'h00;
+      pf_want <= 1'b0; pf_taken <= 1'b0; pf_addr <= 22'd0;
     end else begin
       if (start) held <= place;
       looking <= start && fast;
-      want <= mp_req && !mp_rdy;
-      taken <= (mp_req && mp_rdy) || (taken && !mp_rvalid);
+      want <= cpu_want && (!mp_rdy || pf_taken);
+      if (pf_match) begin
+        pf_want <= 1'b0;
+        pf_taken <= 1'b0;
+        taken <= !mp_rvalid;
+      end else begin
+        taken <= (cpu_req && mp_rdy) || (taken && !mp_rvalid);
+        if (start && pf_want) pf_want <= 1'b0;
+        else if (prefetch && fast && valid && !start && !next_in_buf && !pf_want && !pf_taken && !want) begin
+          pf_want <= 1'b1;
+          pf_addr <= next_w;
+        end else if (pf_want && !start && mp_rdy) begin
+          pf_want <= 1'b0;
+        end
+        pf_taken <= (pf_want && !start && mp_rdy) || (pf_taken && !mp_rvalid);
+      end
       if (arrives && fast) full <= full | (8'h01 << slot);
+      else if (pf_done && fast) full <= full | (8'h01 << pf_slot);
     end
   end
 endmodule

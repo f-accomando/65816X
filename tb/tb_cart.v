@@ -12,7 +12,7 @@ module tb_cart;
   reg clk = 1'b0;
   always #5 clk = ~clk;
 
-  reg rst = 1'b1, rd = 1'b0, stall = 1'b0, fast = 1'b0;
+  reg rst = 1'b1, rd = 1'b0, stall = 1'b0, fast = 1'b0, pf = 1'b0;
   reg [1:0] mapper = 2'd0;
   reg [23:0] addr = 24'd0;
   reg [2:0] latency = 3'd4;
@@ -21,7 +21,7 @@ module tb_cart;
   wire valid, pending, mp_req, mp_rdy, mp_rvalid;
   wire [24:0] mp_addr;
   wire [15:0] mp_rdata;
-  cart_map u_cart (.clk(clk), .rst(rst), .addr(addr), .rd(rd), .fast(fast), .mapper(mapper), .rom_mask(rom_mask), .rdata(rdata), .valid(valid),
+  cart_map u_cart (.clk(clk), .rst(rst), .addr(addr), .rd(rd), .fast(fast), .prefetch(pf), .mapper(mapper), .rom_mask(rom_mask), .rdata(rdata), .valid(valid),
                    .pending(pending), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
                    .mp_rvalid(mp_rvalid), .mp_rdata(mp_rdata));
   mp_bram u_mem (.clk(clk), .rst(rst), .mp_req(mp_req), .mp_addr(mp_addr), .mp_rdy(mp_rdy),
@@ -149,6 +149,18 @@ module tb_cart;
     end
     check(stalled > 1000 && other > 1000, "requests that waited, and reads outside the ROM");
     check(hits > 1000 && misses > 1000, "reads that the buffer holds, and reads that it misses");
+
+    // Prefetch test: sequential word after a miss is prefetched in the background
+    rst = 1'b1; @(negedge clk); rst = 1'b0;
+    fast = 1'b1; pf = 1'b1; mapper = 2'd0; rom_mask = 23'h00FFFF; latency = 3'd3; stall = 1'b0;
+    addr = 24'h008010; rd = 1'b1; @(negedge clk); rd = 1'b0;
+    waited = 0;
+    while (valid !== 1'b1 && waited < 50) begin @(negedge clk); waited = waited + 1; end
+    check(valid === 1'b1, "prefetch base read valid");
+    repeat (15) @(negedge clk);
+    addr = 24'h008012; rd = 1'b1; @(negedge clk); rd = 1'b0;
+    #1 check(valid === 1'b1 && pending === 1'b0 && rdata === byte_at(22'h000012), "prefetch hit in 1 clk");
+    pf = 1'b0;
     if (fails != 0) begin
       $display("cartridge port test: FAIL (%0d)", fails);
       $fatal(1);

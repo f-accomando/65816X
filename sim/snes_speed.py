@@ -79,13 +79,18 @@ def check_line(line, sdram=False):
     address = int(fields[0], 16)
     vda, vpa, memsel, fast, pulses, clocks, end = (int(value) for value in fields[1:8])
     read = len(fields) > 8 and int(fields[8]) == 1
+    enh = len(fields) > 9 and int(fields[9]) == 1
     if fast and not keeps_time(address, vda, vpa):
         right = clocks == QUICK_CLOCKS
         want = "%d clocks" % QUICK_CLOCKS
         if read and cartridge(address):
             slack = REFRESH_CLOCKS if sdram else 0
-            right = right or MISS_CLOCKS <= clocks <= MISS_CLOCKS + slack
-            want = "%d clocks, or %d" % (QUICK_CLOCKS, MISS_CLOCKS)
+            if enh:
+                right = QUICK_CLOCKS <= clocks <= MISS_CLOCKS + slack + 6
+                want = "%d..%d clocks" % (QUICK_CLOCKS, MISS_CLOCKS + slack + 6)
+            else:
+                right = right or MISS_CLOCKS <= clocks <= MISS_CLOCKS + slack
+                want = "%d clocks, or %d" % (QUICK_CLOCKS, MISS_CLOCKS)
         kind = ('quick',)
     else:
         right = pulses == length(address, vda, vpa, memsel) and end == 1

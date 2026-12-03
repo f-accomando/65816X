@@ -42,9 +42,13 @@ module dual_core (
   reg c2_reg_hit_q;
   wire [7:0] c2_rdata = c2_reg_hit_q ? c2_reg_q : c2_ram_q;
 
-  // Core 1 RAM read port
+  // Single-port 4 KB RAM muxed between Core 1 loader (!cpu2_running) and Core 2 (cpu2_running)
   reg [7:0] c1_ram_q;
-  wire c1_ram_wr = hit && wr && (addr[4:0] == 5'h16);
+  wire c1_ram_wr = hit && wr && (addr[4:0] == 5'h16) && !cpu2_running;
+  wire c2_ram_wr = c2_wr && !c2_reg_hit && !c2_rst;
+  wire [11:0] ram_idx = cpu2_running ? c2_addr[11:0] : ram_addr;
+  wire ram_we = cpu2_running ? c2_ram_wr : c1_ram_wr;
+  wire [7:0] ram_wd = cpu2_running ? c2_wdata : wdata;
 
   c816_core u_cpu2 (
     .clk(clk), .rst(c2_rst), .halt(1'b0), .bus_wait(1'b0), .ext_en(1'b1),
@@ -118,12 +122,9 @@ module dual_core (
     c2_reg_q <= rb2;
     c2_reg_hit_q <= c2_reg_hit;
 
-    // Dual-port 4 KB RAM: Port A = Core 1 loader, Port B = Core 2
-    if (c1_ram_wr) ram[ram_addr] <= wdata;
-    c1_ram_q <= ram[ram_addr];
-
-    if (c2_wr && !c2_reg_hit && !c2_rst) ram[c2_addr[11:0]] <= c2_wdata;
-    c2_ram_q <= ram[c2_addr[11:0]];
+    if (ram_we) ram[ram_idx] <= ram_wd;
+    c1_ram_q <= ram[ram_idx];
+    c2_ram_q <= ram[ram_idx];
 
     if (rst || !ext_en) begin
       ctrl <= 8'h00;

@@ -70,15 +70,17 @@ module ppup_band (
   wire [11:0] rd_idx = wb_busy ? {wb_y, wb_x_rd} : {px_y, px_x};
   wire wr_z_pass = px_stage && (px_z_q < z_rd);
 
+  wire band_we = clearing || wr_z_pass;
+  wire [11:0] band_waddr = clearing ? clr_idx : px_idx_q;
+  wire [15:0] band_wcol  = clearing ? clear_col : px_col_q;
+  wire [15:0] band_wz    = clearing ? 16'hFFFF  : px_z_q;
+  wire [7:0]  band_woid  = clearing ? 8'd0      : px_oid_q;
+
   always @(posedge clk) begin
-    if (clearing) begin
-      color[clr_idx] <= clear_col;
-      zbuf[clr_idx] <= 16'hFFFF;
-      objid[clr_idx] <= 8'd0;
-    end else if (wr_z_pass) begin
-      color[px_idx_q] <= px_col_q;
-      zbuf[px_idx_q] <= px_z_q;
-      objid[px_idx_q] <= px_oid_q;
+    if (band_we) begin
+      color[band_waddr] <= band_wcol;
+      zbuf[band_waddr]  <= band_wz;
+      objid[band_waddr] <= band_woid;
     end
 
     z_rd <= zbuf[rd_idx];

@@ -43,6 +43,21 @@ module sys_mem (
   input [22:0] w_addr,          // byte address
   input [7:0] w_data,
   output w_rdy,
+  // PPU+ scan-out (client 3) and ADMA/WB (client 4)
+  input scan_req,
+  input [24:0] scan_addr,
+  input [3:0] scan_len,
+  output scan_rdy,
+  output scan_rvalid,
+  input p_req,
+  input p_we,
+  input [24:0] p_addr,
+  input [3:0] p_len,
+  input [1:0] p_be,
+  input [15:0] p_wdata,
+  output p_rdy,
+  output p_wnext,
+  output p_rvalid,
   // the pins of the SDRAM
   output sd_cke,
   output sd_csn,
@@ -84,6 +99,9 @@ module sys_mem (
     .c1_rdy(c1_rdy), .c1_wnext(), .c1_rvalid(h_rvalid),
     .c2_req(t_req), .c2_we(t_we), .c2_addr(t_addr), .c2_len(t_len), .c2_be(t_be), .c2_wdata(t_wdata),
     .c2_rdy(t_rdy), .c2_wnext(t_wnext), .c2_rvalid(t_rvalid),
+    .c3_req(scan_req), .c3_addr(scan_addr), .c3_len(scan_len), .c3_rdy(scan_rdy), .c3_rvalid(scan_rvalid),
+    .c4_req(p_req), .c4_we(p_we), .c4_addr(p_addr), .c4_len(p_len), .c4_be(p_be), .c4_wdata(p_wdata),
+    .c4_rdy(p_rdy), .c4_wnext(p_wnext), .c4_rvalid(p_rvalid),
     .mp_req(mp_req), .mp_we(mp_we), .mp_addr(mp_addr), .mp_len(mp_len), .mp_be(mp_be),
     .mp_wdata(mp_wdata), .mp_rdy(mp_rdy), .mp_wnext(mp_wnext), .mp_rvalid(mp_rvalid)
   );

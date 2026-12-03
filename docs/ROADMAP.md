@@ -12,8 +12,8 @@ criterion and get a green CI.
 | F5 | Done in sim (monitor open) | PPU modes 0-7, OAM, CGRAM, HDMI output | simulation images equal to the expected images | LUT budget, VRAM bandwidth |
 | F6 | Done in sim (board untested) | SPC700 and S-DSP (`rtl/apu/`: core, 64 KB ARAM, IPL ROM, 8-voice BRR/ADSR/4-tap/noise/echo S-DSP, 4-bit DAC on ULX3S jack) | SPC700 vectors; audio compared with the expected audio | boot handshake of the games |
 | F7 | Done in sim | Compatibility: cycle-correct DMA and HDMA, LoROM/HiROM/ExHiROM mappers, 32 KB SRAM, DMA WRAM <-> `$2180` guard | public test ROMs with the expected result | edge cases (public test ROMs) |
-| F8 | In progress | Extensions: `WDM` math, R0-R7, `DOT3`, `CROSS3`, sequential ROM prefetch (`$5F01 = 2`); remaining `WDM`, advanced DMA, monitor, keyboard, on-machine assembler | one test and one mutant for each | depends on question 3 of HANDOFF |
-| F9 | Open | PPU+ toon 3D (rasterizer, Z for each tile, combiner) | images of test scenes; budget of A and B | SDRAM bandwidth |
+| F8 | Done in sim | Extensions: `WDM` math (`MUL`/`DIV`/`MAC`/`R0-R7`/`DOT3`/`CROSS3`/`MUL32`/`DIV32`/`ADD32`/`SUB32`), `$5F02` speed divider, sequential ROM prefetch (`$5F01 = 2`), advanced DMA | one test and one mutant for each | hardware test on board |
+| F9 | Done in sim | PPU+ toon 3D (`rtl/ppup/`: `$5F40-$5F7F`, FIFO, scan-out, compositor, ADMA, band Z/outline, toon shader, rasterizer, vertex 3x4) | `tb_ppup`, scenes, `make test`, `make iverilog` | SDRAM bandwidth on board |
 | F10 | Open | Second core, I-cache, 16-voice audio at 44.1 kHz | mailbox and semaphore tests; audio; budget of the 85F | LUT at 85-90% (estimate) |
 
 ## Current order: CPU first

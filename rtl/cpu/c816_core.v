@@ -134,9 +134,10 @@ module c816_core (
   wire ext_we_a, ext_we_y, ext_f_we, ext_f_n, ext_f_z, ext_fv_we, ext_f_v, ext_busy;
   wire [15:0] ext_a, ext_y;
   wire ext_go = commit && ext_on_q && is_wdm;
-  // WDM DIV, DIVS, DOT3, and CROSS3 run sequentially across multiple clocks while busy is 1
+  // WDM DIV, DIVS, DOT3, CROSS3, MUL32, and DIV32 run sequentially across multiple clocks while busy is 1
   wire is_div = is_wdm && ext_on_q && ((dl_by == 8'h02) || (dl_by == 8'h07) ||
-                                        (dl_by == 8'h0A) || (dl_by == 8'h0B));
+                                        (dl_by == 8'h0A) || (dl_by == 8'h0B) ||
+                                        (dl_by == 8'h0C) || (dl_by == 8'h0D));
   wire div_start = cyc_end && is_div && (t == 4'd1);
   c816_ext u_ext (
     .clk(clk), .rst(rst), .go(ext_go), .start(div_start), .sub(dl_by), .a(r_a), .x(r_x),

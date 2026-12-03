@@ -35,7 +35,8 @@ module tb_ppu;
     .clk(clk), .rst(rst), .mce(mce), .pal(pal), .hv_gate(1'b1),
     .addr(addr), .rd(rd), .wr(wr), .wdata(wdata), .rdata(rdata), .hit(hit), .vblank(vblank),
     .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even), .pix_odd(pix_odd),
-    .pix_hires(pix_hires), .bright(bright), .dbg_layer(dbg_layer), .dbg_sub(dbg_sub)
+    .pix_hires(pix_hires), .bright(bright), .in3d_en(1'b0), .in3d_prio(2'd0), .in3d_pix(16'd0),
+    .dbg_layer(dbg_layer), .dbg_sub(dbg_sub)
   );
 
   always #5 clk = ~clk;

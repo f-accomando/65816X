@@ -120,6 +120,16 @@ wram 007B A5   # T24 cartridge SRAM
 wram 007C 5A   # T24 cartridge SRAM mirror
 wram 007D 77   # T25 DMA WRAM -> $2180 blocked
 wram 007E 99
+wram 007F 05   # T26 MUL32 low
+wram 0080 00
+wram 0081 09   # T26 MUL32 mid
+wram 0082 00
+wram 0083 04   # T26 DIV32
+wram 0084 00
+wram 0085 06   # T26 ADD32
+wram 0086 00
+wram 0087 04   # T26 SUB32
+wram 0088 00
 vram_l 0000 11 # T7 DMA verso VRAM
 vram_h 0000 22
 vram_l 0001 33

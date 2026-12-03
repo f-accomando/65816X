@@ -68,8 +68,19 @@ module snes_plus_top (
   wire [23:0] bus_addr;
   wire bus_rd, bus_wr;
   wire [7:0] bus_wdata, bus_rdata;
-  wire hit_wram, hit_sram, hit_ppu, hit_apu, hit_cpu, hit_ext;
-  wire [7:0] rd_rom, rd_wram, rd_sram, rd_ppu, rd_apu, rd_cpu, rd_ext;
+  wire hit_wram, hit_sram, hit_ppu, hit_apu, hit_cpu, hit_ext, hit_ppup;
+  wire [7:0] rd_rom, rd_wram, rd_sram, rd_ppu, rd_apu, rd_cpu, rd_ext, rd_ppup;
+  wire in3d_en;
+  wire [1:0] in3d_prio;
+  wire [15:0] in3d_pix;
+  wire scan_req, scan_rdy, scan_rvalid;
+  wire [24:0] scan_addr;
+  wire [3:0] scan_len;
+  wire p_req, p_we, p_rdy, p_wnext, p_rvalid;
+  wire [24:0] p_addr;
+  wire [3:0] p_len;
+  wire [1:0] p_be;
+  wire [15:0] p_wdata;
   wire [7:0] ext_mode, ext_speed;
   wire ext_enhanced, ext_fast;
   wire vblank, hblank, tick, hv_gate, skip_153;
@@ -114,7 +125,11 @@ module snes_plus_top (
     .t_len(mt_len), .t_be(mt_be), .t_wdata(mt_wdata), .t_rdy(mt_rdy), .t_wnext(mt_wnext),
     .t_rvalid(mt_rvalid), .uart_in(uart_in), .uart_out(uart_out), .test_status(test_status),
     .host_run(host_run), .rom_mask(host_mask), .mapper(host_mapper), .autoboot(autoboot), .boot(boot),
-    .w_req(w_req), .w_addr(w_addr), .w_data(w_data), .w_rdy(w_rdy), .sd_cke(sd_cke), .sd_csn(sd_csn), .sd_rasn(sd_rasn), .sd_casn(sd_casn),
+    .w_req(w_req), .w_addr(w_addr), .w_data(w_data), .w_rdy(w_rdy),
+    .scan_req(scan_req), .scan_addr(scan_addr), .scan_len(scan_len), .scan_rdy(scan_rdy), .scan_rvalid(scan_rvalid),
+    .p_req(p_req), .p_we(p_we), .p_addr(p_addr), .p_len(p_len), .p_be(p_be), .p_wdata(p_wdata),
+    .p_rdy(p_rdy), .p_wnext(p_wnext), .p_rvalid(p_rvalid),
+    .sd_cke(sd_cke), .sd_csn(sd_csn), .sd_rasn(sd_rasn), .sd_casn(sd_casn),
     .sd_wen(sd_wen), .sd_ba(sd_ba), .sd_a(sd_a), .sd_dqm(sd_dqm), .sd_dq_o(sd_dq_o),
     .sd_dq_oe(sd_dq_oe), .sd_dq_i(sd_dq_i));
   wram u_wram (.clk(clk), .rst(rst), .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_wram), .hit(hit_wram));
@@ -126,7 +141,18 @@ module snes_plus_top (
     .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even), .pix_odd(pix_odd),
     .pix_hires(pix_hires), .bright(bright),
     .vid_frame_start(vid_frame_start), .vid_field(vid_field), .vid_interlace(vid_interlace),
-    .vid_overscan(vid_overscan));
+    .vid_overscan(vid_overscan),
+    .in3d_en(in3d_en), .in3d_prio(in3d_prio), .in3d_pix(in3d_pix));
+  ppup_top u_ppup (
+    .clk(clk), .rst(rst), .ext_en(ext_enhanced),
+    .addr(bus_addr), .rd(bus_rd), .wr(bus_wr), .wdata(bus_wdata), .rdata(rd_ppup), .hit(hit_ppup),
+    .pos_line(vcnt), .pos_clk(hclk), .pos_tick(tick), .pix_x(pix_x), .vblank(vblank),
+    .in3d_en(in3d_en), .in3d_prio(in3d_prio), .in3d_pix(in3d_pix),
+    .scan_req(scan_req), .scan_addr(scan_addr), .scan_len(scan_len),
+    .scan_rdy(scan_rdy), .scan_rvalid(scan_rvalid), .scan_rdata(mp_rdata),
+    .p_req(p_req), .p_we(p_we), .p_addr(p_addr), .p_len(p_len), .p_be(p_be), .p_wdata(p_wdata),
+    .p_rdy(p_rdy), .p_wnext(p_wnext), .p_rvalid(p_rvalid), .p_rdata(mp_rdata)
+  );
   // APU: SPC700 runs at ~1.023 MHz (mce / 21)
   reg [4:0] apu_div;
   wire spc_en = mce && (apu_div == 5'd20);
@@ -149,16 +175,17 @@ module snes_plus_top (
     .w_addr(w_addr), .w_data(w_data), .w_rdy(w_rdy), .card_clk(card_clk), .card_mosi(card_mosi),
     .card_cs_n(card_cs_n), .card_miso(card_miso));
 
-  reg q_wram, q_sram, q_ppu, q_apu, q_cpu, q_ext;
+  reg q_wram, q_sram, q_ppu, q_apu, q_cpu, q_ext, q_ppup;
   always @(posedge clk) begin
     q_wram <= hit_wram; q_sram <= hit_sram && !boot_on; q_ppu <= hit_ppu;
-    q_apu <= hit_apu; q_cpu <= hit_cpu; q_ext <= hit_ext;
+    q_apu <= hit_apu; q_cpu <= hit_cpu; q_ext <= hit_ext && !hit_ppup; q_ppup <= hit_ppup;
   end
 
   // The byte of the cartridge comes in the clk of mem_valid, some clocks after the read. The address
   // bus can show another device then: the other devices must not add their bits to it.
   wire [7:0] devices = (rd_wram & {8{q_wram}}) | (rd_sram & {8{q_sram}}) | (rd_ppu & {8{q_ppu}})
-                     | (rd_apu & {8{q_apu}}) | (rd_cpu & {8{q_cpu}}) | (rd_ext & {8{q_ext}}) | rd_boot;
+                     | (rd_apu & {8{q_apu}}) | (rd_cpu & {8{q_cpu}}) | (rd_ext & {8{q_ext}})
+                     | (rd_ppup & {8{q_ppup}}) | rd_boot;
   assign bus_rdata = mem_valid ? rd_rom : devices;
   assign dbg_vblank = vblank;
   assign mt_rdata = mp_rdata;

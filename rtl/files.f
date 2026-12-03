@@ -28,6 +28,15 @@ rtl/ppu/ppu_winsel.v
 rtl/ppu/ppu_blend.v
 rtl/ppu/ppu_math.v
 rtl/ppu/ppu_top.v
+rtl/ppup/ppup_fifo.v
+rtl/ppup/ppup_regs.v
+rtl/ppup/ppup_scanout.v
+rtl/ppup/adma.v
+rtl/ppup/ppup_shade.v
+rtl/ppup/ppup_band.v
+rtl/ppup/ppup_raster.v
+rtl/ppup/ppup_vertex.v
+rtl/ppup/ppup_top.v
 rtl/mclk_nco.v
 rtl/apu/spc700_ipl.v
 rtl/apu/spc700.v

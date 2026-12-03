@@ -35,6 +35,9 @@ module ppu_top (
   output vid_field,
   output vid_interlace,
   output vid_overscan,
+  input in3d_en,
+  input [1:0] in3d_prio,
+  input [15:0] in3d_pix,
   output [3:0] dbg_layer,
   output [2:0] dbg_sub
 );
@@ -219,6 +222,7 @@ module ppu_top (
     .main_layer(main_layer), .sub_layer(sub_layer),
     .main_direct(main_direct), .main_dcolour(main_dcolour), .sub_direct(sub_direct),
     .sub_dcolour(sub_dcolour), .colour_in(colour),
+    .in3d_en(in3d_en), .in3d_prio(in3d_prio), .in3d_pix(in3d_pix),
     .pix_valid(pix_valid), .pix_x(pix_x), .pix_y(pix_y), .pix_even(pix_even), .pix_odd(pix_odd),
     .pix_hires(pix_hires), .bright(bright), .dbg_layer(dbg_layer), .dbg_sub(dbg_sub)
   );

@@ -82,6 +82,11 @@ The phases are in [ROADMAP.md](../ROADMAP.md). The open questions are in [HANDOF
   15-bit noise, 8-tap FIR echo in ARAM, and 4-bit sigma-delta DAC `rtl/board/audio_dac.v` on
   ULX3S `audio_l`/`audio_r` pins; `make test`, `make unit`, `make apu-mutation`). SPC700 public
   vectors and board audio check remain open.
+- **PPU+ (phase F9)**: `rtl/ppup/` implements `$5F40-$5F7F` registers (`ppup_regs.v`), 512-word
+  command FIFO (`ppup_fifo.v`), scan-out (`ppup_scanout.v`), compositor insertion (`ppu_math.v`),
+  advanced DMA (`adma.v`), toon/fog shader (`ppup_shade.v`), 256x16 band buffer with Z/outline/WB
+  (`ppup_band.v`), quad blitter + triangle rasterizer (`ppup_raster.v`), and 3x4 vertex transform
+  (`ppup_vertex.v`); verified by `tb/tb_ppup.v` in `make unit`.
 - Later phases: see the roadmap.
 
 ## Rules (do not break)

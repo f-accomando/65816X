@@ -28,7 +28,10 @@ module tb_mp_arb;
     .c0_rvalid(c0_rvalid), .c1_req(c1_req), .c1_we(c1_we), .c1_addr(c1_addr), .c1_len(c1_len),
     .c1_be(c1_be), .c1_wdata(c1_wdata), .c1_rdy(c1_rdy), .c1_wnext(c1_wnext), .c1_rvalid(c1_rvalid),
     .c2_req(c2_req), .c2_we(c2_we), .c2_addr(c2_addr), .c2_len(c2_len), .c2_be(c2_be),
-    .c2_wdata(c2_wdata), .c2_rdy(c2_rdy), .c2_wnext(c2_wnext), .c2_rvalid(c2_rvalid), .mp_req(mp_req),
+    .c2_wdata(c2_wdata), .c2_rdy(c2_rdy), .c2_wnext(c2_wnext), .c2_rvalid(c2_rvalid),
+    .c3_req(1'b0), .c3_addr(25'd0), .c3_len(4'd0), .c3_rdy(), .c3_rvalid(),
+    .c4_req(1'b0), .c4_we(1'b0), .c4_addr(25'd0), .c4_len(4'd0), .c4_be(2'b00), .c4_wdata(16'd0),
+    .c4_rdy(), .c4_wnext(), .c4_rvalid(), .mp_req(mp_req),
     .mp_we(mp_we), .mp_addr(mp_addr), .mp_len(mp_len), .mp_be(mp_be), .mp_wdata(mp_wdata),
     .mp_rdy(mp_rdy), .mp_wnext(mp_wnext), .mp_rvalid(mp_rvalid));
 

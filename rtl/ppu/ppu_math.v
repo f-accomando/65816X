@@ -40,6 +40,9 @@ module ppu_math (
   input sub_direct,
   input [14:0] sub_dcolour,
   input [14:0] colour_in,        // the colour memory, one clk after its number
+  input in3d_en,                 // PPU+ 3D layer enable (mode 2 only)
+  input [1:0] in3d_prio,         // 0=backdrop, 1=mid, 2=front, 3=top
+  input [15:0] in3d_pix,         // {cov, B[4:0], G[4:0], R[4:0]}
   output reg pix_valid,          // one clk pulse for each visible dot
   output reg [8:0] pix_x,        // 0 to 255
   output reg [8:0] pix_y,        // 0 to 238
@@ -62,6 +65,8 @@ module ppu_math (
   reg [14:0] s_main_dcolour, s_sub_dcolour, s_fixed;
   reg [7:0] s_cgwsel, s_cgadsub;
   reg [14:0] main_colour, sub_colour;
+  reg s_in3d_hit;
+  reg [14:0] s_in3d_col;
 
   // ---- the math ----
   // the codes of $2130: 0 nowhere, 1 outside the colour window, 2 inside, 3 everywhere
@@ -103,6 +108,7 @@ module ppu_math (
       s_x <= 9'd0; s_y <= 9'd0; s_inidisp <= 8'h80; s_main <= 3'd0; s_sub <= 3'd0;
       s_hires <= 1'b0; s_main_direct <= 1'b0; s_sub_direct <= 1'b0; s_window <= 1'b0;
       s_obj_high <= 1'b0; s_cgwsel <= 8'd0; s_cgadsub <= 8'd0; s_fixed <= 15'd0;
+      s_in3d_hit <= 1'b0; s_in3d_col <= 15'd0;
       prev_acts <= 1'b0; prev_half <= 1'b0; prev_clip <= 1'b0; prev_main <= 15'd0;
       pix_x <= 9'd0; pix_y <= 9'd0; pix_even <= 15'd0; pix_odd <= 15'd0; pix_hires <= 1'b0;
       bright <= 4'd0; dbg_layer <= 4'd0; dbg_sub <= 3'd0;
@@ -124,10 +130,16 @@ module ppu_math (
         s_cgwsel <= cgwsel;
         s_cgadsub <= cgadsub;
         s_fixed <= fixed_colour;
+        s_in3d_hit <= in3d_en && in3d_pix[15] &&
+                      ((in3d_prio == 2'd3) ||
+                       (in3d_prio == 2'd2 && main_layer != 3'd4) ||
+                       (in3d_prio == 2'd1 && main_layer != 3'd4 && main_layer != 3'd1) ||
+                       (in3d_prio == 2'd0 && main_layer == 3'd5));
+        s_in3d_col <= in3d_pix[14:0];
       end
       if (first) begin
         second <= 1'b1;
-        main_colour <= s_main_direct ? s_main_dcolour : colour_in;
+        main_colour <= s_in3d_hit ? s_in3d_col : (s_main_direct ? s_main_dcolour : colour_in);
       end
       if (second) begin
         third <= 1'b1;

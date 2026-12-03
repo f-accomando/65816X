@@ -427,6 +427,29 @@ eqend:  STA $7E0024         ; 77
         LDA #$01
         STA $420B
 
+; T26: 32-bit WDM operations (MUL32, DIV32, ADD32, SUB32)
+        REP #$30
+        LDA #$0005
+        LDY #$0004
+        WDM $20             ; R0 = $00040005
+        LDA #$0001
+        LDY #$0001
+        WDM $21             ; R1 = $00010001
+        WDM $0C             ; MUL32 -> R2 = $00090005
+        WDM $2A
+        STA $7E007F         ; 05 00
+        TYA
+        STA $7E0081         ; 09 00
+        WDM $0D             ; DIV32 -> R2 = $00000004
+        WDM $2A
+        STA $7E0083         ; 04 00
+        WDM $0E             ; ADD32 -> R2 = $00050006
+        WDM $2A
+        STA $7E0085         ; 06 00
+        WDM $0F             ; SUB32 -> R2 = $00030004
+        WDM $2A
+        STA $7E0087         ; 04 00
+
 ; MEMSEL: with bit 0 of $420D, the ROM of the upper banks takes 6 master clocks. The monitors of
 ; the benches check the length of each cycle, also in accelerated mode above
         SEP #$20

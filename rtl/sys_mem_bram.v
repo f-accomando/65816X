@@ -39,6 +39,21 @@ module sys_mem (
   input [22:0] w_addr,          // byte address
   input [7:0] w_data,
   output w_rdy,
+  // PPU+ scan-out (client 3) and ADMA/WB (client 4) - inactive on BRAM build
+  input scan_req,
+  input [24:0] scan_addr,
+  input [3:0] scan_len,
+  output scan_rdy,
+  output scan_rvalid,
+  input p_req,
+  input p_we,
+  input [24:0] p_addr,
+  input [3:0] p_len,
+  input [1:0] p_be,
+  input [15:0] p_wdata,
+  output p_rdy,
+  output p_wnext,
+  output p_rvalid,
   // the pins of the SDRAM
   output sd_cke,
   output sd_csn,
@@ -76,4 +91,6 @@ module sys_mem (
   assign sd_dqm = 2'b11;
   assign sd_dq_o = 16'd0;
   assign sd_dq_oe = 1'b0;
+  assign scan_rdy = 1'b0; assign scan_rvalid = 1'b0;
+  assign p_rdy = 1'b0; assign p_wnext = 1'b0; assign p_rvalid = 1'b0;
 endmodule

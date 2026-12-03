@@ -31,7 +31,9 @@ module tb_host;
                 .c0_rvalid(), .c1_req(req), .c1_we(we), .c1_addr(addr), .c1_len(4'd0), .c1_be(be),
                 .c1_wdata(wdata), .c1_rdy(rdy), .c1_wnext(), .c1_rvalid(rvalid), .c2_req(1'b0),
                 .c2_we(1'b0), .c2_addr(25'd0), .c2_len(4'd0), .c2_be(2'b00), .c2_wdata(16'd0), .c2_rdy(),
-                .c2_wnext(), .c2_rvalid(), .mp_req(mp_req), .mp_we(mp_we), .mp_addr(mp_addr),
+                .c2_wnext(), .c2_rvalid(), .c3_req(1'b0), .c3_addr(25'd0), .c3_len(4'd0), .c3_rdy(), .c3_rvalid(),
+                .c4_req(1'b0), .c4_we(1'b0), .c4_addr(25'd0), .c4_len(4'd0), .c4_be(2'b00), .c4_wdata(16'd0),
+                .c4_rdy(), .c4_wnext(), .c4_rvalid(), .mp_req(mp_req), .mp_we(mp_we), .mp_addr(mp_addr),
                 .mp_len(mp_len), .mp_be(mp_be), .mp_wdata(mp_wdata), .mp_rdy(mp_rdy), .mp_wnext(mp_wnext),
                 .mp_rvalid(mp_rvalid));
   wire cke, csn, rasn, casn, wen, oe;

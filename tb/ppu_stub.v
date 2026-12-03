@@ -31,7 +31,10 @@ module ppu_top (
   output vid_frame_start,
   output vid_field,
   output vid_interlace,
-  output vid_overscan
+  output vid_overscan,
+  input in3d_en,
+  input [1:0] in3d_prio,
+  input [15:0] in3d_pix
 );
   assign pix_valid = 1'b0;
   assign pix_x = 9'd0;

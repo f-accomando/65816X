@@ -2,17 +2,17 @@
  "65816x": {
   "content": "294a8e851a3c",
   "sources": {
-   "Makefile": "8b10057d245c",
+   "Makefile": "f0e2c2b305ef",
    "README.md": "03a6648ab23b",
    "docs/ARCHITECTURE.md": "1830cb8ef4d7",
-   "docs/ROADMAP.md": "bc76aeeac89c",
+   "docs/ROADMAP.md": "aee3be43d3ca",
    "docs/VARIANTS.md": "d4efcc24be64",
    "docs/VERIFICATION.md": "75e0e9ba2c01",
    "docs/progress/cpu.md": "f99ec99de4de",
-   "docs/progress/system.md": "425a5ea2f894",
+   "docs/progress/system.md": "aa89594adc5f",
    "manuals/themes/paper.toml": "a338e8ca8a85",
    "manuals/tools/mkmanual.py": "750011865c3c",
-   "rtl": "c88b9f2aba5e",
+   "rtl": "eb504c6db1a2",
    "sim/asm.py": "a37e48a7f778",
    "sim/bench_rom.py": "3c1b680d3a72",
    "tests/bench.asm": "d211e0775e35"
@@ -26,7 +26,7 @@
    "docs/design/ppu-plan.md": "00899ad69f8e",
    "manuals/themes/paper.toml": "a338e8ca8a85",
    "manuals/tools/mkmanual.py": "750011865c3c",
-   "rtl/ppu": "6a1fe32eaae9",
+   "rtl/ppu": "c79ee0e0f49d",
    "sim/ppu_ref.py": "5d375c641bb4",
    "sim/ppu_scenes.py": "835a45270312",
    "tests/ppu": "31c1673ead5a"
